@@ -1,4 +1,4 @@
-from typing import TypedDict
+from typing import TypedDict, Unpack
 from uuid import UUID
 
 from django.core.files.uploadedfile import UploadedFile
@@ -14,6 +14,7 @@ from .models import (
     POINTS_MAX,
     Badge,
     BadgeAward,
+    Bonus,
     GroupGameConfiguration,
     PointReward,
     Rank,
@@ -30,6 +31,10 @@ class BalanceLimitError(Exception):
 
 
 class BadgeNotFoundError(Exception):
+    pass
+
+
+class BonusNotFoundError(Exception):
     pass
 
 
@@ -407,3 +412,65 @@ def get_group_ranking(
         "currency_icon_url": _currency_icon_url(configuration),
         "entries": entries,
     }
+
+
+class BonusChanges(TypedDict, total=False):
+    name: str
+    description: str
+    price: int
+    limit: int | None
+
+
+def create_bonus(
+    *,
+    group_id: UUID,
+    name: str,
+    description: str,
+    price: int,
+    limit: int | None,
+) -> Bonus:
+    return Bonus.objects.create(
+        group_id=str(group_id),
+        name=name,
+        description=description,
+        price=price,
+        limit=limit,
+    )
+
+
+def list_group_bonuses(*, group_id: UUID) -> QuerySet[Bonus]:
+    return Bonus.objects.filter(
+        group_id=str(group_id), archived_at__isnull=True
+    ).order_by("created_at", "id")
+
+
+def get_bonus(*, group_id: UUID, bonus_id: int) -> Bonus:
+    try:
+        return Bonus.objects.get(
+            pk=bonus_id, group_id=str(group_id), archived_at__isnull=True
+        )
+    except Bonus.DoesNotExist as exc:
+        raise BonusNotFoundError from exc
+
+
+def update_bonus(
+    *,
+    group_id: UUID,
+    bonus_id: int,
+    **changes: Unpack[BonusChanges],
+) -> Bonus:
+    bonus = get_bonus(group_id=group_id, bonus_id=bonus_id)
+    if changes:
+        for field, value in changes.items():
+            setattr(bonus, field, value)
+        bonus.save(update_fields=changes.keys())
+    return bonus
+
+
+def archive_bonus(*, group_id: UUID, bonus_id: int) -> None:
+    bonuses = Bonus.objects.filter(pk=bonus_id, group_id=str(group_id))
+    archived = bonuses.filter(archived_at__isnull=True).update(
+        archived_at=timezone.now()
+    )
+    if not archived and not bonuses.exists():
+        raise BonusNotFoundError

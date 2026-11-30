@@ -1,6 +1,9 @@
 from rest_framework import serializers
 
 from .models import (
+    BONUS_DESCRIPTION_MAX_LENGTH,
+    BONUS_LIMIT_MAX,
+    BONUS_NAME_MAX_LENGTH,
     CURRENCY_NAME_MAX_LENGTH,
     MAX_RANKS,
     POINTS_MAX,
@@ -9,6 +12,7 @@ from .models import (
     REWARD_REASON_MAX_LENGTH,
     Badge,
     BadgeAward,
+    Bonus,
     PointReward,
     Rank,
 )
@@ -229,3 +233,48 @@ class GroupRankingSerializer(serializers.Serializer):
     currencyName = serializers.CharField(source="currency_name")
     currencyIconUrl = serializers.CharField(source="currency_icon_url", allow_null=True)
     entries = RankingEntrySerializer(many=True, read_only=True)
+
+
+class BonusSerializer(serializers.ModelSerializer):
+    groupId = serializers.UUIDField(
+        source="group_id",
+        read_only=True,
+    )
+    createdAt = serializers.DateTimeField(
+        source="created_at",
+        read_only=True,
+    )
+
+    class Meta:
+        model = Bonus
+        fields = (
+            "id",
+            "groupId",
+            "name",
+            "description",
+            "price",
+            "limit",
+            "createdAt",
+        )
+        read_only_fields = fields
+
+
+class CreateBonusSerializer(serializers.Serializer):
+    name = serializers.CharField(
+        max_length=BONUS_NAME_MAX_LENGTH,
+    )
+    description = serializers.CharField(
+        max_length=BONUS_DESCRIPTION_MAX_LENGTH,
+        allow_blank=True,
+        default="",
+    )
+    price = StrictIntegerField(
+        min_value=0,
+        max_value=POINTS_MAX,
+    )
+    limit = StrictIntegerField(
+        min_value=0,
+        max_value=BONUS_LIMIT_MAX,
+        allow_null=True,
+        default=None,
+    )

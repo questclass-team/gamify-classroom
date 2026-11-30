@@ -11,6 +11,9 @@ CURRENCY_ICON_CONTENT_TYPES = frozenset({"image/png", "image/gif", "image/webp"}
 REWARD_REASON_MAX_LENGTH = 200
 # PostgreSQL's integer range also applies when developing locally with SQLite.
 POINTS_MAX = 2**31 - 1
+BONUS_NAME_MAX_LENGTH = 40
+BONUS_DESCRIPTION_MAX_LENGTH = 200
+BONUS_LIMIT_MAX = 10_000
 
 
 class GroupGameConfiguration(models.Model):
@@ -184,3 +187,47 @@ class BadgeAward(models.Model):
 
     def __str__(self) -> str:
         return f"{self.badge.name} badge for student: {self.student_id}"
+
+
+class Bonus(models.Model):
+    group_id = models.CharField(max_length=100, db_index=True)
+    name = models.CharField(max_length=BONUS_NAME_MAX_LENGTH)
+    description = models.CharField(
+        max_length=BONUS_DESCRIPTION_MAX_LENGTH,
+        blank=True,
+    )
+    price = models.IntegerField(
+        validators=[
+            MinValueValidator(0),
+            MaxValueValidator(POINTS_MAX),
+        ],
+    )
+    limit = models.IntegerField(
+        null=True,
+        blank=True,
+        default=None,
+        validators=[
+            MinValueValidator(0),
+            MaxValueValidator(BONUS_LIMIT_MAX),
+        ],
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+    archived_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [  # noqa: RUF012
+            models.CheckConstraint(
+                condition=Q(price__gte=0, price__lte=POINTS_MAX),
+                name="bonus_price_in_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(limit__isnull=True)
+                | Q(limit__gte=0, limit__lte=BONUS_LIMIT_MAX),
+                name="bonus_limit_null_or_in_range",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} bonus for group {self.group_id}"

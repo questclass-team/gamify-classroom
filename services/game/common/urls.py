@@ -3,6 +3,8 @@ from django.urls import path
 from gamification.views import (
     BadgeDetailView,
     BadgeListCreateView,
+    BonusDetailView,
+    BonusListCreateView,
     CurrencyIconView,
     GroupGameConfigView,
     GroupRankingView,
@@ -49,6 +51,16 @@ urlpatterns = [
         "groups/<uuid:group_id>/badges/<int:badge_id>",
         BadgeDetailView.as_view(),
         name="group-badge-detail",
+    ),
+    path(
+        "groups/<uuid:group_id>/bonuses",
+        BonusListCreateView.as_view(),
+        name="group-bonus-list",
+    ),
+    path(
+        "groups/<uuid:group_id>/bonuses/<int:bonus_id>",
+        BonusDetailView.as_view(),
+        name="group-bonus-detail",
     ),
     path(
         "groups/<uuid:group_id>/students/<uuid:student_id>/badges",
