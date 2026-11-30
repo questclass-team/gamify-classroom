@@ -36,7 +36,7 @@ export function balanceSeries(
   return points
 }
 
-/** Points gained in the seven days up to `now`. */
+/** Points gained in the seven days up to `now`; spending (purchases, negative entries) is left out. */
 export function weekGain(
   rewards: readonly Pick<RewardHistoryItem, 'points' | 'createdAt'>[],
   now: number,
@@ -44,7 +44,7 @@ export function weekGain(
   return rewards
     .filter((reward) => {
       const at = Date.parse(reward.createdAt)
-      return at <= now && now - at < 7 * DAY_MS
+      return reward.points > 0 && at <= now && now - at < 7 * DAY_MS
     })
     .reduce((sum, reward) => sum + reward.points, 0)
 }

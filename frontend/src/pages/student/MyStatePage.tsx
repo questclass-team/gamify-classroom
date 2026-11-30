@@ -12,17 +12,17 @@ import { useCountUp } from '../../components/blask/countUp'
 import { RankStar } from '../../components/blask/RankStar'
 import { LoadingState, Skeleton } from '../../components/blask/States'
 import { dateFormat } from '../../format'
-import { ShellAside, ShellSubnav } from '../../layout/ShellSlots'
+import { ShellSubnav } from '../../layout/ShellSlots'
 import { useStudentProfile } from '../../layout/studentProfile'
 import { useScrollTo } from '../../lib/lenis'
 import { BalanceChart } from './BalanceChart'
 import { Chronicle } from './Chronicle'
 import { balanceSeries, weekGain } from './panel'
-import { amountInWords, knownStarLevels } from './progress'
+import { amountInWords, balanceLabel, knownStarLevels } from './progress'
 import { RankLine } from './RankLine'
 import { badgeCountText, NO_NICKNAME } from './ranking'
 import { useStudentGroup } from './studentGroupContext'
-import { GroupNotFound, LoadError } from './StudentParts'
+import { GroupNotFound, HeaderBalance, LoadError } from './StudentParts'
 
 const SECTIONS = [
   { id: 'stan-przeglad', label: 'Przegląd' },
@@ -94,7 +94,7 @@ function MyState({ group, data }: { group: MyGroup; data: StudentGroupState }) {
   // The header's profile follows saves at once; the state was read before them.
   const myNickname = nickname === undefined ? data.nickname : nickname
   const myAvatar = avatar === undefined ? data.avatar : avatar
-  const balanceLabel = `Saldo: ${data.balance.toLocaleString('pl-PL')} (${currency.name})`
+  const myBalanceLabel = balanceLabel(data.balance, currency)
   const [now] = useState(() => Date.now())
   const gain = weekGain(data.rewards, now)
   const hasRanks = data.rank !== null || data.nextRank !== null
@@ -112,15 +112,7 @@ function MyState({ group, data }: { group: MyGroup; data: StudentGroupState }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <ShellAside>
-        <span className="blask-balance-chip blask-num max-sm:hidden">
-          <span className="sr-only">{balanceLabel}</span>
-          <span aria-hidden="true" className="contents">
-            <CurrencyMark iconUrl={currency.iconUrl} className="size-[1.375rem]" />
-            <span className="leading-none">{shown.toLocaleString('pl-PL')}</span>
-          </span>
-        </span>
-      </ShellAside>
+      <HeaderBalance balance={data.balance} shown={shown} currency={currency} />
       <ShellSubnav>
         <nav
           aria-label="Sekcje panelu"
@@ -171,7 +163,7 @@ function MyState({ group, data }: { group: MyGroup; data: StudentGroupState }) {
               )}
             </span>
             <p className="min-w-0">
-              <span className="sr-only">{balanceLabel}</span>
+              <span className="sr-only">{myBalanceLabel}</span>
               <span aria-hidden="true" className="block">
                 <span className="block text-sm font-medium text-blask-graphite">
                   Saldo, {currency.name}

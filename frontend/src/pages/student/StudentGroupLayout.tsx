@@ -73,6 +73,7 @@ function StudentGroupLayout({ groupId }: { groupId: string }) {
             tabs={[
               { to: base, label: 'Mój stan', end: true },
               { to: `${base}/ranking`, label: 'Ranking' },
+              { to: `${base}/sklep`, label: 'Sklep' },
             ]}
           />
           <Outlet context={{ group } satisfies StudentGroupOutletContext} />

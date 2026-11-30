@@ -261,3 +261,150 @@ export const mockBadgeAwards: MockBadgeAward[] = [
   badgeAward(4, 1, 'u-student6', '2026-11-05T09:00:00Z'),
   badgeAward(5, 3, 'u-student2', '2026-11-12T13:00:00Z'),
 ]
+
+// ---- bonus shop (SCRUM-56 offer, SCRUM-57 purchases as proposed) ----
+
+/** A bonus of the game service; archived ones stay stored but are never offered. */
+export interface MockBonus {
+  id: number
+  groupId: string
+  name: string
+  description: string
+  price: number
+  limit: number | null
+  createdAt: string
+  archivedAt: string | null
+}
+
+function bonus(
+  id: number,
+  groupId: string,
+  name: string,
+  description: string,
+  price: number,
+  limit: number | null,
+  createdAt: string,
+  archivedAt: string | null = null,
+): MockBonus {
+  return { id, groupId, name, description, price, limit, createdAt, archivedAt }
+}
+
+/**
+ * The offer of g-1 has a free bonus, one with limit 1, one too expensive for `student`, one with
+ * limit 0 and an archived one; g-3 has a short offer of its own.
+ */
+export const mockBonuses: MockBonus[] = [
+  bonus(
+    1,
+    'g-1',
+    'Pytanie pomocnicze na kolokwium',
+    'Prowadzący podpowie, od czego zacząć jedno zadanie.',
+    0,
+    2,
+    '2026-11-03T10:00:00Z',
+  ),
+  bonus(
+    2,
+    'g-1',
+    'Joker na spóźnienie',
+    'Jedno spóźnienie na zajęcia bez wpisu do listy.',
+    5,
+    null,
+    '2026-11-03T10:01:00Z',
+  ),
+  bonus(
+    3,
+    'g-1',
+    'Pierwszy wybór tematu projektu',
+    'Wybierasz temat projektu przed resztą grupy.',
+    15,
+    1,
+    '2026-11-03T10:02:00Z',
+  ),
+  bonus(
+    4,
+    'g-1',
+    'Tydzień więcej na sprawozdanie',
+    'Oddajesz jedno sprawozdanie z laboratorium tydzień po terminie.',
+    40,
+    2,
+    '2026-11-03T10:03:00Z',
+  ),
+  bonus(
+    5,
+    'g-1',
+    'Zwolnienie z kartkówki',
+    'Jedna kartkówka bez pisania, z oceną z poprzedniej.',
+    300,
+    null,
+    '2026-11-03T10:04:00Z',
+  ),
+  bonus(
+    6,
+    'g-1',
+    'Ocena celująca z aktywności',
+    'Prowadzący otworzy sprzedaż pod koniec semestru.',
+    500,
+    0,
+    '2026-11-03T10:05:00Z',
+  ),
+  bonus(7, 'g-1', 'Stary bonus', '', 10, null, '2026-10-10T10:00:00Z', '2026-11-03T09:00:00Z'),
+  bonus(
+    8,
+    'g-3',
+    'Dodatkowa próba zadania SQL',
+    'Jeszcze jedno podejście do zadania z kolokwium.',
+    10,
+    1,
+    '2026-11-05T12:00:00Z',
+  ),
+  bonus(9, 'g-3', 'Konsultacja projektu poza dyżurem', '', 0, null, '2026-11-05T12:01:00Z'),
+]
+
+export interface MockPurchase {
+  id: number
+  groupId: string
+  studentId: string
+  bonusId: number
+  bonusName: string
+  price: number
+  purchasedAt: string
+  redeemedAt: string | null
+}
+
+/** `student` in g-1: a free bonus already redeemed and a paid one waiting for the teacher. */
+export const mockPurchases: MockPurchase[] = [
+  {
+    id: 1,
+    groupId: 'g-1',
+    studentId: 'u-student',
+    bonusId: 1,
+    bonusName: 'Pytanie pomocnicze na kolokwium',
+    price: 0,
+    purchasedAt: '2026-11-12T08:20:00Z',
+    redeemedAt: '2026-11-17T12:35:00Z',
+  },
+  {
+    id: 2,
+    groupId: 'g-1',
+    studentId: 'u-student',
+    bonusId: 2,
+    bonusName: 'Joker na spóźnienie',
+    price: 5,
+    purchasedAt: '2026-11-20T09:15:00Z',
+    redeemedAt: null,
+  },
+]
+
+// Each purchase writes a history entry with the negative price (0 for a free bonus).
+mockRewards.push(
+  ...mockPurchases.map((purchase, index): MockReward => ({
+    id: 17 + index,
+    groupId: purchase.groupId,
+    studentId: purchase.studentId,
+    points: -purchase.price,
+    reason: `Zakup: ${purchase.bonusName}`,
+    awardedBy: purchase.studentId,
+    createdAt: purchase.purchasedAt,
+  })),
+)

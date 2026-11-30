@@ -445,6 +445,46 @@ export interface GroupRanking {
   entries: RankingEntry[]
 }
 
+// ---- game: the bonus shop (offer from SCRUM-56, purchases proposed for SCRUM-57) ----
+
+/**
+ * GET /api/game/groups/{groupId}/bonuses -> Bonus[] (owning teacher or member student),
+ * non-archived, oldest first. 404 when the caller is not in the group; 403 for admins.
+ */
+export interface Bonus {
+  id: number
+  groupId: string
+  name: string
+  /** May be empty. */
+  description: string
+  /** 0 = free. */
+  price: number
+  /** Purchases allowed per student; null = no limit, 0 = shown but cannot be bought. */
+  limit: number | null
+  createdAt: string
+}
+
+/**
+ * Item of GET /api/game/groups/{groupId}/purchases/me (newest first) and the 201 response of
+ * POST …/bonuses/{bonusId}/purchases (member student, no body). A purchase lowers the balance
+ * by `price` and writes a history entry with negative points and reason `Zakup: <bonus name>`.
+ * 409 `{ detail, code: PurchaseConflictCode }`; 404 for an unknown or archived bonus.
+ */
+export interface Purchase {
+  id: number
+  bonusId: number
+  /** Snapshot of the bonus name at the time of purchase. */
+  bonusName: string
+  /** The price paid (snapshot). */
+  price: number
+  purchasedAt: string
+  /** Set when the teacher redeems the bonus in class; null while it waits. */
+  redeemedAt: string | null
+}
+
+export const PURCHASE_CONFLICT_CODES = ['insufficient_balance', 'limit_reached'] as const
+export type PurchaseConflictCode = (typeof PURCHASE_CONFLICT_CODES)[number]
+
 /**
  * Game service errors are Django REST framework bodies, not problem details: `{ "detail": "…" }`
  * for 403/404/409/503 and `{ "<field>": ["…"] }` for 400.
