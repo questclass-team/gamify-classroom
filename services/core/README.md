@@ -242,6 +242,21 @@ anowak,Anna,Nowak,student
 [`infra/ldap/sample-import.csv`](../../infra/ldap/sample-import.csv) is a ready file with the test accounts of
 the local LDAP: log in as `admin` / `haslo` (bootstrap admin) and import it to get teachers and students.
 
+## Teacher role (`PUT /api/core/admin/users/{login}/role`, admin only)
+
+The admin grants or takes away the teacher role of an existing account (FR-05): `{ "role": "teacher" }` or
+`{ "role": "student" }`. Shapes and status codes: [`docs/api.md`](../../docs/api.md#teacher-role).
+
+- The administrator role never changes here (`409 Users.AdminRoleLocked`); admins come only from
+  `Bootstrap__AdminLogins`.
+- A teacher with active (not archived) groups keeps the role (`409 Users.TeacherHasActiveGroups`), and a student who
+  is a member of an active group does not become a teacher (`409 Users.StudentInActiveGroups`); `detail` says how many
+  groups are in the way.
+- Only the `role` column is written. The new role is in the token at the latest after the next refresh (refresh and
+  `/auth/me` read the role from the database). Until then an old teacher token still passes the `Teacher` policy, so
+  `POST /api/core/groups` checks the role in the database too (`403 Groups.TeacherOnly`): a former teacher cannot start
+  a new active group.
+
 ## Groups (`/api/core/groups`, teacher only)
 
 A teacher creates groups and sees only their own (FR-06, FR-07). Shapes and status codes: [`docs/api.md`](../../docs/api.md#groups).

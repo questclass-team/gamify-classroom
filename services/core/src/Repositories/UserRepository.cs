@@ -137,6 +137,14 @@ namespace QuestClass.Core.Repositories
                 .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.Avatar, avatar), cancellationToken);
         }
 
+        public Task SetRoleAsync(Guid userId, Role role, CancellationToken cancellationToken = default)
+        {
+            // One column only, like the avatar; the soft delete filter keeps deleted accounts unchanged.
+            return _dbContext.Users
+                .Where(user => user.Id == userId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.Role, role), cancellationToken);
+        }
+
         public async Task DeleteAsync(User user, CancellationToken cancellationToken = default)
         {
             // Remove + SaveChanges goes through SoftDeleteInterceptor; ExecuteDelete would bypass it.

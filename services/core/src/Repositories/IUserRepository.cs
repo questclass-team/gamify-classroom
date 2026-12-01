@@ -49,6 +49,11 @@ namespace QuestClass.Core.Repositories
         /// </summary>
         Task SetAvatarAsync(Guid userId, string? avatar, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Sets the role of an existing account; only the role column is written. A deleted account is not changed.
+        /// </summary>
+        Task SetRoleAsync(Guid userId, Role role, CancellationToken cancellationToken = default);
+
         /// <summary>Soft-deletes the account: the row stays, it only disappears from queries.</summary>
         Task DeleteAsync(User user, CancellationToken cancellationToken = default);
     }

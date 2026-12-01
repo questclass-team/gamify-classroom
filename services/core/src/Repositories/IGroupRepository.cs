@@ -15,6 +15,14 @@ namespace QuestClass.Core.Repositories
             bool archived,
             CancellationToken cancellationToken = default);
 
+        /// <summary>Number of the teacher's groups that are not archived (deleted groups do not count).</summary>
+        Task<int> CountActiveByTeacherAsync(Guid teacherId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Number of groups that are not archived in which the account is a member (deleted groups do not count).
+        /// </summary>
+        Task<int> CountActiveMembershipsAsync(Guid studentId, CancellationToken cancellationToken = default);
+
         /// <summary>
         /// The group, archived or not, or null when it does not exist, is deleted or belongs to another teacher:
         /// callers cannot tell these cases apart, so a foreign group looks like a missing one.

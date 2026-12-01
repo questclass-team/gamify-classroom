@@ -28,6 +28,17 @@ namespace QuestClass.Core.Features.Groups.Shared
         }
 
         /// <summary>
+        /// The token says teacher, but the account in the database no longer is one (the admin took the role away after
+        /// login, FR-05).
+        /// </summary>
+        public static Error TeacherOnly()
+        {
+            return Error.Forbidden(
+                "Groups.TeacherOnly",
+                "Only teacher accounts can create groups.");
+        }
+
+        /// <summary>
         /// The group is archived (FR-06): it can still be read, but its name and students no longer change.
         /// </summary>
         public static Error Archived()
