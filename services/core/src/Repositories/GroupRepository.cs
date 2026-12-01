@@ -47,6 +47,22 @@ namespace QuestClass.Core.Repositories
                 .ToListAsync(cancellationToken);
         }
 
+        public Task<int> CountActiveByTeacherAsync(Guid teacherId, CancellationToken cancellationToken = default)
+        {
+            return _dbContext.Groups
+                .CountAsync(group => group.TeacherId == teacherId && group.ArchivedAt == null, cancellationToken);
+        }
+
+        public Task<int> CountActiveMembershipsAsync(Guid studentId, CancellationToken cancellationToken = default)
+        {
+            // Groups has the soft delete filter, so memberships in deleted groups are not counted.
+            return _dbContext.GroupMembers
+                .CountAsync(
+                    member => member.StudentId == studentId &&
+                        _dbContext.Groups.Any(group => group.Id == member.GroupId && group.ArchivedAt == null),
+                    cancellationToken);
+        }
+
         public Task<Group?> GetOwnedAsync(Guid groupId, Guid teacherId, CancellationToken cancellationToken = default)
         {
             return _dbContext.Groups

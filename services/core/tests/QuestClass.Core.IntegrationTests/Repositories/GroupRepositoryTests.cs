@@ -165,6 +165,46 @@ namespace QuestClass.Core.IntegrationTests.Repositories
             (await GetOwnedAsync(archived.Id, teacher.Id))!.Name.ShouldBe("Archiwum");
         }
 
+        [Fact]
+        public async Task CountActiveByTeacherAsync_ShouldCountOnlyTheTeachersActiveGroups()
+        {
+            var teacher = await AddUserAsync("nauczyciel", Role.Teacher);
+            var otherTeacher = await AddUserAsync("mwisniewski", Role.Teacher);
+            await AddGroupAsync(teacher, "Aktywna 1");
+            await AddGroupAsync(teacher, "Aktywna 2");
+            await AddGroupAsync(teacher, "Zarchiwizowana", DateTimeOffset.UtcNow);
+            await SoftDeleteAsync(await AddGroupAsync(teacher, "Usunięta"));
+            await AddGroupAsync(otherTeacher, "Cudza");
+
+            using var scope = CreateScope();
+            var repository = scope.ServiceProvider.GetRequiredService<IGroupRepository>();
+
+            (await repository.CountActiveByTeacherAsync(teacher.Id)).ShouldBe(2);
+            (await repository.CountActiveByTeacherAsync(Guid.CreateVersion7())).ShouldBe(0);
+        }
+
+        [Fact]
+        public async Task CountActiveMembershipsAsync_ShouldCountOnlyMembershipsInActiveGroups()
+        {
+            var teacher = await AddUserAsync("nauczyciel", Role.Teacher);
+            var student = await AddUserAsync("kwojcik");
+            var classmate = await AddUserAsync("pzielinski");
+            var active = await AddGroupAsync(teacher, "Aktywna");
+            var archived = await AddGroupAsync(teacher, "Zarchiwizowana", DateTimeOffset.UtcNow);
+            var deleted = await AddGroupAsync(teacher, "Usunięta");
+            await AddGroupMemberAsync(active, student);
+            await AddGroupMemberAsync(archived, student);
+            await AddGroupMemberAsync(deleted, student);
+            await AddGroupMemberAsync(active, classmate);
+            await SoftDeleteAsync(deleted);
+
+            using var scope = CreateScope();
+            var repository = scope.ServiceProvider.GetRequiredService<IGroupRepository>();
+
+            (await repository.CountActiveMembershipsAsync(student.Id)).ShouldBe(1);
+            (await repository.CountActiveMembershipsAsync(Guid.CreateVersion7())).ShouldBe(0);
+        }
+
         private async Task<IReadOnlyList<GroupWithStudentCount>> GetByTeacherAsync(Guid teacherId, bool archived = false)
         {
             using var scope = CreateScope();
