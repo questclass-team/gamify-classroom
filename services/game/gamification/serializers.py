@@ -14,6 +14,7 @@ from .models import (
     Badge,
     BadgeAward,
     Bonus,
+    BonusPurchase,
     PointReward,
     Rank,
 )
@@ -352,3 +353,39 @@ class CreateBonusSerializer(RuleNotesSerializer):
         allow_null=True,
         default=None,
     )
+
+
+class PurchaseSerializer(serializers.ModelSerializer):
+    bonusId = serializers.IntegerField(source="bonus_id", read_only=True)
+    bonusName = serializers.CharField(source="bonus_name", read_only=True)
+    purchasedAt = serializers.DateTimeField(source="purchased_at", read_only=True)
+    redeemedAt = serializers.DateTimeField(
+        source="redeemed_at", read_only=True, allow_null=True
+    )
+
+    class Meta:
+        model = BonusPurchase
+        fields = (
+            "id",
+            "bonusId",
+            "bonusName",
+            "price",
+            "purchasedAt",
+            "redeemedAt",
+        )
+        read_only_fields = fields
+
+
+class GroupPurchaseSerializer(PurchaseSerializer):
+    """A purchase as the teacher sees it: with the buyer's Core id."""
+
+    studentId = serializers.UUIDField(source="student_id", read_only=True)
+
+    class Meta(PurchaseSerializer.Meta):
+        fields = (*PurchaseSerializer.Meta.fields, "studentId")
+        read_only_fields = fields
+
+
+class PurchaseConflictSerializer(serializers.Serializer):
+    detail = serializers.CharField()
+    code = serializers.ChoiceField(choices=("insufficient_balance", "limit_reached"))

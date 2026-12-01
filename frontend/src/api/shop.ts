@@ -8,7 +8,7 @@ import {
   type PurchaseConflictCode,
 } from './types'
 
-// The bonus offer is SCRUM-56 (real); the purchase endpoints are the SCRUM-57 proposal.
+// The bonus offer is SCRUM-56, the purchase endpoints SCRUM-57 (both in the game service).
 
 function groupUrl(groupId: string): string {
   return `/api/game/groups/${encodeURIComponent(groupId)}`

@@ -6,7 +6,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("gamification", "0005_group_bonus_offer"),
+        ("gamification", "0006_bonus_purchases"),
     ]
 
     operations = [

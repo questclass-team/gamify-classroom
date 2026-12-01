@@ -28,8 +28,11 @@ from .serializers import (
     CreateBonusSerializer,
     CurrencyIconResponseSerializer,
     GroupGameConfigSerializer,
+    GroupPurchaseSerializer,
     GroupRankingSerializer,
     GroupRulesSerializer,
+    PurchaseConflictSerializer,
+    PurchaseSerializer,
     RankingQuerySerializer,
     RewardHistoryItemSerializer,
     StudentGroupStateSerializer,
@@ -43,6 +46,9 @@ from .services import (
     BalanceLimitError,
     BonusNotFoundError,
     CurrencyIconError,
+    InsufficientBalanceError,
+    PurchaseLimitReachedError,
+    PurchaseNotFoundError,
     archive_bonus,
     award_badge,
     award_points,
@@ -57,7 +63,11 @@ from .services import (
     get_student_progress,
     list_group_badges,
     list_group_bonuses,
+    list_group_purchases,
     list_student_badges,
+    list_student_purchases,
+    purchase_bonus,
+    redeem_purchase,
     revoke_badge,
     update_badge,
     update_bonus,
@@ -574,3 +584,101 @@ class BonusDetailView(APIView):
         except BonusNotFoundError as exc:
             raise NotFound("Bonus not found.") from exc
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def calling_student_in_group(request: Request, group_id: UUID) -> RosterMember:
+    """The calling student, who must be a current member of the group (404 otherwise)."""
+    roster = get_group_roster(request, group_id)
+    return find_calling_student(request, roster)
+
+
+class BonusPurchaseView(APIView):
+    """FR-25: a student buys a bonus; the student always comes from the token."""
+
+    permission_classes = (IsAuthenticated, IsStudent)
+
+    @extend_schema(
+        request=None,
+        responses={201: PurchaseSerializer, 409: PurchaseConflictSerializer},
+        summary="Buy a bonus",
+    )
+    def post(self, request: Request, group_id: UUID, bonus_id: int) -> Response:
+        student = calling_student_in_group(request, group_id)
+        try:
+            purchase = purchase_bonus(
+                group_id=group_id,
+                student_id=UUID(student.student_id),
+                bonus_id=bonus_id,
+            )
+        except BonusNotFoundError as exc:
+            raise NotFound("Bonus not found.") from exc
+        except PurchaseLimitReachedError:
+            return Response(
+                {
+                    "detail": "The purchase limit for this bonus has been reached.",
+                    "code": "limit_reached",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        except InsufficientBalanceError:
+            return Response(
+                {
+                    "detail": "The balance is too low to buy this bonus.",
+                    "code": "insufficient_balance",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(
+            PurchaseSerializer(purchase).data, status=status.HTTP_201_CREATED
+        )
+
+
+class MyPurchasesView(APIView):
+    permission_classes = (IsAuthenticated, IsStudent)
+
+    @extend_schema(
+        responses={200: PurchaseSerializer(many=True)},
+        summary="List the calling student's purchases in a group",
+    )
+    def get(self, request: Request, group_id: UUID) -> Response:
+        student = calling_student_in_group(request, group_id)
+        purchases = list_student_purchases(
+            group_id=group_id, student_id=UUID(student.student_id)
+        )
+        return Response(PurchaseSerializer(purchases, many=True).data)
+
+
+class GroupPurchasesView(APIView):
+    permission_classes = (IsAuthenticated, IsTeacher)
+
+    @extend_schema(
+        responses={200: GroupPurchaseSerializer(many=True)},
+        summary="List every purchase in a group",
+    )
+    def get(self, request: Request, group_id: UUID) -> Response:
+        ensure_group_access(request, group_id)
+        purchases = list_group_purchases(group_id=group_id)
+        return Response(GroupPurchaseSerializer(purchases, many=True).data)
+
+
+class PurchaseRedeemView(APIView):
+    """FR-26: the teacher marks a purchased bonus as done in class."""
+
+    permission_classes = (IsAuthenticated, IsTeacher)
+
+    @extend_schema(
+        request=None,
+        responses={200: GroupPurchaseSerializer},
+        summary="Redeem a purchase",
+    )
+    def post(self, request: Request, group_id: UUID, purchase_id: int) -> Response:
+        ensure_group_access(request, group_id)
+        try:
+            purchase = redeem_purchase(
+                group_id=group_id,
+                purchase_id=purchase_id,
+                redeemed_by=str(request.auth["sub"]),
+            )
+        except PurchaseNotFoundError as exc:
+            raise NotFound("Purchase not found.") from exc
+        return Response(GroupPurchaseSerializer(purchase).data)
