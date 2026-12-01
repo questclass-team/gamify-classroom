@@ -14,6 +14,7 @@ POINTS_MAX = 2**31 - 1
 BONUS_NAME_MAX_LENGTH = 40
 BONUS_DESCRIPTION_MAX_LENGTH = 200
 BONUS_LIMIT_MAX = 10_000
+RULE_TEXT_MAX_LENGTH = 300
 
 
 class GroupGameConfiguration(models.Model):
@@ -21,6 +22,12 @@ class GroupGameConfiguration(models.Model):
     currency_name = models.CharField(
         max_length=CURRENCY_NAME_MAX_LENGTH,
         default="Punkty",
+    )
+    currency_purpose = models.CharField(
+        max_length=RULE_TEXT_MAX_LENGTH, blank=True, default=""
+    )
+    currency_consequence = models.CharField(
+        max_length=RULE_TEXT_MAX_LENGTH, blank=True, default=""
     )
     currency_icon = models.FileField(
         upload_to="currency-icons/%Y/%m/",
@@ -52,6 +59,10 @@ class Rank(models.Model):
             MinValueValidator(0),
             MaxValueValidator(RANK_THRESHOLD_MAX),
         ],
+    )
+    purpose = models.CharField(max_length=RULE_TEXT_MAX_LENGTH, blank=True, default="")
+    consequence = models.CharField(
+        max_length=RULE_TEXT_MAX_LENGTH, blank=True, default=""
     )
 
     class Meta:
@@ -160,6 +171,10 @@ class Badge(models.Model):
         blank=True,
     )
     icon = models.CharField(max_length=10, choices=Icon, default=Icon.MEDAL)
+    purpose = models.CharField(max_length=RULE_TEXT_MAX_LENGTH, blank=True, default="")
+    consequence = models.CharField(
+        max_length=RULE_TEXT_MAX_LENGTH, blank=True, default=""
+    )
     created_at = models.DateTimeField(
         auto_now_add=True,
     )
@@ -198,6 +213,10 @@ class Bonus(models.Model):
     description = models.CharField(
         max_length=BONUS_DESCRIPTION_MAX_LENGTH,
         blank=True,
+    )
+    purpose = models.CharField(max_length=RULE_TEXT_MAX_LENGTH, blank=True, default="")
+    consequence = models.CharField(
+        max_length=RULE_TEXT_MAX_LENGTH, blank=True, default=""
     )
     price = models.IntegerField(
         validators=[

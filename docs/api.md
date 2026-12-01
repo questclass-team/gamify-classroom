@@ -296,6 +296,9 @@ Accepts the same configuration shape (without `currencyIconUrl`). Currency names
 and a group can contain at most 20 ranks. Thresholds are unique integers from 0 to 1,000,000. The response is
 sorted by threshold.
 
+Omitted notes keep their previous values for the currency and for ranks with unchanged name and threshold.
+Use `""` to clear a note. New ranks default to empty notes.
+
 #### `PUT /api/game/groups/{groupId}/config/currency-icon`
 
 Accepts `multipart/form-data` with the `file` field. PNG, GIF and WebP files up to 256 KB are accepted. The response
@@ -373,7 +376,7 @@ as the create response above. Returns `[]` when the group has no badges.
 
 #### `PATCH /api/game/groups/{groupId}/badges/{badgeId}`
 
-Updates only the supplied `name`, `description`, `purpose`, `consequence`, or `icon`. Send an empty `description` to clear it. Returns `200`
+Updates only the supplied `name`, `description`, `purpose`, `consequence`, or `icon`. Send an empty string to clear a description or note. Returns `200`
 with the updated badge. Existing awards refer to the same badge, so its updated details appear in the student list.
 
 #### `POST /api/game/groups/{groupId}/students/{studentId}/badges`
@@ -558,7 +561,7 @@ belong to the group can read it. Admins do not have access. Game checks group ac
 | Endpoint | Request | Success |
 |---|---|---|
 | `GET /api/game/groups/{groupId}/bonuses` | — | `200 Bonus[]`, non-archived offers, oldest first (or `[]`) |
-| `POST /api/game/groups/{groupId}/bonuses` | `name`, `price`, optional `description` and `limit` | `201 Bonus` |
+| `POST /api/game/groups/{groupId}/bonuses` | `name`, `price`, optional `description`, `limit`, `purpose` and `consequence` | `201 Bonus` |
 | `PATCH /api/game/groups/{groupId}/bonuses/{bonusId}` | Subset of the create fields | `200 Bonus` |
 | `DELETE /api/game/groups/{groupId}/bonuses/{bonusId}` | — | `204`; archives the selected bonus (also `204` if already archived) |
 
@@ -566,6 +569,8 @@ Example request: `{ "name": "Dodatkowa próba", "description": "Jedna dodatkowa 
 `Bonus` returns the same fields plus numeric `id`, `groupId` (Core UUID) and `createdAt` (UTC timestamp).
 Names must be 1–40 characters after trimming; descriptions are at most 200 characters and default to `""`.
 Prices are JSON integers from `0` to `2147483647` points. A price of `0` means free.
+The optional `purpose` and `consequence` notes are trimmed, default to `""` and are at most 300 characters each.
+They are separate from `description` and appear on the group rules page.
 
 The limit applies **per student per bonus**. It is a JSON integer from `0` to `10000`, or `null` (no limit, the default).
 `0` stops purchases but keeps the bonus visible. Omitted fields on `PATCH` keep their previous values, so use
@@ -576,6 +581,30 @@ An archived bonus no longer appears in the offer, cannot be edited or purchased,
 for purchase history. Errors: `400` invalid input, `401` missing or invalid JWT, `403` wrong role,
 `404` group or bonus not found under the supplied IDs (including archived bonuses on `PATCH`),
 and `503` Core unavailable.
+
+### Group gamification rules
+
+`GET /api/game/groups/{groupId}/rules` returns the rules for the entire group, not just elements the caller earned.
+It is available to the owning teacher and students who currently belong to the group. Game uses Core's roster
+to check access. This endpoint does not change any data.
+
+```json
+{
+  "currency": { "name": "Punkty", "iconUrl": null, "purpose": "Za aktywność", "consequence": "" },
+  "ranks": [{ "id": 1, "name": "Giermek", "threshold": 100, "purpose": "", "consequence": "+0,5 do oceny" }],
+  "badges": [{ "id": 2, "name": "Pomocna dłoń", "icon": "medal", "description": "", "purpose": "Za pomoc", "consequence": "" }],
+  "bonuses": [
+    { "id": 3, "name": "Dodatkowa próba", "description": "", "price": 50, "limit": 1, "purpose": "", "consequence": "Jedna poprawa" }
+  ]
+}
+```
+
+Ranks are sorted by threshold. Badges and non-archived bonuses are sorted oldest first; a bonus with `limit: 0`
+is still shown. With no saved configuration, the currency is `Punkty` with no icon and empty notes, and `ranks`
+is empty. An empty note is returned as `""`; consequences are explanatory text, not automatic grade changes.
+
+Returns `200`, `401` without a valid JWT, `403` for an admin, `404` for a missing group or a caller outside the
+group, and `503` when Core is unavailable.
 
 ## Local API documentation
 

@@ -58,6 +58,8 @@ def test_get_returns_default_configuration(
     assert response.json() == {
         "currencyName": "Punkty",
         "currencyIconUrl": None,
+        "currencyPurpose": "",
+        "currencyConsequence": "",
         "ranks": [],
     }
 
@@ -87,10 +89,12 @@ def test_put_updates_and_sorts_configuration(
     assert response.json() == {
         "currencyName": "Złote monety",
         "currencyIconUrl": None,
+        "currencyPurpose": "",
+        "currencyConsequence": "",
         "ranks": [
-            {"name": "Nowicjusz", "threshold": 0},
-            {"name": "Giermek", "threshold": 100},
-            {"name": "Rycerz", "threshold": 300},
+            {"name": "Nowicjusz", "threshold": 0, "purpose": "", "consequence": ""},
+            {"name": "Giermek", "threshold": 100, "purpose": "", "consequence": ""},
+            {"name": "Rycerz", "threshold": 300, "purpose": "", "consequence": ""},
         ],
     }
 

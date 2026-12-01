@@ -10,6 +10,7 @@ from .models import (
     RANK_NAME_MAX_LENGTH,
     RANK_THRESHOLD_MAX,
     REWARD_REASON_MAX_LENGTH,
+    RULE_TEXT_MAX_LENGTH,
     Badge,
     BadgeAward,
     Bonus,
@@ -26,7 +27,30 @@ class RankSerializer(serializers.ModelSerializer):
         fields = ("name", "threshold")
 
 
-class UpdateRankSerializer(serializers.Serializer):
+class RuleNoteField(serializers.CharField):
+    def __init__(self, **kwargs):
+        super().__init__(
+            max_length=RULE_TEXT_MAX_LENGTH, allow_blank=True, required=False, **kwargs
+        )
+
+    def to_internal_value(self, data: object) -> str:
+        if not isinstance(data, str):
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
+class RuleNotesSerializer(serializers.Serializer):
+    purpose = RuleNoteField()
+    consequence = RuleNoteField()
+
+
+class ConfiguredRankSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Rank
+        fields = ("name", "threshold", "purpose", "consequence")
+
+
+class UpdateRankSerializer(RuleNotesSerializer):
     name = serializers.CharField(
         max_length=RANK_NAME_MAX_LENGTH,
         trim_whitespace=True,
@@ -43,6 +67,8 @@ class UpdateGameConfigSerializer(serializers.Serializer):
         max_length=CURRENCY_NAME_MAX_LENGTH,
         trim_whitespace=True,
     )
+    currencyPurpose = RuleNoteField(source="currency_purpose")
+    currencyConsequence = RuleNoteField(source="currency_consequence")
     ranks = UpdateRankSerializer(many=True)
 
     def validate_currencyName(self, value: str) -> str:
@@ -80,12 +106,56 @@ class GroupGameConfigSerializer(serializers.Serializer):
     currencyIconUrl = serializers.SerializerMethodField(
         method_name="get_currency_icon_url",
     )
-    ranks = RankSerializer(many=True, read_only=True)
+    currencyPurpose = serializers.CharField(source="currency_purpose", read_only=True)
+    currencyConsequence = serializers.CharField(
+        source="currency_consequence", read_only=True
+    )
+    ranks = ConfiguredRankSerializer(many=True, read_only=True)
 
     def get_currency_icon_url(self, instance) -> str | None:
         if not instance.currency_icon:
             return None
         return instance.currency_icon.url
+
+
+class CurrencyRuleSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    iconUrl = serializers.CharField(source="icon_url", allow_null=True)
+    purpose = serializers.CharField()
+    consequence = serializers.CharField()
+
+
+class RankRuleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Rank
+        fields = ("id", "name", "threshold", "purpose", "consequence")
+
+
+class BadgeRuleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Badge
+        fields = ("id", "name", "icon", "description", "purpose", "consequence")
+
+
+class BonusRuleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Bonus
+        fields = (
+            "id",
+            "name",
+            "description",
+            "price",
+            "limit",
+            "purpose",
+            "consequence",
+        )
+
+
+class GroupRulesSerializer(serializers.Serializer):
+    currency = CurrencyRuleSerializer(read_only=True)
+    ranks = RankRuleSerializer(many=True, read_only=True)
+    badges = BadgeRuleSerializer(many=True, read_only=True)
+    bonuses = BonusRuleSerializer(many=True, read_only=True)
 
 
 class StrictIntegerField(serializers.IntegerField):
@@ -130,7 +200,7 @@ class RewardHistoryItemSerializer(serializers.ModelSerializer):
         read_only_fields = ("points", "reason")
 
 
-class CreateBadgeSerializer(serializers.Serializer):
+class CreateBadgeSerializer(RuleNotesSerializer):
     name = serializers.CharField(
         max_length=40,
     )
@@ -159,6 +229,8 @@ class BadgeSerializer(serializers.ModelSerializer):
             "groupId",
             "name",
             "description",
+            "purpose",
+            "consequence",
             "icon",
             "createdAt",
         )
@@ -253,6 +325,8 @@ class BonusSerializer(serializers.ModelSerializer):
             "groupId",
             "name",
             "description",
+            "purpose",
+            "consequence",
             "price",
             "limit",
             "createdAt",
@@ -260,7 +334,7 @@ class BonusSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class CreateBonusSerializer(serializers.Serializer):
+class CreateBonusSerializer(RuleNotesSerializer):
     name = serializers.CharField(
         max_length=BONUS_NAME_MAX_LENGTH,
     )
