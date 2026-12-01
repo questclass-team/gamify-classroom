@@ -2,6 +2,8 @@ import { ApiError, apiRequest } from './client'
 import {
   PURCHASE_CONFLICT_CODES,
   type Bonus,
+  type BonusRequest,
+  type GroupPurchase,
   type Purchase,
   type PurchaseConflictCode,
 } from './types'
@@ -45,4 +47,45 @@ function conflictCode(error: unknown): PurchaseConflictCode | null {
   if (!(error instanceof ApiError) || error.status !== 409) return null
   const code = (error.problem as Record<string, unknown> | null)?.code
   return PURCHASE_CONFLICT_CODES.find((known) => known === code) ?? null
+}
+
+// ---- the teacher's side of the shop (SCRUM-58) ----
+
+/** FR-24: adds a bonus to the group's offer. */
+export function createBonus(groupId: string, request: BonusRequest): Promise<Bonus> {
+  return apiRequest<Bonus>(`${groupUrl(groupId)}/bonuses`, { method: 'POST', json: request })
+}
+
+export function updateBonus(
+  groupId: string,
+  bonusId: number,
+  request: Partial<BonusRequest>,
+): Promise<Bonus> {
+  return apiRequest<Bonus>(`${groupUrl(groupId)}/bonuses/${encodeURIComponent(String(bonusId))}`, {
+    method: 'PATCH',
+    json: request,
+  })
+}
+
+/** Archives the bonus: it leaves the offer, the purchases made so far stay. */
+export function archiveBonus(groupId: string, bonusId: number): Promise<void> {
+  return apiRequest<void>(`${groupUrl(groupId)}/bonuses/${encodeURIComponent(String(bonusId))}`, {
+    method: 'DELETE',
+  })
+}
+
+/** Every purchase in the group with its buyer, newest first (teacher only). */
+export function fetchGroupPurchases(
+  groupId: string,
+  signal?: AbortSignal,
+): Promise<GroupPurchase[]> {
+  return apiRequest<GroupPurchase[]>(`${groupUrl(groupId)}/purchases`, { signal })
+}
+
+/** FR-26: the teacher marks the bonus as done in class. */
+export function redeemPurchase(groupId: string, purchaseId: number): Promise<GroupPurchase> {
+  return apiRequest<GroupPurchase>(
+    `${groupUrl(groupId)}/purchases/${encodeURIComponent(String(purchaseId))}/redeem`,
+    { method: 'POST' },
+  )
 }

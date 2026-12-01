@@ -70,6 +70,7 @@ function GroupLayout({ groupId }: { groupId: string }) {
               { to: base, label: 'Studenci', end: true },
               { to: `${base}/awards`, label: 'Nagrody' },
               { to: `${base}/config`, label: 'Punkty i rangi' },
+              { to: `${base}/sklep`, label: 'Sklep' },
             ]}
           />
           <Outlet

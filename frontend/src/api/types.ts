@@ -533,3 +533,37 @@ export interface ProblemDetails {
   /** Validation errors by PascalCase field name (400 from Core), e.g. `{ "Nickname": ["…"] }`. */
   errors?: Record<string, string[]>
 }
+
+// ---- game: the bonus shop, teacher side (SCRUM-58; offer rules from SCRUM-56, purchases proposed for SCRUM-57) ----
+
+export const BONUS_NAME_MAX_LENGTH = 40
+export const BONUS_DESCRIPTION_MAX_LENGTH = 200
+/** Prices go from 0 (free) to POINTS_MAX. */
+export const BONUS_PRICE_MAX = POINTS_MAX
+/** Largest per-student limit; 0 keeps the bonus visible but not for sale, null = no limit. */
+export const BONUS_LIMIT_MAX = 10_000
+
+/**
+ * POST /api/game/groups/{groupId}/bonuses -> 201 Bonus (owning teacher). PATCH …/bonuses/{bonusId}
+ * with any of these fields -> 200 Bonus (404 for an archived bonus); DELETE -> 204, archives it:
+ * it leaves the offer and cannot be bought, its purchases stay. 400 for a trimmed name outside
+ * 1…BONUS_NAME_MAX_LENGTH, a description over BONUS_DESCRIPTION_MAX_LENGTH, a price that is not a
+ * JSON integer in 0…BONUS_PRICE_MAX or a limit that is neither null nor an integer in
+ * 0…BONUS_LIMIT_MAX.
+ */
+export interface BonusRequest {
+  name: string
+  description: string
+  price: number
+  limit: number | null
+}
+
+/**
+ * Item of GET /api/game/groups/{groupId}/purchases (owning teacher, newest first): a purchase with
+ * the buyer. POST …/purchases/{purchaseId}/redeem (no body) -> 200 GroupPurchase with `redeemedAt`
+ * set; redeeming again keeps the first time (FR-26).
+ */
+export interface GroupPurchase extends Purchase {
+  /** Core id of the student who bought it. */
+  studentId: string
+}
