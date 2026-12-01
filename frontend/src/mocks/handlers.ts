@@ -11,6 +11,10 @@ import {
   CURRENCY_ICON_TYPES,
   GROUP_NAME_MAX_LENGTH,
   POINTS_MAX,
+  BONUS_DESCRIPTION_MAX_LENGTH,
+  BONUS_LIMIT_MAX,
+  BONUS_NAME_MAX_LENGTH,
+  BONUS_PRICE_MAX,
   RANK_THRESHOLD_MAX,
   REWARD_REASON_MAX_LENGTH,
   RANKING_BY,
@@ -20,6 +24,7 @@ import {
   type Badge,
   type BadgeAward,
   type Bonus,
+  type BonusRequest,
   type BadgeIcon,
   type CreateGroupRequest,
   type CurrencyIconResponse,
@@ -28,6 +33,7 @@ import {
   type GroupDetail,
   type GroupRanking,
   type GroupGameConfig,
+  type GroupPurchase,
   type GroupStudent,
   type GroupSummary,
   type LoginRequest,
@@ -709,6 +715,85 @@ export const handlers = [
     )
   }),
 
+  // The teacher's side (SCRUM-58): the offer as in SCRUM-56, purchases as proposed for SCRUM-57.
+
+  http.post('/api/game/groups/:groupId/bonuses', async ({ request, params }) => {
+    await delay(300)
+    const owned = gameGroup(request, params.groupId)
+    if (owned instanceof Response) return owned
+    const checked = checkBonus((await request.json()) as BonusBody, true)
+    if (checked instanceof Response) return checked
+    const bonus: MockBonus = {
+      id: nextId(mockBonuses),
+      groupId: owned.group.id,
+      name: checked.name ?? '',
+      description: checked.description ?? '',
+      price: checked.price ?? 0,
+      limit: checked.limit ?? null,
+      createdAt: new Date().toISOString(),
+      archivedAt: null,
+    }
+    mockBonuses.push(bonus)
+    return HttpResponse.json(toBonus(bonus), { status: 201 })
+  }),
+
+  http.patch('/api/game/groups/:groupId/bonuses/:bonusId', async ({ request, params }) => {
+    await delay(300)
+    const owned = gameGroup(request, params.groupId)
+    if (owned instanceof Response) return owned
+    const bonus = mockBonuses.find(
+      (item) =>
+        String(item.id) === params.bonusId &&
+        item.groupId === owned.group.id &&
+        item.archivedAt === null,
+    )
+    if (bonus === undefined) return gameError(404, { detail: 'Bonus not found.' })
+    const checked = checkBonus((await request.json()) as BonusBody, false)
+    if (checked instanceof Response) return checked
+    Object.assign(bonus, checked)
+    return HttpResponse.json(toBonus(bonus))
+  }),
+
+  http.delete('/api/game/groups/:groupId/bonuses/:bonusId', async ({ request, params }) => {
+    await delay(300)
+    const owned = gameGroup(request, params.groupId)
+    if (owned instanceof Response) return owned
+    const bonus = mockBonuses.find(
+      (item) => String(item.id) === params.bonusId && item.groupId === owned.group.id,
+    )
+    if (bonus === undefined) return gameError(404, { detail: 'Bonus not found.' })
+    // Archived, not deleted: purchases keep pointing at it (also 204 when already archived).
+    bonus.archivedAt ??= new Date().toISOString()
+    return new HttpResponse(null, { status: 204 })
+  }),
+
+  http.get('/api/game/groups/:groupId/purchases', async ({ request, params }) => {
+    await delay(250)
+    const owned = gameGroup(request, params.groupId)
+    if (owned instanceof Response) return owned
+    return HttpResponse.json(
+      mockPurchases
+        .filter((item) => item.groupId === owned.group.id)
+        .sort((a, b) => b.purchasedAt.localeCompare(a.purchasedAt) || b.id - a.id)
+        .map(toGroupPurchase),
+    )
+  }),
+
+  http.post(
+    '/api/game/groups/:groupId/purchases/:purchaseId/redeem',
+    async ({ request, params }) => {
+      await delay(300)
+      const owned = gameGroup(request, params.groupId)
+      if (owned instanceof Response) return owned
+      const purchase = mockPurchases.find(
+        (item) => String(item.id) === params.purchaseId && item.groupId === owned.group.id,
+      )
+      if (purchase === undefined) return gameError(404, { detail: 'Purchase not found.' })
+      purchase.redeemedAt ??= new Date().toISOString()
+      return HttpResponse.json(toGroupPurchase(purchase))
+    },
+  ),
+
   http.post('/api/game/groups/:groupId/bonuses/:bonusId/purchases', async ({ request, params }) => {
     await delay(500)
     const member = shopMember(request, params.groupId)
@@ -798,6 +883,63 @@ function shopMember(
 
 function toBonus({ id, groupId, name, description, price, limit, createdAt }: MockBonus): Bonus {
   return { id, groupId, name, description, price, limit, createdAt }
+}
+
+function toGroupPurchase(item: MockPurchase): GroupPurchase {
+  return { ...toPurchase(item), studentId: item.studentId }
+}
+
+type BonusBody = Partial<Record<keyof BonusRequest, unknown>>
+
+/**
+ * The game service's bonus rules (SCRUM-56, DRF errors keyed by field): name and price are
+ * required on POST, PATCH checks only the fields it gets.
+ */
+function checkBonus(body: BonusBody, full: boolean): Partial<BonusRequest> | Response {
+  const errors: Record<string, string[]> = {}
+  const result: Partial<BonusRequest> = {}
+  if (full || body.name !== undefined) {
+    const name = typeof body.name === 'string' ? body.name.trim() : ''
+    if (name === '' || name.length > BONUS_NAME_MAX_LENGTH) {
+      errors.name = [`Ensure this field has 1 to ${BONUS_NAME_MAX_LENGTH} characters.`]
+    } else result.name = name
+  }
+  if (full || body.description !== undefined) {
+    const description = body.description ?? ''
+    if (
+      typeof description !== 'string' ||
+      description.trim().length > BONUS_DESCRIPTION_MAX_LENGTH
+    ) {
+      errors.description = [
+        `Ensure this field has no more than ${BONUS_DESCRIPTION_MAX_LENGTH} characters.`,
+      ]
+    } else result.description = description.trim()
+  }
+  if (full || body.price !== undefined) {
+    const { price } = body
+    if (
+      typeof price !== 'number' ||
+      !Number.isInteger(price) ||
+      price < 0 ||
+      price > BONUS_PRICE_MAX
+    ) {
+      errors.price = [`Ensure this value is between 0 and ${BONUS_PRICE_MAX}.`]
+    } else result.price = price
+  }
+  if (body.limit !== undefined) {
+    const { limit } = body
+    if (
+      limit !== null &&
+      (typeof limit !== 'number' ||
+        !Number.isInteger(limit) ||
+        limit < 0 ||
+        limit > BONUS_LIMIT_MAX)
+    ) {
+      errors.limit = [`Ensure this value is null or between 0 and ${BONUS_LIMIT_MAX}.`]
+    } else result.limit = limit
+  }
+  if (Object.keys(errors).length > 0) return gameError(400, errors)
+  return result
 }
 
 function toPurchase(item: MockPurchase): Purchase {

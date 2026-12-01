@@ -398,6 +398,27 @@ export const mockPurchases: MockPurchase[] = [
     purchasedAt: '2026-11-20T09:15:00Z',
     redeemedAt: null,
   },
+  // Two more for the teacher's list of purchases (SCRUM-58): one waiting, one redeemed.
+  {
+    id: 3,
+    groupId: 'g-1',
+    studentId: 'u-student2',
+    bonusId: 3,
+    bonusName: 'Pierwszy wybór tematu projektu',
+    price: 15,
+    purchasedAt: '2026-11-21T18:40:00Z',
+    redeemedAt: null,
+  },
+  {
+    id: 4,
+    groupId: 'g-1',
+    studentId: 'u-student6',
+    bonusId: 4,
+    bonusName: 'Tydzień więcej na sprawozdanie',
+    price: 40,
+    purchasedAt: '2026-11-18T11:05:00Z',
+    redeemedAt: '2026-11-19T10:30:00Z',
+  },
 ]
 
 // Each purchase writes a history entry with the negative price (0 for a free bonus).

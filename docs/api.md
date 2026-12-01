@@ -383,6 +383,36 @@ if the same award was already revoked. It no longer appears in the active list; 
 | `409 Conflict` | The student already has this badge active. Only applies to awarding. |
 | `503 Service Unavailable` | Core is unavailable. |
 
+### Bonus shop: purchases for the teacher (proposed for SCRUM-57)
+
+The teacher's shop page (SCRUM-58) uses the bonus offer from SCRUM-56 and these two purchase endpoints. Both
+require the JWT of the group's teacher; Game checks ownership through Core. Purchase IDs are integers.
+
+| Endpoint | Request | Success |
+|---|---|---|
+| `GET /api/game/groups/{groupId}/purchases` | — | `200`, every purchase in the group, newest first (or `[]`) |
+| `POST /api/game/groups/{groupId}/purchases/{purchaseId}/redeem` | — | `200`, the purchase with `redeemedAt` set |
+
+Each item is the student's purchase (`id`, `bonusId`, `bonusName`, `price`, `purchasedAt`, `redeemedAt`, as in
+`GET …/purchases/me`) plus `studentId`, the Core UUID of the buyer. The bonus name and price are copied at purchase
+time, so editing or archiving the bonus later does not change them. Redeeming sets `redeemedAt` to the server time
+(FR-26); redeeming again keeps the first time, and a purchase cannot be un-redeemed.
+
+```json
+{
+  "id": 2,
+  "bonusId": 2,
+  "bonusName": "Joker na spóźnienie",
+  "price": 5,
+  "purchasedAt": "2026-11-20T09:15:00Z",
+  "redeemedAt": null,
+  "studentId": "22222222-2222-4222-8222-222222222222"
+}
+```
+
+Errors: `401` missing or invalid JWT, `403` not a teacher, `404` missing/foreign group or purchase, `503` Core
+unavailable.
+
 ### Student state and group ranking
 
 Game reads group membership, nicknames and avatars from Core `GET /api/core/groups/{groupId}/roster`, called with the
