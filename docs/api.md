@@ -492,6 +492,33 @@ For a member student or the owning teacher. `by` defaults to `points`; any other
 | `404 Not Found` | Missing group, a student outside the group, or a teacher who does not own it. |
 | `503 Service Unavailable` | Core is unavailable or returned an unexpected response. |
 
+### Group bonus offer
+
+All routes require a JWT. Only the group's teacher can change the offer. The teacher and students who currently
+belong to the group can read it. Admins do not have access. Game checks group access through Core.
+
+| Endpoint | Request | Success |
+|---|---|---|
+| `GET /api/game/groups/{groupId}/bonuses` | — | `200 Bonus[]`, non-archived offers, oldest first (or `[]`) |
+| `POST /api/game/groups/{groupId}/bonuses` | `name`, `price`, optional `description` and `limit` | `201 Bonus` |
+| `PATCH /api/game/groups/{groupId}/bonuses/{bonusId}` | Subset of the create fields | `200 Bonus` |
+| `DELETE /api/game/groups/{groupId}/bonuses/{bonusId}` | — | `204`; archives the selected bonus (also `204` if already archived) |
+
+Example request: `{ "name": "Dodatkowa próba", "description": "Jedna dodatkowa próba", "price": 0, "limit": 1 }`.
+`Bonus` returns the same fields plus numeric `id`, `groupId` (Core UUID) and `createdAt` (UTC timestamp).
+Names must be 1–40 characters after trimming; descriptions are at most 200 characters and default to `""`.
+Prices are JSON integers from `0` to `2147483647` points. A price of `0` means free.
+
+The limit applies **per student per bonus**. It is a JSON integer from `0` to `10000`, or `null` (no limit, the default).
+`0` stops purchases but keeps the bonus visible. Omitted fields on `PATCH` keep their previous values, so use
+`"limit": null` to clear a limit. Lowering a limit only affects future purchases; previous purchases still count
+and are not cancelled. `GET` returns the configured limit, not a student's remaining purchases.
+
+An archived bonus no longer appears in the offer, cannot be edited or purchased, and keeps its ID and record
+for purchase history. Errors: `400` invalid input, `401` missing or invalid JWT, `403` wrong role,
+`404` group or bonus not found under the supplied IDs (including archived bonuses on `PATCH`),
+and `503` Core unavailable.
+
 ## Local API documentation
 
 After starting Docker Compose, open:

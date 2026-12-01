@@ -4,7 +4,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.parsers import JSONParser, MultiPartParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -23,7 +23,9 @@ from .serializers import (
     AwardPointsSerializer,
     BadgeAwardSerializer,
     BadgeSerializer,
+    BonusSerializer,
     CreateBadgeSerializer,
+    CreateBonusSerializer,
     CurrencyIconResponseSerializer,
     GroupGameConfigSerializer,
     GroupRankingSerializer,
@@ -38,10 +40,13 @@ from .services import (
     BadgeAwardNotFoundError,
     BadgeNotFoundError,
     BalanceLimitError,
+    BonusNotFoundError,
     CurrencyIconError,
+    archive_bonus,
     award_badge,
     award_points,
     create_badge,
+    create_bonus,
     delete_currency_icon,
     get_group_game_config,
     get_group_ranking,
@@ -49,9 +54,11 @@ from .services import (
     get_student_group_state,
     get_student_progress,
     list_group_badges,
+    list_group_bonuses,
     list_student_badges,
     revoke_badge,
     update_badge,
+    update_bonus,
     update_group_game_config,
     upload_currency_icon,
 )
@@ -468,3 +475,88 @@ class GroupRankingView(APIView):
             viewer_id=viewer_id,
         )
         return Response(GroupRankingSerializer(ranking).data)
+
+
+class BonusListCreateView(APIView):
+    permission_classes = (IsAuthenticated, IsTeacher)
+    parser_classes = (JSONParser,)
+
+    def get_permissions(self) -> list[BasePermission]:
+        if self.request.method in {"GET", "HEAD", "OPTIONS"}:
+            return [IsAuthenticated(), IsTeacherOrStudent()]
+        return super().get_permissions()
+
+    @extend_schema(
+        responses={200: BonusSerializer(many=True)},
+        summary="List active bonuses in a group",
+    )
+    def get(self, request: Request, group_id: UUID) -> Response:
+        if request.auth.get("role") == "student":
+            roster = get_group_roster(request, group_id)
+            find_calling_student(request, roster)
+        else:
+            ensure_group_access(request, group_id)
+        bonuses = list_group_bonuses(group_id=group_id)
+        return Response(BonusSerializer(bonuses, many=True).data)
+
+    @extend_schema(
+        request=CreateBonusSerializer,
+        responses={201: BonusSerializer},
+        summary="Create a bonus in a group",
+    )
+    def post(
+        self,
+        request: Request,
+        group_id: UUID,
+    ) -> Response:
+        ensure_group_access(request=request, group_id=group_id)
+
+        serializer = CreateBonusSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        bonus = create_bonus(
+            group_id=group_id,
+            **serializer.validated_data,
+        )
+
+        return Response(
+            BonusSerializer(bonus).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class BonusDetailView(APIView):
+    permission_classes = (IsAuthenticated, IsTeacher)
+    parser_classes = (JSONParser,)
+
+    @extend_schema(
+        request=CreateBonusSerializer,
+        responses={200: BonusSerializer},
+        summary="Update a bonus in a group",
+    )
+    def patch(self, request: Request, group_id: UUID, bonus_id: int) -> Response:
+        ensure_group_access(request, group_id)
+        serializer = CreateBonusSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            bonus = update_bonus(
+                group_id=group_id,
+                bonus_id=bonus_id,
+                **serializer.validated_data,
+            )
+        except BonusNotFoundError as exc:
+            raise NotFound("Bonus not found.") from exc
+        return Response(BonusSerializer(bonus).data)
+
+    @extend_schema(
+        responses={204: None},
+        summary="Archive a bonus in a group",
+    )
+    def delete(self, request: Request, group_id: UUID, bonus_id: int) -> Response:
+        ensure_group_access(request, group_id)
+        try:
+            archive_bonus(group_id=group_id, bonus_id=bonus_id)
+        except BonusNotFoundError as exc:
+            raise NotFound("Bonus not found.") from exc
+        return Response(status=status.HTTP_204_NO_CONTENT)
