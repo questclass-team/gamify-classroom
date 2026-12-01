@@ -72,6 +72,7 @@ import {
   type MockPurchase,
 } from './data'
 import { createMockToken, readMockBearer } from './jwt'
+import { mockGroupRules } from './rules'
 import { importUsersFromCsv } from './userImport'
 
 const TOKEN_TTL_SECONDS = 60 * 60
@@ -756,6 +757,25 @@ export const handlers = [
       createdAt: purchasedAt,
     })
     return HttpResponse.json(toPurchase(purchase), { status: 201 })
+  }),
+
+  // ---- game service: the group's rules (PROPOSED, SCRUM-62) ----
+
+  http.get('/api/game/groups/:groupId/rules', async ({ request, params }) => {
+    await delay(250 + Math.round(Math.random() * 300))
+    const caller = gameCaller(request)
+    if (caller instanceof Response) return caller
+    if (caller.role === 'admin') {
+      return gameError(403, { detail: 'You do not have permission to perform this action.' })
+    }
+    const group = mockGroups.find((candidate) => candidate.id === params.groupId)
+    const allowed =
+      group !== undefined &&
+      (caller.role === 'teacher'
+        ? group.teacherId === caller.id
+        : group.members.some((member) => member.studentId === caller.id))
+    if (!allowed) return gameError(404, { detail: 'Group not found.' })
+    return HttpResponse.json(mockGroupRules(group.id))
   }),
 ]
 

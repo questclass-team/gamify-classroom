@@ -17,7 +17,7 @@ export function StudentGroupRoute() {
 
 /**
  * A group of the student: the path back to Moje grupy, the group's name and teacher, and the
- * tabs Mój stan and Ranking. The group comes from the student's own groups, so one the student
+ * tabs Mój stan, Ranking, Sklep and Zasady. The group comes from the student's own groups, so one the student
  * is not in shows "Nie znaleziono grupy" without asking the game service.
  */
 function StudentGroupLayout({ groupId }: { groupId: string }) {
@@ -74,6 +74,7 @@ function StudentGroupLayout({ groupId }: { groupId: string }) {
               { to: base, label: 'Mój stan', end: true },
               { to: `${base}/ranking`, label: 'Ranking' },
               { to: `${base}/sklep`, label: 'Sklep' },
+              { to: `${base}/zasady`, label: 'Zasady' },
             ]}
           />
           <Outlet context={{ group } satisfies StudentGroupOutletContext} />

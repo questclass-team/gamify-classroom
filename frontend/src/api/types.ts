@@ -485,6 +485,38 @@ export interface Purchase {
 export const PURCHASE_CONFLICT_CODES = ['insufficient_balance', 'limit_reached'] as const
 export type PurchaseConflictCode = (typeof PURCHASE_CONFLICT_CODES)[number]
 
+// ---- game service: the group's rules, what every element means on the course (PROPOSED, SCRUM-62) ----
+
+/**
+ * The teacher's note on one element (FR-19, written in SCRUM-63): its didactic purpose and its
+ * real consequence in class (e.g. on the final grade). Each at most RULE_TEXT_MAX_LENGTH
+ * characters; "" = not written yet. Only the currency, the ranks and the badges have notes.
+ */
+export interface RuleNote {
+  purpose: string
+  consequence: string
+}
+
+/**
+ * GET /api/game/groups/{groupId}/rules -> GroupRules, for the owning teacher or a member student:
+ * every gamification element of the group with the teacher's note. 401/403 (admin), 404 when the
+ * group does not exist or the caller is not in it, 503 when Core is down.
+ */
+export interface GroupRules {
+  currency: { name: string; iconUrl: string | null } & RuleNote
+  /** Threshold ascending. */
+  ranks: ({ id: number; name: string; threshold: number } & RuleNote)[]
+  badges: ({ id: number; name: string; icon: BadgeIcon; description: string } & RuleNote)[]
+  /** Non-archived bonuses, oldest first; `limit` per student, null = no limit, 0 = not for sale. */
+  bonuses: {
+    id: number
+    name: string
+    description: string
+    price: number
+    limit: number | null
+  }[]
+}
+
 /**
  * Game service errors are Django REST framework bodies, not problem details: `{ "detail": "…" }`
  * for 403/404/409/503 and `{ "<field>": ["…"] }` for 400.
