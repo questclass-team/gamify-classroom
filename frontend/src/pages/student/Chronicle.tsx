@@ -82,6 +82,8 @@ function ChronicleRow({
   teacherName: string
 }) {
   const Icon = entry.kind === 'points' ? CoinsIcon : AwardIcon
+  // Entries of 0 or less are the student's own purchases (reason "Zakup: …"), not from the teacher.
+  const spent = entry.kind === 'points' && entry.points <= 0
   return (
     <li className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5 @min-[24rem]:grid-cols-[1.25rem_minmax(0,1fr)_auto]">
       <span
@@ -93,7 +95,9 @@ function ChronicleRow({
         className={`size-4 @max-[24rem]:hidden ${entry.kind === 'badge' ? 'text-blask-iris' : 'text-blask-cobalt'}`}
       />
       <span className="min-w-0">
-        <span className="sr-only">{entry.kind === 'points' ? 'Nagroda' : 'Odznaka'}: </span>
+        {!spent && (
+          <span className="sr-only">{entry.kind === 'points' ? 'Nagroda' : 'Odznaka'}: </span>
+        )}
         <span className="block leading-snug font-medium">
           {entry.kind === 'points' ? (
             entry.reason === '' ? (
@@ -108,7 +112,7 @@ function ChronicleRow({
           )}
         </span>
         <span className="block text-[0.8125rem] text-blask-graphite">
-          {teacherName}, {dateTimeFormat.format(new Date(entry.createdAt))}
+          {spent ? 'Sklep' : teacherName}, {dateTimeFormat.format(new Date(entry.createdAt))}
         </span>
       </span>
       {entry.kind === 'points' ? (

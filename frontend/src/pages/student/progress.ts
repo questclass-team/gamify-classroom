@@ -101,3 +101,8 @@ export function knownStarLevels(
   if (nextRank === null) return { current: 3, next: 3 }
   return { current: 1, next: 2 }
 }
+
+/** "Saldo: 120 (Złote monety)", what screen readers hear for a balance figure. */
+export function balanceLabel(balance: number, currency: { name: string }): string {
+  return `Saldo: ${balance.toLocaleString('pl-PL')} (${currency.name})`
+}

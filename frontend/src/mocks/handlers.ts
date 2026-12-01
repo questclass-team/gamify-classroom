@@ -19,6 +19,7 @@ import {
   type AddGroupStudentRequest,
   type Badge,
   type BadgeAward,
+  type Bonus,
   type BadgeIcon,
   type CreateGroupRequest,
   type CurrencyIconResponse,
@@ -36,6 +37,7 @@ import {
   type LoginResponse,
   type RefreshResponse,
   type ProblemDetails,
+  type Purchase,
   type RewardHistoryItem,
   type Role,
   type StudentGroupState,
@@ -60,10 +62,14 @@ import {
   mockLdapOnlyLogins,
   mockNicknames,
   mockRewards,
+  mockBonuses,
+  mockPurchases,
   mockUsers,
   type MockBadgeAward,
   type MockGroup,
   type MockReward,
+  type MockBonus,
+  type MockPurchase,
 } from './data'
 import { createMockToken, readMockBearer } from './jwt'
 import { importUsersFromCsv } from './userImport'
@@ -665,7 +671,119 @@ export const handlers = [
       entries: rankingEntries(group, by as RankingBy, caller),
     } satisfies GroupRanking)
   }),
+
+  // ---- game service: the bonus shop (SCRUM-56 offer, SCRUM-57 purchases as proposed) ----
+
+  http.get('/api/game/groups/:groupId/bonuses', async ({ request, params }) => {
+    await delay(250)
+    const caller = gameCaller(request)
+    if (caller instanceof Response) return caller
+    if (caller.role === 'admin') {
+      return gameError(403, { detail: 'You do not have permission to perform this action.' })
+    }
+    const group = mockGroups.find((candidate) => candidate.id === params.groupId)
+    const allowed =
+      group !== undefined &&
+      (caller.role === 'teacher'
+        ? group.teacherId === caller.id
+        : group.members.some((member) => member.studentId === caller.id))
+    if (!allowed) return gameError(404, { detail: 'Group not found.' })
+    return HttpResponse.json(
+      mockBonuses
+        .filter((item) => item.groupId === group.id && item.archivedAt === null)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id)
+        .map(toBonus),
+    )
+  }),
+
+  http.get('/api/game/groups/:groupId/purchases/me', async ({ request, params }) => {
+    await delay(250)
+    const member = shopMember(request, params.groupId)
+    if (member instanceof Response) return member
+    return HttpResponse.json(
+      mockPurchases
+        .filter((item) => item.groupId === member.group.id && item.studentId === member.studentId)
+        .sort((a, b) => b.purchasedAt.localeCompare(a.purchasedAt) || b.id - a.id)
+        .map(toPurchase),
+    )
+  }),
+
+  http.post('/api/game/groups/:groupId/bonuses/:bonusId/purchases', async ({ request, params }) => {
+    await delay(500)
+    const member = shopMember(request, params.groupId)
+    if (member instanceof Response) return member
+    const { group, studentId } = member
+    const bonus = mockBonuses.find(
+      (item) =>
+        String(item.id) === params.bonusId && item.groupId === group.id && item.archivedAt === null,
+    )
+    if (bonus === undefined) return gameError(404, { detail: 'Bonus not found.' })
+    const bought = mockPurchases.filter(
+      (item) => item.bonusId === bonus.id && item.studentId === studentId,
+    ).length
+    if (bonus.limit !== null && bought >= bonus.limit) {
+      return gameError(409, {
+        detail: 'The purchase limit for this bonus has been reached.',
+        code: 'limit_reached',
+      })
+    }
+    if (balanceOf(group.id, studentId) < bonus.price) {
+      return gameError(409, {
+        detail: 'The balance is too low to buy this bonus.',
+        code: 'insufficient_balance',
+      })
+    }
+    // One transaction in the game service: the purchase and its history entry.
+    const purchasedAt = new Date().toISOString()
+    const purchase: MockPurchase = {
+      id: nextId(mockPurchases),
+      groupId: group.id,
+      studentId,
+      bonusId: bonus.id,
+      bonusName: bonus.name,
+      price: bonus.price,
+      purchasedAt,
+      redeemedAt: null,
+    }
+    mockPurchases.push(purchase)
+    mockRewards.push({
+      id: nextId(mockRewards),
+      groupId: group.id,
+      studentId,
+      points: -bonus.price,
+      reason: `Zakup: ${bonus.name}`,
+      awardedBy: studentId,
+      createdAt: purchasedAt,
+    })
+    return HttpResponse.json(toPurchase(purchase), { status: 201 })
+  }),
 ]
+
+/** The shop's student checks: a student token (401/403 otherwise) and membership (404). */
+function shopMember(
+  request: Request,
+  groupId: unknown,
+): { group: MockGroup; studentId: string } | Response {
+  const caller = gameCaller(request)
+  if (caller instanceof Response) return caller
+  if (caller.role !== 'student') {
+    return gameError(403, { detail: 'You do not have permission to perform this action.' })
+  }
+  const group = mockGroups.find((candidate) => candidate.id === groupId)
+  if (group?.members.some((member) => member.studentId === caller.id) !== true) {
+    return gameError(404, { detail: 'Group not found.' })
+  }
+  return { group, studentId: caller.id }
+}
+
+function toBonus({ id, groupId, name, description, price, limit, createdAt }: MockBonus): Bonus {
+  return { id, groupId, name, description, price, limit, createdAt }
+}
+
+function toPurchase(item: MockPurchase): Purchase {
+  const { id, bonusId, bonusName, price, purchasedAt, redeemedAt } = item
+  return { id, bonusId, bonusName, price, purchasedAt, redeemedAt }
+}
 
 /** Token check of the game service for endpoints open to several roles (401 without a user). */
 function gameCaller(request: Request): CurrentUser | Response {
