@@ -1,14 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { CURRENCY_ICON_MAX_BYTES, RANK_THRESHOLD_MAX } from '../../api/types'
+import { RULE_TEXT_MAX_LENGTH, CURRENCY_ICON_MAX_BYTES, RANK_THRESHOLD_MAX } from '../../api/types'
 import { currencyIconError, validateGameConfig, type RankDraft } from './gameConfigValidation'
 
-function rank(key: string, name: string, threshold: string): RankDraft {
-  return { key, name, threshold }
+function rank(
+  key: string,
+  name: string,
+  threshold: string,
+  consequence = '',
+  purpose = '',
+): RankDraft {
+  return { key, name, threshold, purpose, consequence }
 }
 
 describe('validateGameConfig', () => {
   it('accepts a valid config, trims names and sorts ranks by threshold', () => {
     const result = validateGameConfig({
+      currencyPurpose: '',
+      currencyConsequence: '',
       currencyName: '  Złote monety ',
       ranks: [
         rank('a', ' Rycerz ', '300'),
@@ -20,17 +28,26 @@ describe('validateGameConfig', () => {
       valid: true,
       request: {
         currencyName: 'Złote monety',
+        currencyPurpose: '',
+        currencyConsequence: '',
         ranks: [
-          { name: 'Nowicjusz', threshold: 0 },
-          { name: 'Giermek', threshold: 100 },
-          { name: 'Rycerz', threshold: 300 },
+          { name: 'Nowicjusz', threshold: 0, purpose: '', consequence: '' },
+          { name: 'Giermek', threshold: 100, purpose: '', consequence: '' },
+          { name: 'Rycerz', threshold: 300, purpose: '', consequence: '' },
         ],
       },
     })
   })
 
   it('accepts a config without ranks', () => {
-    expect(validateGameConfig({ currencyName: 'Punkty', ranks: [] }).valid).toBe(true)
+    expect(
+      validateGameConfig({
+        currencyPurpose: '',
+        currencyConsequence: '',
+        currencyName: 'Punkty',
+        ranks: [],
+      }).valid,
+    ).toBe(true)
   })
 
   it.each([
@@ -41,6 +58,8 @@ describe('validateGameConfig', () => {
     [String(RANK_THRESHOLD_MAX + 1), `Próg może wynosić najwyżej ${RANK_THRESHOLD_MAX}.`],
   ])('rejects threshold %j', (threshold, message) => {
     const result = validateGameConfig({
+      currencyPurpose: '',
+      currencyConsequence: '',
       currencyName: 'Punkty',
       ranks: [rank('a', 'Nowicjusz', threshold)],
     })
@@ -49,6 +68,8 @@ describe('validateGameConfig', () => {
 
   it('accepts the boundary thresholds 0 and the maximum', () => {
     const result = validateGameConfig({
+      currencyPurpose: '',
+      currencyConsequence: '',
       currencyName: 'Punkty',
       ranks: [rank('a', 'Start', '0'), rank('b', 'Mistrz', String(RANK_THRESHOLD_MAX))],
     })
@@ -57,6 +78,8 @@ describe('validateGameConfig', () => {
 
   it('flags only the later rank when a threshold repeats', () => {
     const result = validateGameConfig({
+      currencyPurpose: '',
+      currencyConsequence: '',
       currencyName: 'Punkty',
       ranks: [rank('a', 'Giermek', '100'), rank('b', 'Rycerz', '100')],
     })
@@ -68,6 +91,8 @@ describe('validateGameConfig', () => {
 
   it('treats rank names case-insensitively when checking duplicates', () => {
     const result = validateGameConfig({
+      currencyPurpose: '',
+      currencyConsequence: '',
       currencyName: 'Punkty',
       ranks: [rank('a', 'Rycerz', '0'), rank('b', 'RYCERZ', '50')],
     })
@@ -78,10 +103,82 @@ describe('validateGameConfig', () => {
   })
 
   it('requires the currency name and rank names', () => {
-    const result = validateGameConfig({ currencyName: '   ', ranks: [rank('a', ' ', '10')] })
+    const result = validateGameConfig({
+      currencyPurpose: '',
+      currencyConsequence: '',
+      currencyName: '   ',
+      ranks: [rank('a', ' ', '10')],
+    })
     expect(result).toEqual({
       valid: false,
       errors: { currencyName: 'Podaj nazwę waluty.', ranks: { a: { name: 'Podaj nazwę rangi.' } } },
+    })
+  })
+})
+
+describe('validateGameConfig: notes (FR-19)', () => {
+  it('trims the currency and rank notes into the request', () => {
+    const result = validateGameConfig({
+      currencyName: 'Punkty',
+      currencyPurpose: ' Nagradza systematyczną pracę ',
+      currencyConsequence: '  100 pkt = +0,5 do oceny ',
+      ranks: [
+        rank(
+          'a',
+          'Rycerz',
+          '300',
+          ' Zwolnienie z jednej kartkówki ',
+          ' Za pracę przez cały semestr ',
+        ),
+        rank('b', 'Start', '0'),
+      ],
+    })
+    expect(result).toEqual({
+      valid: true,
+      request: {
+        currencyName: 'Punkty',
+        currencyPurpose: 'Nagradza systematyczną pracę',
+        currencyConsequence: '100 pkt = +0,5 do oceny',
+        ranks: [
+          { name: 'Start', threshold: 0, purpose: '', consequence: '' },
+          {
+            name: 'Rycerz',
+            threshold: 300,
+            purpose: 'Za pracę przez cały semestr',
+            consequence: 'Zwolnienie z jednej kartkówki',
+          },
+        ],
+      },
+    })
+  })
+
+  it('accepts notes of exactly the maximum length', () => {
+    const text = 'x'.repeat(RULE_TEXT_MAX_LENGTH)
+    const result = validateGameConfig({
+      currencyName: 'Punkty',
+      currencyPurpose: text,
+      currencyConsequence: text,
+      ranks: [rank('a', 'Start', '0', text, text)],
+    })
+    expect(result.valid).toBe(true)
+  })
+
+  it('rejects notes over the maximum length', () => {
+    const text = 'x'.repeat(RULE_TEXT_MAX_LENGTH + 1)
+    const message = `Opis może mieć najwyżej ${RULE_TEXT_MAX_LENGTH} znaków.`
+    const result = validateGameConfig({
+      currencyName: 'Punkty',
+      currencyPurpose: text,
+      currencyConsequence: text,
+      ranks: [rank('a', 'Start', '0', text, text)],
+    })
+    expect(result).toEqual({
+      valid: false,
+      errors: {
+        currencyPurpose: message,
+        currencyConsequence: message,
+        ranks: { a: { purpose: message, consequence: message } },
+      },
     })
   })
 })

@@ -227,16 +227,28 @@ Returns the saved configuration, or the defaults when the group has not been con
 {
   "currencyName": "Punkty",
   "currencyIconUrl": null,
+  "currencyPurpose": "Nagradza systematyczną pracę",
+  "currencyConsequence": "100 pkt = +0,5 do oceny",
   "ranks": [
-    { "name": "Nowicjusz", "threshold": 0 },
-    { "name": "Giermek", "threshold": 100 }
+    { "name": "Nowicjusz", "threshold": 0, "purpose": "", "consequence": "" },
+    {
+      "name": "Giermek",
+      "threshold": 100,
+      "purpose": "Za regularne oddawanie laboratoriów",
+      "consequence": "Zwolnienie z jednej kartkówki"
+    }
   ]
 }
 ```
 
+The teacher's notes for students (FR-19, shown on the student rules page): `purpose` says why the element exists
+and `consequence` what it really gives on the course. The currency has `currencyPurpose` and `currencyConsequence`,
+every rank `purpose` and `consequence`. They are optional texts of up to 300 characters, trimmed, and default to
+`""`.
+
 #### `PUT /api/game/groups/{groupId}/config`
 
-Accepts the same configuration shape. Currency names are limited to 30 characters, rank names to 40 characters,
+Accepts the same configuration shape (without `currencyIconUrl`). Currency names are limited to 30 characters, rank names to 40 characters,
 and a group can contain at most 20 ranks. Thresholds are unique integers from 0 to 1,000,000. The response is
 sorted by threshold.
 
@@ -281,11 +293,18 @@ that the student belongs to it. Use Core UUIDs for `{groupId}` and `{studentId}`
 #### `POST /api/game/groups/{groupId}/badges`
 
 Creates a badge in the group from the URL. Send a `name` of 1–40 characters after trimming whitespace, an optional
-`description` of up to 200 characters (defaults to an empty string), and an optional `icon`: `medal` (default),
-`star`, or `trophy`.
+`description` of up to 200 characters (defaults to an empty string), optional `purpose` and `consequence` notes of up to
+300 characters each (FR-19, why the badge exists and what it gives on the course; both default to an empty string),
+and an optional `icon`: `medal` (default), `star`, or `trophy`.
 
 ```json
-{ "name": "Pomocna dłoń", "description": "Za pomoc w klasie", "icon": "star" }
+{
+  "name": "Pomocna dłoń",
+  "description": "Za pomoc w klasie",
+  "purpose": "Docenia pomoc innym",
+  "consequence": "+1 do oceny z aktywności",
+  "icon": "star"
+}
 ```
 
 Returns `201 Created` with the saved badge:
@@ -296,6 +315,8 @@ Returns `201 Created` with the saved badge:
   "groupId": "11111111-1111-4111-8111-111111111111",
   "name": "Pomocna dłoń",
   "description": "Za pomoc w klasie",
+  "purpose": "Docenia pomoc innym",
+  "consequence": "+1 do oceny z aktywności",
   "icon": "star",
   "createdAt": "2026-11-23T19:00:00Z"
 }
@@ -308,7 +329,7 @@ as the create response above. Returns `[]` when the group has no badges.
 
 #### `PATCH /api/game/groups/{groupId}/badges/{badgeId}`
 
-Updates only the supplied `name`, `description`, or `icon`. Send an empty `description` to clear it. Returns `200`
+Updates only the supplied `name`, `description`, `purpose`, `consequence`, or `icon`. Send an empty `description` to clear it. Returns `200`
 with the updated badge. Existing awards refer to the same badge, so its updated details appear in the student list.
 
 #### `POST /api/game/groups/{groupId}/students/{studentId}/badges`

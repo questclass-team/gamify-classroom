@@ -223,11 +223,22 @@ export const MAX_RANKS = 20
 export const RANK_THRESHOLD_MAX = 1_000_000
 export const CURRENCY_ICON_MAX_BYTES = 256 * 1024
 export const CURRENCY_ICON_TYPES = ['image/png', 'image/gif', 'image/webp']
+/**
+ * FR-19: the teacher's two notes on an element of the game, shown to students on the rules page
+ * (SCRUM-64): `purpose` (why it exists, "Po co") and `consequence` (what it really gives on the
+ * course, "Na zaliczeniu"). Optional texts on the currency, every rank and every badge, each at
+ * most this long; "" when not written.
+ */
+export const RULE_TEXT_MAX_LENGTH = 300
 
 export interface Rank {
   name: string
   /** Balance needed to reach the rank: integer, 0…RANK_THRESHOLD_MAX, unique within a group. */
   threshold: number
+  /** Why the rank exists (FR-19); missing or "" when not described. */
+  purpose?: string
+  /** What reaching the rank gives on the course (FR-19); missing or "" when not described. */
+  consequence?: string
 }
 
 /**
@@ -238,17 +249,24 @@ export interface GroupGameConfig {
   currencyName: string
   /** Null when no icon was uploaded. */
   currencyIconUrl: string | null
+  /** Why the currency exists (FR-19); missing or "" when not described. */
+  currencyPurpose?: string
+  /** What the currency gives on the course (FR-19); missing or "" when not described. */
+  currencyConsequence?: string
   /** Sorted by threshold, ascending. */
   ranks: Rank[]
 }
 
 /**
  * PUT /api/game/groups/{groupId}/config -> GroupGameConfig.
- * 400 when a name is empty/too long or thresholds are negative, non-integer or repeated.
+ * 400 when a name is empty/too long, thresholds are negative, non-integer or repeated, or a
+ * note (purpose or consequence) is longer than RULE_TEXT_MAX_LENGTH.
  */
 export interface UpdateGameConfigRequest {
   currencyName: string
-  ranks: Rank[]
+  currencyPurpose: string
+  currencyConsequence: string
+  ranks: Required<Rank>[]
 }
 
 /**
@@ -320,6 +338,10 @@ export interface Badge {
   groupId: string
   name: string
   description: string
+  /** Why the badge exists (FR-19); missing or "" when not described. */
+  purpose?: string
+  /** What the badge gives on the course (FR-19); missing or "" when not described. */
+  consequence?: string
   icon: BadgeIcon
   createdAt: string
 }
@@ -327,12 +349,17 @@ export interface Badge {
 /**
  * POST /api/game/groups/{groupId}/badges -> 201 Badge.
  * 400 when the trimmed name is empty or longer than BADGE_NAME_MAX_LENGTH, the description is
- * longer than BADGE_DESCRIPTION_MAX_LENGTH or the icon is not one of BADGE_ICONS.
+ * longer than BADGE_DESCRIPTION_MAX_LENGTH, a note is longer than RULE_TEXT_MAX_LENGTH
+ * or the icon is not one of BADGE_ICONS.
  */
 export interface CreateBadgeRequest {
   name: string
   /** Defaults to "". */
   description?: string
+  /** Defaults to "". */
+  purpose?: string
+  /** Defaults to "". */
+  consequence?: string
   /** Defaults to "medal". */
   icon?: BadgeIcon
 }

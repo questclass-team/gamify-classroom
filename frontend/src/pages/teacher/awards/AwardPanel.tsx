@@ -2,6 +2,7 @@ import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { apiErrorMessage } from '../../../api/errorMessage'
 import {
   BADGE_DESCRIPTION_MAX_LENGTH,
+  RULE_TEXT_MAX_LENGTH,
   BADGE_ICONS,
   BADGE_NAME_MAX_LENGTH,
   REWARD_REASON_MAX_LENGTH,
@@ -18,6 +19,7 @@ import { PlusIcon, SpinnerIcon } from '../../../components/blask/icons'
 import { plural } from '../../../format'
 import {
   amountError,
+  EMPTY_BADGE_DRAFT,
   validateNewBadge,
   validatePointsAward,
   type BadgeDraft,
@@ -312,7 +314,7 @@ function PointsForm({ currency, recipients, busy, onAwardPoints }: AwardPanelPro
 function BadgeForm({ recipients, busy, badges, onReloadBadges, onAwardBadge }: AwardPanelProps) {
   const formRef = useRef<HTMLFormElement>(null)
   const [choice, setChoice] = useState<string | null>(null)
-  const [draft, setDraft] = useState<BadgeDraft>({ name: '', description: '', icon: 'medal' })
+  const [draft, setDraft] = useState<BadgeDraft>(EMPTY_BADGE_DRAFT)
   const [submitted, setSubmitted] = useState(false)
 
   const catalog = badges.status === 'ready' ? badges.data : []
@@ -345,7 +347,7 @@ function BadgeForm({ recipients, busy, badges, onReloadBadges, onAwardBadge }: A
     const outcome = await onAwardBadge(award)
     if (outcome.badgeId !== null) {
       // A new badge is in the catalog now: a retry awards it instead of creating it again.
-      setDraft({ name: '', description: '', icon: 'medal' })
+      setDraft(EMPTY_BADGE_DRAFT)
       setChoice(outcome.allAwarded ? null : String(outcome.badgeId))
       if (outcome.allAwarded) setSubmitted(false)
     }
@@ -514,6 +516,55 @@ function NewBadgeFields({
             aria-invalid={errors.description !== undefined || undefined}
             aria-describedby={describedBy}
             onChange={(event) => onChange({ description: event.target.value })}
+          />
+        )}
+      </Field>
+      <Field
+        id="badge-purpose"
+        label={
+          <>
+            Po co jest <span className="font-normal text-blask-graphite">(opcjonalnie)</span>
+          </>
+        }
+        error={errors.purpose}
+        counter={{ length: draft.purpose.length, max: RULE_TEXT_MAX_LENGTH }}
+      >
+        {(describedBy) => (
+          <textarea
+            id="badge-purpose"
+            className="blask-input"
+            rows={2}
+            maxLength={RULE_TEXT_MAX_LENGTH}
+            placeholder="np. Docenia pomoc innym w projekcie zespołowym"
+            value={draft.purpose}
+            aria-invalid={errors.purpose !== undefined || undefined}
+            aria-describedby={describedBy}
+            onChange={(event) => onChange({ purpose: event.target.value })}
+          />
+        )}
+      </Field>
+      <Field
+        id="badge-consequence"
+        label={
+          <>
+            Co daje na zaliczeniu{' '}
+            <span className="font-normal text-blask-graphite">(opcjonalnie)</span>
+          </>
+        }
+        error={errors.consequence}
+        counter={{ length: draft.consequence.length, max: RULE_TEXT_MAX_LENGTH }}
+      >
+        {(describedBy) => (
+          <textarea
+            id="badge-consequence"
+            className="blask-input"
+            rows={2}
+            maxLength={RULE_TEXT_MAX_LENGTH}
+            placeholder="np. +1 do oceny z aktywności"
+            value={draft.consequence}
+            aria-invalid={errors.consequence !== undefined || undefined}
+            aria-describedby={describedBy}
+            onChange={(event) => onChange({ consequence: event.target.value })}
           />
         )}
       </Field>

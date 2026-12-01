@@ -112,10 +112,28 @@ export const mockGameConfigs = new Map<string, GroupGameConfig>([
     {
       currencyName: 'Złote monety',
       currencyIconUrl: `data:image/svg+xml,${encodeURIComponent(COIN_SVG)}`,
+      currencyPurpose: 'Nagradza systematyczną pracę na laboratoriach i aktywność na zajęciach.',
+      currencyConsequence:
+        'Same monety nie zmieniają oceny. Liczy się ranga, którą dzięki nim zdobywasz, i bonusy, które za nie kupisz.',
       ranks: [
-        { name: 'Nowicjusz', threshold: 0 },
-        { name: 'Giermek', threshold: 100 },
-        { name: 'Rycerz', threshold: 300 },
+        {
+          name: 'Nowicjusz',
+          threshold: 0,
+          purpose: 'Start: każdy zaczyna od tej rangi.',
+          consequence: 'Brak wpływu na ocenę.',
+        },
+        {
+          name: 'Giermek',
+          threshold: 100,
+          purpose: 'Pokazuje, że regularnie oddajesz laboratoria.',
+          consequence: '',
+        },
+        {
+          name: 'Rycerz',
+          threshold: 300,
+          purpose: 'Za pracę przez cały semestr, nie tylko przed terminem.',
+          consequence: '+0,5 do oceny końcowej z laboratorium, jeśli zaliczysz kolokwium.',
+        },
       ],
     },
   ],
@@ -124,6 +142,8 @@ export const mockGameConfigs = new Map<string, GroupGameConfig>([
 export const DEFAULT_GAME_CONFIG: GroupGameConfig = {
   currencyName: 'Punkty',
   currencyIconUrl: null,
+  currencyPurpose: '',
+  currencyConsequence: '',
   ranks: [],
 }
 
