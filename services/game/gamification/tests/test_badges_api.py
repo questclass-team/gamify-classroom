@@ -296,6 +296,8 @@ def test_teacher_lists_group_badges_oldest_first(
         "groupId": str(GROUP_ID),
         "name": "Druga",
         "description": "",
+        "purpose": "",
+        "consequence": "",
         "icon": "star",
         "createdAt": body[1]["createdAt"],
     }

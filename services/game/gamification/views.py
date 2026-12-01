@@ -29,6 +29,7 @@ from .serializers import (
     CurrencyIconResponseSerializer,
     GroupGameConfigSerializer,
     GroupRankingSerializer,
+    GroupRulesSerializer,
     RankingQuerySerializer,
     RewardHistoryItemSerializer,
     StudentGroupStateSerializer,
@@ -50,6 +51,7 @@ from .services import (
     delete_currency_icon,
     get_group_game_config,
     get_group_ranking,
+    get_group_rules,
     get_reward_history,
     get_student_group_state,
     get_student_progress,
@@ -158,12 +160,9 @@ class GroupGameConfigView(APIView):
         ensure_group_access(request, group_id)
         serializer = UpdateGameConfigSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-
         configuration = update_group_game_config(
             group_id=group_id,
-            currency_name=data["currency_name"],
-            ranks=data["ranks"],
+            **serializer.validated_data,
         )
         return config_response(configuration)
 
@@ -475,6 +474,21 @@ class GroupRankingView(APIView):
             viewer_id=viewer_id,
         )
         return Response(GroupRankingSerializer(ranking).data)
+
+
+class GroupRulesView(APIView):
+    permission_classes = (IsAuthenticated, IsTeacherOrStudent)
+
+    @extend_schema(
+        responses={200: GroupRulesSerializer},
+        summary="Get a group's gamification rules",
+    )
+    def get(self, request: Request, group_id: UUID) -> Response:
+        roster = get_group_roster(request, group_id)
+        if request.auth.get("role") == "student":
+            find_calling_student(request, roster)
+        rules = get_group_rules(group_id=group_id)
+        return Response(GroupRulesSerializer(rules).data)
 
 
 class BonusListCreateView(APIView):

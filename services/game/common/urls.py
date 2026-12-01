@@ -8,6 +8,7 @@ from gamification.views import (
     CurrencyIconView,
     GroupGameConfigView,
     GroupRankingView,
+    GroupRulesView,
     StudentBadgeAwardDetailView,
     StudentBadgeAwardView,
     StudentGroupStateView,
@@ -81,5 +82,10 @@ urlpatterns = [
         "groups/<uuid:group_id>/ranking",
         GroupRankingView.as_view(),
         name="group-ranking",
+    ),
+    path(
+        "groups/<uuid:group_id>/rules",
+        GroupRulesView.as_view(),
+        name="group-rules",
     ),
 ]

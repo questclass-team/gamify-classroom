@@ -1,4 +1,4 @@
-from typing import TypedDict, Unpack
+from typing import NotRequired, TypedDict, Unpack
 from uuid import UUID
 
 from django.core.files.uploadedfile import UploadedFile
@@ -49,6 +49,8 @@ class BadgeAlreadyAwardedError(Exception):
 class RankInput(TypedDict):
     name: str
     threshold: int
+    purpose: NotRequired[str]
+    consequence: NotRequired[str]
 
 
 def get_group_game_config(*, group_id: UUID) -> GroupGameConfiguration:
@@ -64,21 +66,43 @@ def update_group_game_config(
     group_id: UUID,
     currency_name: str,
     ranks: list[RankInput],
+    currency_purpose: str | None = None,
+    currency_consequence: str | None = None,
 ) -> GroupGameConfiguration:
-    configuration = get_group_game_config(group_id=group_id)
-    configuration.currency_name = currency_name
-    configuration.save()
-    configuration.ranks.all().delete()
-    Rank.objects.bulk_create(
-        [
-            Rank(
-                configuration=configuration,
-                name=rank["name"],
-                threshold=rank["threshold"],
-            )
-            for rank in ranks
-        ],
+    configuration, _ = GroupGameConfiguration.objects.select_for_update().get_or_create(
+        group_id=str(group_id)
     )
+    configuration.currency_name = currency_name
+    fields = ["currency_name", "updated_at"]
+    if currency_purpose is not None:
+        configuration.currency_purpose = currency_purpose
+        fields.append("currency_purpose")
+    if currency_consequence is not None:
+        configuration.currency_consequence = currency_consequence
+        fields.append("currency_consequence")
+    configuration.save(update_fields=fields)
+
+    # The current API identifies a rank by its name and threshold, not by a client-supplied ID.
+    existing = {(rank.name, rank.threshold): rank for rank in configuration.ranks.all()}
+    new_ranks: list[Rank] = []
+    updated_ranks: list[Rank] = []
+    for data in ranks:
+        rank = existing.pop((data["name"], data["threshold"]), None)
+        if rank is None:
+            new_ranks.append(Rank(configuration=configuration, **data))
+        elif "purpose" in data or "consequence" in data:
+            rank.purpose = data.get("purpose", rank.purpose)
+            rank.consequence = data.get("consequence", rank.consequence)
+            updated_ranks.append(rank)
+
+    if existing:
+        configuration.ranks.filter(
+            pk__in=[rank.pk for rank in existing.values()]
+        ).delete()
+    if updated_ranks:
+        Rank.objects.bulk_update(updated_ranks, fields=("purpose", "consequence"))
+    if new_ranks:
+        Rank.objects.bulk_create(new_ranks)
     return configuration
 
 
@@ -187,12 +211,16 @@ def create_badge(
     name: str,
     description: str,
     icon: str,
+    purpose: str = "",
+    consequence: str = "",
 ) -> Badge:
     return Badge.objects.create(
         group_id=str(group_id),
         name=name,
         description=description,
         icon=icon,
+        purpose=purpose,
+        consequence=consequence,
     )
 
 
@@ -214,6 +242,8 @@ def update_badge(
     name: str | None = None,
     description: str | None = None,
     icon: str | None = None,
+    purpose: str | None = None,
+    consequence: str | None = None,
 ) -> Badge:
     badge = get_badge(group_id=group_id, badge_id=badge_id)
     changes = {
@@ -222,6 +252,8 @@ def update_badge(
             ("name", name),
             ("description", description),
             ("icon", icon),
+            ("purpose", purpose),
+            ("consequence", consequence),
         )
         if value is not None
     }
@@ -302,6 +334,27 @@ def _next_rank_for_balance(ranks: list[Rank], balance: int) -> Rank | None:
 
 def _currency_icon_url(configuration: GroupGameConfiguration) -> str | None:
     return configuration.currency_icon.url if configuration.currency_icon else None
+
+
+def get_group_rules(*, group_id: UUID) -> dict[str, object]:
+    configuration = GroupGameConfiguration.objects.filter(
+        group_id=str(group_id)
+    ).first()
+    ranks = configuration.ranks.all() if configuration else []
+    if configuration is None:
+        configuration = GroupGameConfiguration(group_id=str(group_id))
+
+    return {
+        "currency": {
+            "name": configuration.currency_name,
+            "icon_url": _currency_icon_url(configuration),
+            "purpose": configuration.currency_purpose,
+            "consequence": configuration.currency_consequence,
+        },
+        "ranks": ranks,
+        "badges": list_group_badges(group_id=group_id),
+        "bonuses": list_group_bonuses(group_id=group_id),
+    }
 
 
 def get_student_group_state(
@@ -419,6 +472,8 @@ class BonusChanges(TypedDict, total=False):
     description: str
     price: int
     limit: int | None
+    purpose: str
+    consequence: str
 
 
 def create_bonus(
@@ -428,6 +483,8 @@ def create_bonus(
     description: str,
     price: int,
     limit: int | None,
+    purpose: str = "",
+    consequence: str = "",
 ) -> Bonus:
     return Bonus.objects.create(
         group_id=str(group_id),
@@ -435,6 +492,8 @@ def create_bonus(
         description=description,
         price=price,
         limit=limit,
+        purpose=purpose,
+        consequence=consequence,
     )
 
 
