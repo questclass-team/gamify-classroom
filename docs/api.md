@@ -400,20 +400,23 @@ if the same award was already revoked. It no longer appears in the active list; 
 | `409 Conflict` | The student already has this badge active. Only applies to awarding. |
 | `503 Service Unavailable` | Core is unavailable. |
 
-### Bonus shop: purchases for the teacher (proposed for SCRUM-57)
+### Bonus purchases
 
-The teacher's shop page (SCRUM-58) uses the bonus offer from SCRUM-56 and these two purchase endpoints. Both
-require the JWT of the group's teacher; Game checks ownership through Core. Purchase IDs are integers.
+Students buy bonuses from the group's offer (see "Group bonus offer", FR-25) and the teacher marks them as done in
+class (FR-26). Game checks the group through Core: the teacher must own it, a student must currently belong to it.
+The student always comes from the JWT. Purchase IDs are integers.
 
-| Endpoint | Request | Success |
+| Endpoint | Who | Success |
 |---|---|---|
-| `GET /api/game/groups/{groupId}/purchases` | — | `200`, every purchase in the group, newest first (or `[]`) |
-| `POST /api/game/groups/{groupId}/purchases/{purchaseId}/redeem` | — | `200`, the purchase with `redeemedAt` set |
+| `POST /api/game/groups/{groupId}/bonuses/{bonusId}/purchases` | member student | `201`, the saved purchase |
+| `GET /api/game/groups/{groupId}/purchases/me` | member student | `200`, the caller's purchases, newest first (or `[]`) |
+| `GET /api/game/groups/{groupId}/purchases` | teacher | `200`, every purchase in the group with `studentId`, newest first |
+| `POST /api/game/groups/{groupId}/purchases/{purchaseId}/redeem` | teacher | `200`, the purchase with `redeemedAt` set |
 
-Each item is the student's purchase (`id`, `bonusId`, `bonusName`, `price`, `purchasedAt`, `redeemedAt`, as in
-`GET …/purchases/me`) plus `studentId`, the Core UUID of the buyer. The bonus name and price are copied at purchase
-time, so editing or archiving the bonus later does not change them. Redeeming sets `redeemedAt` to the server time
-(FR-26); redeeming again keeps the first time, and a purchase cannot be un-redeemed.
+Buying sends no body. In one database transaction it checks the per-student limit and the balance, lowers the
+balance by the price and writes a history entry with negative points and the reason `Zakup: <bonus name>` (`0` for a
+free bonus), so the balance never goes below zero (NFR-04) and every change of it is in the history. Purchases of
+the same student run one after another, so two at once cannot both spend the same points.
 
 ```json
 {
@@ -422,12 +425,23 @@ time, so editing or archiving the bonus later does not change them. Redeeming se
   "bonusName": "Joker na spóźnienie",
   "price": 5,
   "purchasedAt": "2026-11-20T09:15:00Z",
-  "redeemedAt": null,
-  "studentId": "22222222-2222-4222-8222-222222222222"
+  "redeemedAt": null
 }
 ```
 
-Errors: `401` missing or invalid JWT, `403` not a teacher, `404` missing/foreign group or purchase, `503` Core
+The teacher's list adds `studentId`, the Core UUID of the buyer. The bonus name and price are copied at purchase
+time, so editing or archiving the bonus later does not change them. Redeeming sets `redeemedAt` to the server time;
+redeeming again keeps the first time, and a purchase cannot be un-redeemed.
+
+A purchase that cannot go ahead returns `409` with a code:
+
+```json
+{ "detail": "The balance is too low to buy this bonus.", "code": "insufficient_balance" }
+```
+
+`insufficient_balance`: the balance is lower than the price; `limit_reached`: the student has used up the bonus's
+limit, or the limit is `0` (not for sale). Other errors: `401` missing or invalid JWT, `403` wrong role, `404`
+missing/foreign group, a student outside the group, an unknown or archived bonus, or an unknown purchase, `503` Core
 unavailable.
 
 ### Student state and group ranking

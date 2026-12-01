@@ -113,9 +113,12 @@ class PointReward(models.Model):
         on_delete=models.CASCADE,
         related_name="rewards",
     )
+    # Awards are positive (AwardPointsSerializer checks it); a bonus purchase is saved as a
+    # negative entry of the price (0 for a free bonus), so every balance change is in history.
     points = models.IntegerField(
         validators=[
-            MinValueValidator(1),
+            MinValueValidator(-POINTS_MAX),
+            MaxValueValidator(POINTS_MAX),
         ],
     )
     reason = models.CharField(
@@ -133,8 +136,8 @@ class PointReward(models.Model):
         ordering = ("-created_at", "-id")
         constraints = [  # noqa: RUF012
             models.CheckConstraint(
-                condition=Q(points__gte=1),
-                name="reward_points_positive",
+                condition=Q(points__gte=-POINTS_MAX, points__lte=POINTS_MAX),
+                name="reward_points_in_range",
             ),
         ]
 
@@ -231,3 +234,55 @@ class Bonus(models.Model):
 
     def __str__(self) -> str:
         return f"{self.name} bonus for group {self.group_id}"
+
+
+class BonusPurchase(models.Model):
+    """A student's purchase of a bonus (FR-25) and its redemption by the teacher (FR-26).
+
+    The name and price are copied from the bonus at purchase time, so later edits or the
+    archiving of the bonus leave the history as it was. `reward` is the negative history entry
+    written in the same transaction.
+    """
+
+    bonus = models.ForeignKey(
+        Bonus,
+        on_delete=models.PROTECT,
+        related_name="purchases",
+    )
+    group_id = models.CharField(max_length=100, db_index=True)
+    student_id = models.CharField(max_length=100)
+    bonus_name = models.CharField(max_length=BONUS_NAME_MAX_LENGTH)
+    price = models.IntegerField(
+        validators=[
+            MinValueValidator(0),
+            MaxValueValidator(POINTS_MAX),
+        ],
+    )
+    reward = models.OneToOneField(
+        PointReward,
+        on_delete=models.PROTECT,
+        related_name="purchase",
+    )
+    purchased_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+    redeemed_at = models.DateTimeField(null=True, blank=True)
+    redeemed_by = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ("-purchased_at", "-id")
+        indexes = [  # noqa: RUF012
+            models.Index(
+                fields=("group_id", "student_id"),
+                name="purchase_group_student_idx",
+            ),
+        ]
+        constraints = [  # noqa: RUF012
+            models.CheckConstraint(
+                condition=Q(price__gte=0, price__lte=POINTS_MAX),
+                name="purchase_price_in_range",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.bonus_name} bought by {self.student_id}"

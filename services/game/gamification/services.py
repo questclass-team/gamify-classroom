@@ -15,6 +15,7 @@ from .models import (
     Badge,
     BadgeAward,
     Bonus,
+    BonusPurchase,
     GroupGameConfiguration,
     PointReward,
     Rank,
@@ -39,6 +40,18 @@ class BonusNotFoundError(Exception):
 
 
 class BadgeAwardNotFoundError(Exception):
+    pass
+
+
+class InsufficientBalanceError(Exception):
+    pass
+
+
+class PurchaseLimitReachedError(Exception):
+    pass
+
+
+class PurchaseNotFoundError(Exception):
     pass
 
 
@@ -474,3 +487,88 @@ def archive_bonus(*, group_id: UUID, bonus_id: int) -> None:
     )
     if not archived and not bonuses.exists():
         raise BonusNotFoundError
+
+
+PURCHASE_REASON_PREFIX = "Zakup: "
+
+
+@transaction.atomic
+def purchase_bonus(*, group_id: UUID, student_id: UUID, bonus_id: int) -> BonusPurchase:
+    """Buy a bonus for a student (FR-25) in one transaction.
+
+    The student's progress row is locked first, so two purchases of the same student run one
+    after another: the limit count and the balance check always see the latest state. The
+    price is taken from the balance and written to the history as a negative entry; the
+    balance never goes below zero (NFR-04).
+    """
+    progress, _ = StudentProgress.objects.select_for_update().get_or_create(
+        group_id=str(group_id),
+        student_id=str(student_id),
+    )
+    try:
+        bonus = Bonus.objects.get(
+            pk=bonus_id, group_id=str(group_id), archived_at__isnull=True
+        )
+    except Bonus.DoesNotExist as exc:
+        raise BonusNotFoundError from exc
+
+    if bonus.limit is not None:
+        bought = BonusPurchase.objects.filter(
+            bonus=bonus, student_id=str(student_id)
+        ).count()
+        if bought >= bonus.limit:
+            raise PurchaseLimitReachedError
+
+    if progress.balance < bonus.price:
+        raise InsufficientBalanceError
+
+    reward = PointReward.objects.create(
+        progress=progress,
+        points=-bonus.price,
+        reason=f"{PURCHASE_REASON_PREFIX}{bonus.name}",
+        awarded_by=str(student_id),
+    )
+    progress.balance -= bonus.price
+    progress.save(update_fields=("balance", "updated_at"))
+
+    return BonusPurchase.objects.create(
+        bonus=bonus,
+        group_id=str(group_id),
+        student_id=str(student_id),
+        bonus_name=bonus.name,
+        price=bonus.price,
+        reward=reward,
+    )
+
+
+def list_student_purchases(
+    *, group_id: UUID, student_id: UUID
+) -> QuerySet[BonusPurchase]:
+    return BonusPurchase.objects.filter(
+        group_id=str(group_id), student_id=str(student_id)
+    ).order_by("-purchased_at", "-id")
+
+
+def list_group_purchases(*, group_id: UUID) -> QuerySet[BonusPurchase]:
+    return BonusPurchase.objects.filter(group_id=str(group_id)).order_by(
+        "-purchased_at", "-id"
+    )
+
+
+@transaction.atomic
+def redeem_purchase(
+    *, group_id: UUID, purchase_id: int, redeemed_by: str
+) -> BonusPurchase:
+    """Mark a purchase as done in class (FR-26); redeeming again keeps the first time."""
+    try:
+        purchase = BonusPurchase.objects.select_for_update().get(
+            pk=purchase_id, group_id=str(group_id)
+        )
+    except BonusPurchase.DoesNotExist as exc:
+        raise PurchaseNotFoundError from exc
+
+    if purchase.redeemed_at is None:
+        purchase.redeemed_at = timezone.now()
+        purchase.redeemed_by = redeemed_by
+        purchase.save(update_fields=("redeemed_at", "redeemed_by"))
+    return purchase

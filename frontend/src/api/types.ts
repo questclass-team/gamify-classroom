@@ -445,7 +445,7 @@ export interface GroupRanking {
   entries: RankingEntry[]
 }
 
-// ---- game: the bonus shop (offer from SCRUM-56, purchases proposed for SCRUM-57) ----
+// ---- game: the bonus shop (offer from SCRUM-56, purchases from SCRUM-57) ----
 
 /**
  * GET /api/game/groups/{groupId}/bonuses -> Bonus[] (owning teacher or member student),
@@ -534,7 +534,7 @@ export interface ProblemDetails {
   errors?: Record<string, string[]>
 }
 
-// ---- game: the bonus shop, teacher side (SCRUM-58; offer rules from SCRUM-56, purchases proposed for SCRUM-57) ----
+// ---- game: the bonus shop, teacher side (SCRUM-58; offer rules from SCRUM-56, purchases from SCRUM-57) ----
 
 export const BONUS_NAME_MAX_LENGTH = 40
 export const BONUS_DESCRIPTION_MAX_LENGTH = 200
