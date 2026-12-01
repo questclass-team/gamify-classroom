@@ -85,6 +85,33 @@ Response `200`:
 Skip reasons: `missing_field`, `invalid_login`, `invalid_role`, `duplicate_in_file`, `already_exists`. Errors:
 `400` no file / wrong header / not UTF-8, `401`, `403` not an admin, `413` file larger than 1 MB.
 
+### Teacher role
+
+`PUT /api/core/admin/users/{login}/role` — admin only (FR-05). `{login}` is the account's LABS login in any letter
+case. Request `{ "role": "teacher" }` grants the teacher role, `{ "role": "student" }` takes it away.
+
+| Response | When |
+|---|---|
+| `200 UserAccount` | the role is changed, or it already was the requested one (nothing changes) |
+| `400` (`errors.Role`) | the role is not `teacher` or `student` (also `admin`: the administrator role is never granted here) |
+| `401` / `403` | no token / the caller is not an admin |
+| `404 Users.NotFound` | no account with this login, or it was deleted |
+| `409 Users.AdminRoleLocked` | the account is an admin: that role never changes |
+| `409 Users.TeacherHasActiveGroups` | the teacher still has groups that are not archived; `detail` gives their number |
+| `409 Users.StudentInActiveGroups` | the student is a member of a group that is not archived; `detail` gives their number |
+
+Archived groups do not block either change. The new role is in the user's token at the latest after the next refresh
+(`/auth/me` shows it at once). Until then an old teacher token still opens the teacher endpoints, but creating a group
+reads the role from the database and answers `403 Groups.TeacherOnly`, so a former teacher cannot start an active group.
+
+```json
+// UserAccount: the same shape as `user` in the session responses
+{ "id": "<uuid>", "login": "jkowalski", "displayName": "Jan Kowalski", "role": "teacher" }
+
+// 409 when the teacher still has active groups
+{ "title": "Users.TeacherHasActiveGroups", "status": 409, "detail": "The teacher still has 2 active group(s). Archive them before taking the teacher role away." }
+```
+
 ### Groups
 
 Teacher only (`403` for students and admins, `401` without a token). A teacher sees and changes only their own groups:
@@ -92,7 +119,7 @@ another teacher's group answers `404`, exactly like a group that does not exist.
 
 | Endpoint | Request | Responses |
 |---|---|---|
-| `POST /api/core/groups` | `{ "name" }` — 1–100 characters after trimming, need not be unique | `201 GroupSummary` + `Location: /api/core/groups/{id}`; `400` empty or too long name |
+| `POST /api/core/groups` | `{ "name" }` — 1–100 characters after trimming, need not be unique | `201 GroupSummary` + `Location: /api/core/groups/{id}`; `400` empty or too long name; `403 Groups.TeacherOnly` the account is no longer a teacher (the token is older than a role change) |
 | `GET /api/core/groups` | — | `200 GroupSummary[]`, the caller's **active** groups in Polish alphabetical order |
 | `GET /api/core/groups?archived=true` | — | `200 GroupSummary[]`, only the caller's **archived** groups, same order; `400` when `archived` is not `true`/`false` |
 | `GET /api/core/groups/{groupId}` | — | `200 GroupDetail`, archived groups too; `404` missing, deleted, another teacher's group, or an id that is not a UUID |
@@ -552,9 +579,9 @@ http://localhost:8080/api/game/schema/
 
 ## Current scope
 
-Core issues the tokens (login, refresh, logout, `/me`), imports accounts, keeps the teachers' groups (renaming and
-archiving them too) and the students' nicknames and avatars, and lists a student's groups and a group's roster; Game
-verifies the same tokens.
+Core issues the tokens (login, refresh, logout, `/me`), imports accounts and lets the admin grant or take away the
+teacher role, keeps the teachers' groups (renaming and archiving them too) and the students' nicknames and avatars,
+and lists a student's groups and a group's roster; Game verifies the same tokens.
 Both use the same `JWT_SECRET` (Core: `Jwt__Secret`), issuer `questclass-core`, audience `questclass` and
 `HS256` — checked end to end: a token from Core is accepted by `GET /api/game/auth/me/` with the same user id
 and role.
