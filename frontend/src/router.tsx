@@ -6,6 +6,7 @@ import { ImportAccountsPage } from './pages/admin/ImportAccountsPage'
 import { MyGroupsPage } from './pages/student/MyGroupsPage'
 import { MyStatePage } from './pages/student/MyStatePage'
 import { RankingPage } from './pages/student/RankingPage'
+import { RulesPage } from './pages/student/RulesPage'
 import { ShopPage } from './pages/student/ShopPage'
 import { StudentGroupRoute } from './pages/student/StudentGroupLayout'
 import { GroupAwardsPage } from './pages/teacher/awards/GroupAwardsPage'
@@ -67,6 +68,7 @@ export const router = createBrowserRouter([
                   { index: true, element: <MyStatePage /> },
                   { path: 'ranking', element: <RankingPage /> },
                   { path: 'sklep', element: <ShopPage /> },
+                  { path: 'zasady', element: <RulesPage /> },
                 ],
               },
             ],
