@@ -7,6 +7,7 @@ import {
   uploadCurrencyIcon,
 } from '../../api/gameConfig'
 import {
+  RULE_TEXT_MAX_LENGTH,
   CURRENCY_ICON_TYPES,
   CURRENCY_NAME_MAX_LENGTH,
   MAX_RANKS,
@@ -19,7 +20,7 @@ import { BlaskNotice } from '../../components/blask/BlaskNotice'
 import { Button } from '../../components/blask/Button'
 import { buttonClass } from '../../components/blask/buttonClass'
 import { Amount, CurrencyMark } from '../../components/blask/CurrencyMark'
-import { TextField } from '../../components/blask/Field'
+import { TextArea, TextField } from '../../components/blask/Field'
 import { PlusIcon } from '../../components/blask/icons'
 import { Panel } from '../../components/blask/Panel'
 import { LoadingState, Skeleton } from '../../components/blask/States'
@@ -30,6 +31,7 @@ import {
   validateGameConfig,
   type GameConfigDraft,
   type RankDraft,
+  type RankErrors,
 } from './gameConfigValidation'
 import { useGroup } from './groupContext'
 import { RankPath } from './RankPath'
@@ -46,10 +48,14 @@ type IconDraft =
 function toDraft(config: GroupGameConfig): GameConfigDraft {
   return {
     currencyName: config.currencyName,
+    currencyPurpose: config.currencyPurpose ?? '',
+    currencyConsequence: config.currencyConsequence ?? '',
     ranks: config.ranks.map((rank) => ({
       key: crypto.randomUUID(),
       name: rank.name,
       threshold: String(rank.threshold),
+      purpose: rank.purpose ?? '',
+      consequence: rank.consequence ?? '',
     })),
   }
 }
@@ -111,11 +117,10 @@ function ConfigForm({ groupId, initial }: { groupId: string; initial: GroupGameC
     errors === null
       ? 0
       : (errors.currencyName ? 1 : 0) +
+        (errors.currencyPurpose ? 1 : 0) +
+        (errors.currencyConsequence ? 1 : 0) +
         (errors.list ? 1 : 0) +
-        Object.values(errors.ranks).reduce(
-          (sum, row) => sum + (row.name ? 1 : 0) + (row.threshold ? 1 : 0),
-          0,
-        )
+        Object.values(errors.ranks).reduce((sum, row) => sum + Object.keys(row).length, 0)
   const currencyLabel = draft.currencyName.trim() || 'punkty'
   const iconUrl = icon.kind === 'new' ? icon.previewUrl : icon.kind === 'saved' ? icon.url : null
   const currency = { name: currencyLabel, iconUrl }
@@ -135,7 +140,7 @@ function ConfigForm({ groupId, initial }: { groupId: string; initial: GroupGameC
     changed()
   }
 
-  function updateRank(key: string, field: 'name' | 'threshold', value: string) {
+  function updateRank(key: string, field: RankField, value: string) {
     edit((current) => ({
       ...current,
       ranks: current.ranks.map((rank) => (rank.key === key ? { ...rank, [field]: value } : rank)),
@@ -147,7 +152,13 @@ function ConfigForm({ groupId, initial }: { groupId: string; initial: GroupGameC
     edit((current) => {
       const thresholds = current.ranks.map((rank) => Number(rank.threshold)).filter(Number.isFinite)
       const next = thresholds.length === 0 ? 0 : Math.max(...thresholds) + 100
-      return { ...current, ranks: [...current.ranks, { key, name: '', threshold: String(next) }] }
+      return {
+        ...current,
+        ranks: [
+          ...current.ranks,
+          { key, name: '', threshold: String(next), purpose: '', consequence: '' },
+        ],
+      }
     })
     setFocusKey(key)
   }
@@ -310,6 +321,42 @@ function ConfigForm({ groupId, initial }: { groupId: string; initial: GroupGameC
                   </p>
                 )}
               </fieldset>
+
+              <fieldset className="flex flex-col gap-4">
+                <legend className="blask-label mb-2">Zasady dla studentów</legend>
+                <p className="blask-hint">
+                  Oba pola są opcjonalne. Studenci zobaczą je na stronie „Zasady” grupy.
+                </p>
+                <div className="grid max-w-3xl gap-4 md:grid-cols-2">
+                  <TextArea
+                    label="Po co jest waluta"
+                    placeholder="np. Nagradza systematyczną pracę na laboratoriach"
+                    rows={3}
+                    maxLength={RULE_TEXT_MAX_LENGTH}
+                    counter={{ length: draft.currencyPurpose.length, max: RULE_TEXT_MAX_LENGTH }}
+                    value={draft.currencyPurpose}
+                    error={errors?.currencyPurpose}
+                    onChange={(event) =>
+                      edit((current) => ({ ...current, currencyPurpose: event.target.value }))
+                    }
+                  />
+                  <TextArea
+                    label="Co daje na zaliczeniu"
+                    placeholder="np. Każde 100 punktów to +0,5 do oceny końcowej"
+                    rows={3}
+                    maxLength={RULE_TEXT_MAX_LENGTH}
+                    counter={{
+                      length: draft.currencyConsequence.length,
+                      max: RULE_TEXT_MAX_LENGTH,
+                    }}
+                    value={draft.currencyConsequence}
+                    error={errors?.currencyConsequence}
+                    onChange={(event) =>
+                      edit((current) => ({ ...current, currencyConsequence: event.target.value }))
+                    }
+                  />
+                </div>
+              </fieldset>
             </div>
           </Panel>
 
@@ -324,7 +371,8 @@ function ConfigForm({ groupId, initial }: { groupId: string; initial: GroupGameC
             <div className="flex flex-col gap-5">
               <p className="blask-copy max-w-[62ch] text-blask-graphite">
                 Student dostaje rangę, gdy jego saldo osiągnie próg. Progi to różne, nieujemne
-                liczby całkowite; kolejność wierszy nie ma znaczenia.
+                liczby całkowite; kolejność wierszy nie ma znaczenia. Pod każdą rangą możesz opisać,
+                po co jest i co daje na zaliczeniu.
               </p>
 
               {draft.ranks.length === 0 ? (
@@ -419,13 +467,15 @@ function ConfigForm({ groupId, initial }: { groupId: string; initial: GroupGameC
   )
 }
 
+type RankField = 'name' | 'threshold' | 'purpose' | 'consequence'
+
 interface RankRowProps {
   rank: RankDraft
   index: number
   currencyLabel: string
-  errors: { name?: string; threshold?: string } | undefined
+  errors: RankErrors | undefined
   autoFocus: boolean
-  onChange: (key: string, field: 'name' | 'threshold', value: string) => void
+  onChange: (key: string, field: RankField, value: string) => void
   onRemove: (key: string) => void
 }
 
@@ -466,6 +516,32 @@ function RankRow({
         error={errors?.threshold}
         onChange={(event) => onChange(rank.key, 'threshold', event.target.value)}
       />
+      <div className="blask-rank-row__notes">
+        <TextField
+          label={
+            <>
+              Po co<span className="sr-only"> jest ranga {number} (opcjonalnie)</span>
+            </>
+          }
+          placeholder="np. za regularną pracę"
+          maxLength={RULE_TEXT_MAX_LENGTH}
+          value={rank.purpose}
+          error={errors?.purpose}
+          onChange={(event) => onChange(rank.key, 'purpose', event.target.value)}
+        />
+        <TextField
+          label={
+            <>
+              Na zaliczeniu<span className="sr-only"> ranga {number} daje (opcjonalnie)</span>
+            </>
+          }
+          placeholder="np. zwolnienie z kartkówki"
+          maxLength={RULE_TEXT_MAX_LENGTH}
+          value={rank.consequence}
+          error={errors?.consequence}
+          onChange={(event) => onChange(rank.key, 'consequence', event.target.value)}
+        />
+      </div>
       <Button
         variant="quiet"
         size="sm"

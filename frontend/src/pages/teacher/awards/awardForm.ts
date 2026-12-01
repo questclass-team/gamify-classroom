@@ -2,6 +2,7 @@ import {
   BADGE_DESCRIPTION_MAX_LENGTH,
   BADGE_ICONS,
   BADGE_NAME_MAX_LENGTH,
+  RULE_TEXT_MAX_LENGTH,
   POINTS_MAX,
   REWARD_REASON_MAX_LENGTH,
   type AwardPointsRequest,
@@ -58,15 +59,35 @@ export function validatePointsAward(draft: PointsDraft, selectedCount: number): 
 export interface BadgeDraft {
   name: string
   description: string
+  /** Why the badge exists (FR-19, "Po co"); may stay empty. */
+  purpose: string
+  /** What the badge gives on the course (FR-19, "Na zaliczeniu"); may stay empty. */
+  consequence: string
   icon: BadgeIcon
 }
 
-export type BadgeErrors = { name?: string; description?: string }
+export const EMPTY_BADGE_DRAFT: BadgeDraft = {
+  name: '',
+  description: '',
+  purpose: '',
+  consequence: '',
+  icon: 'medal',
+}
+
+export type BadgeErrors = {
+  name?: string
+  description?: string
+  purpose?: string
+  consequence?: string
+}
 
 export type BadgeValidation =
   { valid: true; request: Required<CreateBadgeRequest> } | { valid: false; errors: BadgeErrors }
 
-/** Rules of POST /badges: a 1–40 character trimmed name, a description up to 200, a known icon. */
+/**
+ * Rules of POST /badges: a 1–40 character trimmed name, a description up to 200, a purpose and a
+ * consequence up to RULE_TEXT_MAX_LENGTH each, a known icon.
+ */
 export function validateNewBadge(draft: BadgeDraft): BadgeValidation {
   const errors: BadgeErrors = {}
   const name = draft.name.trim()
@@ -78,7 +99,15 @@ export function validateNewBadge(draft: BadgeDraft): BadgeValidation {
   if (description.length > BADGE_DESCRIPTION_MAX_LENGTH) {
     errors.description = `Opis może mieć najwyżej ${BADGE_DESCRIPTION_MAX_LENGTH} znaków.`
   }
+  const purpose = draft.purpose.trim()
+  if (purpose.length > RULE_TEXT_MAX_LENGTH) {
+    errors.purpose = `Opis może mieć najwyżej ${RULE_TEXT_MAX_LENGTH} znaków.`
+  }
+  const consequence = draft.consequence.trim()
+  if (consequence.length > RULE_TEXT_MAX_LENGTH) {
+    errors.consequence = `Opis może mieć najwyżej ${RULE_TEXT_MAX_LENGTH} znaków.`
+  }
   if (Object.keys(errors).length > 0) return { valid: false, errors }
   const icon = BADGE_ICONS.includes(draft.icon) ? draft.icon : 'medal'
-  return { valid: true, request: { name, description, icon } }
+  return { valid: true, request: { name, description, purpose, consequence, icon } }
 }

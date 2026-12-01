@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { POINTS_MAX, REWARD_REASON_MAX_LENGTH } from '../../../api/types'
+import { RULE_TEXT_MAX_LENGTH, POINTS_MAX, REWARD_REASON_MAX_LENGTH } from '../../../api/types'
 import { amountError, validateNewBadge, validatePointsAward } from './awardForm'
 
 describe('amountError', () => {
@@ -64,29 +64,74 @@ describe('validateNewBadge', () => {
       validateNewBadge({
         name: ' Pomocna dłoń ',
         description: ' Za pomoc w klasie ',
+        purpose: ' Docenia pomoc innym ',
+        consequence: ' +1 do oceny z aktywności ',
         icon: 'star',
       }),
     ).toEqual({
       valid: true,
-      request: { name: 'Pomocna dłoń', description: 'Za pomoc w klasie', icon: 'star' },
+      request: {
+        name: 'Pomocna dłoń',
+        description: 'Za pomoc w klasie',
+        purpose: 'Docenia pomoc innym',
+        consequence: '+1 do oceny z aktywności',
+        icon: 'star',
+      },
     })
   })
 
   it('allows an empty description', () => {
-    expect(validateNewBadge({ name: 'Seria', description: '', icon: 'medal' }).valid).toBe(true)
+    expect(
+      validateNewBadge({
+        name: 'Seria',
+        description: '',
+        purpose: '',
+        consequence: '',
+        icon: 'medal',
+      }).valid,
+    ).toBe(true)
   })
 
   it('rejects an empty or too long name and a too long description', () => {
-    expect(validateNewBadge({ name: '  ', description: 'x'.repeat(201), icon: 'trophy' })).toEqual({
+    expect(
+      validateNewBadge({
+        name: '  ',
+        description: 'x'.repeat(201),
+        purpose: '',
+        consequence: '',
+        icon: 'trophy',
+      }),
+    ).toEqual({
       valid: false,
       errors: {
         name: 'Podaj nazwę odznaki.',
         description: 'Opis może mieć najwyżej 200 znaków.',
       },
     })
-    expect(validateNewBadge({ name: 'x'.repeat(41), description: '', icon: 'trophy' })).toEqual({
+    expect(
+      validateNewBadge({
+        name: 'x'.repeat(41),
+        description: '',
+        purpose: '',
+        consequence: '',
+        icon: 'trophy',
+      }),
+    ).toEqual({
       valid: false,
       errors: { name: 'Nazwa może mieć najwyżej 40 znaków.' },
     })
+  })
+
+  it('rejects notes over the maximum length (FR-19)', () => {
+    const message = `Opis może mieć najwyżej ${RULE_TEXT_MAX_LENGTH} znaków.`
+    expect(
+      validateNewBadge({
+        name: 'Seria',
+        description: '',
+        purpose: 'x'.repeat(RULE_TEXT_MAX_LENGTH + 1),
+        consequence: 'x'.repeat(RULE_TEXT_MAX_LENGTH + 1),
+        icon: 'medal',
+      }),
+    ).toEqual({ valid: false, errors: { purpose: message, consequence: message } })
   })
 })

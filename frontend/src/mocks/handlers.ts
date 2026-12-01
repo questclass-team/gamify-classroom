@@ -6,6 +6,7 @@ import {
   BADGE_DESCRIPTION_MAX_LENGTH,
   BADGE_ICONS,
   BADGE_NAME_MAX_LENGTH,
+  RULE_TEXT_MAX_LENGTH,
   CURRENCY_ICON_MAX_BYTES,
   CURRENCY_ICON_TYPES,
   GROUP_NAME_MAX_LENGTH,
@@ -358,8 +359,13 @@ export const handlers = [
     if (group instanceof Response) return group
     const body = (await request.json()) as UpdateGameConfigRequest
     const thresholds = body.ranks.map((rank) => rank.threshold)
+    const tooLong = (text: unknown) =>
+      typeof text === 'string' && text.trim().length > RULE_TEXT_MAX_LENGTH
     const invalid =
       body.currencyName.trim() === '' ||
+      tooLong(body.currencyPurpose) ||
+      tooLong(body.currencyConsequence) ||
+      body.ranks.some((rank) => tooLong(rank.purpose) || tooLong(rank.consequence)) ||
       body.ranks.some(
         (rank) =>
           rank.name.trim() === '' ||
@@ -372,7 +378,15 @@ export const handlers = [
     const config: GroupGameConfig = {
       currencyName: body.currencyName.trim(),
       currencyIconUrl: (mockGameConfigs.get(group.id) ?? DEFAULT_GAME_CONFIG).currencyIconUrl,
-      ranks: body.ranks.toSorted((a, b) => a.threshold - b.threshold),
+      currencyPurpose: (body.currencyPurpose ?? '').trim(),
+      currencyConsequence: (body.currencyConsequence ?? '').trim(),
+      ranks: body.ranks
+        .map((rank) => ({
+          ...rank,
+          purpose: (rank.purpose ?? '').trim(),
+          consequence: (rank.consequence ?? '').trim(),
+        }))
+        .toSorted((a, b) => a.threshold - b.threshold),
     }
     mockGameConfigs.set(group.id, config)
     return HttpResponse.json(config)
@@ -487,14 +501,30 @@ export const handlers = [
     await delay(300)
     const owned = gameGroup(request, params.groupId)
     if (owned instanceof Response) return owned
-    const body = (await request.json()) as { name?: unknown; description?: unknown; icon?: unknown }
+    const body = (await request.json()) as {
+      name?: unknown
+      description?: unknown
+      purpose?: unknown
+      consequence?: unknown
+      icon?: unknown
+    }
     const name = typeof body.name === 'string' ? body.name.trim() : ''
-    const { description = '', icon = 'medal' } = body
+    const { description = '', purpose = '', consequence = '', icon = 'medal' } = body
     if (name === '' || name.length > BADGE_NAME_MAX_LENGTH) {
       return gameError(400, { name: ['Ensure this field has 1 to 40 characters.'] })
     }
     if (typeof description !== 'string' || description.length > BADGE_DESCRIPTION_MAX_LENGTH) {
       return gameError(400, { description: ['Ensure this field has no more than 200 characters.'] })
+    }
+    for (const [field, note] of [
+      ['purpose', purpose],
+      ['consequence', consequence],
+    ] as const) {
+      if (typeof note !== 'string' || note.trim().length > RULE_TEXT_MAX_LENGTH) {
+        return gameError(400, {
+          [field]: [`Ensure this field has no more than ${RULE_TEXT_MAX_LENGTH} characters.`],
+        })
+      }
     }
     if (!BADGE_ICONS.includes(icon as BadgeIcon)) {
       return gameError(400, { icon: [`"${String(icon)}" is not a valid choice.`] })
@@ -504,6 +534,8 @@ export const handlers = [
       groupId: owned.group.id,
       name,
       description: description.trim(),
+      purpose: (purpose as string).trim(),
+      consequence: (consequence as string).trim(),
       icon: icon as BadgeIcon,
       createdAt: new Date().toISOString(),
     }

@@ -97,6 +97,11 @@
     justify-self: end;
   }
 
+  .blask-rank-row__notes {
+    display: grid;
+    gap: 0.75rem;
+  }
+
   @media (min-width: 40rem) {
     .blask-rank-editor__head,
     .blask-rank-row {
@@ -124,8 +129,33 @@
     }
 
     .blask-rank-row__remove {
+      grid-row: 1;
+      grid-column: 4;
       margin-top: 0.375rem;
       justify-self: stretch;
+    }
+
+    /* The two notes (FR-19) run side by side under the name and threshold of their rank. */
+    .blask-rank-row__notes {
+      grid-row: 2;
+      grid-column: 2 / 4;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      margin-top: -0.25rem;
+    }
+
+    /* Unlike name and threshold, the notes have no column head: keep their short labels. */
+    .blask-rank-row .blask-rank-row__notes .blask-label {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+      font-size: 0.8125rem;
+      color: var(--color-blask-graphite);
+    }
+
+    .blask-rank-row .blask-rank-row__notes .blask-field > :first-child:has(> .blask-label) {
+      position: static;
     }
 
     /* The column heads name the fields; the labels stay for screen readers. */
