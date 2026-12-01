@@ -36,9 +36,9 @@ namespace QuestClass.Core.IntegrationTests.Features.Groups
 
             response.StatusCode.ShouldBe(HttpStatusCode.OK);
             (await response.Content.ReadFromJsonAsync<List<MyGroupResponse>>()).ShouldBe([
-                new MyGroupResponse(algorytmy.Id, "algorytmy", "Jan Kowalski", joinedAt.AddDays(2)),
-                new MyGroupResponse(cwiczenia.Id, "Ćwiczenia", "Maria Wiśniewska", joinedAt.AddDays(1)),
-                new MyGroupResponse(zajecia.Id, "Zajęcia", "Jan Kowalski", joinedAt)
+                new MyGroupResponse(algorytmy.Id, "algorytmy", "Jan Kowalski", joinedAt.AddDays(2), null),
+                new MyGroupResponse(cwiczenia.Id, "Ćwiczenia", "Maria Wiśniewska", joinedAt.AddDays(1), null),
+                new MyGroupResponse(zajecia.Id, "Zajęcia", "Jan Kowalski", joinedAt, null)
             ]);
         }
 
@@ -52,10 +52,10 @@ namespace QuestClass.Core.IntegrationTests.Features.Groups
 
             var response = await SendAsAsync(student, HttpMethod.Get, MyGroupsUrl);
 
-            // frontend/src/api/types.ts: MyGroup { id, name, teacherName, joinedAt }
+            // frontend/src/api/types.ts: MyGroup { id, name, teacherName, joinedAt } plus archivedAt (FR-06)
             var item = (await response.Content.ReadFromJsonAsync<JsonElement>())[0];
             item.EnumerateObject().Select(property => property.Name)
-                .ShouldBe(["id", "name", "teacherName", "joinedAt"]);
+                .ShouldBe(["id", "name", "teacherName", "joinedAt", "archivedAt"]);
             item.GetProperty("id").GetGuid().ShouldBe(group.Id);
         }
 

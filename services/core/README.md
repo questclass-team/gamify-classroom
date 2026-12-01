@@ -246,8 +246,14 @@ the local LDAP: log in as `admin` / `haslo` (bootstrap admin) and import it to g
 
 A teacher creates groups and sees only their own (FR-06, FR-07). Shapes and status codes: [`docs/api.md`](../../docs/api.md#groups).
 
-- `POST /api/core/groups` creates an empty group (`201`); `GET /api/core/groups` lists the caller's groups with their
-  number of students; `GET /api/core/groups/{groupId}` returns one group with its students.
+- `POST /api/core/groups` creates an empty group (`201`); `GET /api/core/groups` lists the caller's active groups with
+  their number of students (`?archived=true`: only the archived ones); `GET /api/core/groups/{groupId}` returns one
+  group with its students; `PATCH /api/core/groups/{groupId}` `{ name }` renames it.
+- **Archiving** (`POST /api/core/groups/{groupId}/archive`, FR-06) sets `groups.archived_at`; there is no way back. An
+  archived group stays readable everywhere (detail, roster, the students' `/me/groups`, so game and the CSV export keep
+  working) and carries `archivedAt`, but renaming it or changing its students answers `409 Groups.Archived`. Renaming
+  and archiving write only their own column with a conditional `UPDATE`, so a group archived a moment earlier is not
+  renamed, and archiving twice keeps the first time.
 - `GET /api/core/students?query=` finds student accounts to add; `POST /api/core/groups/{groupId}/students`
   `{ studentId }` adds one (`201`, or `200` when already in the group: never a duplicate, also under concurrent
   requests); `DELETE /api/core/groups/{groupId}/students/{studentId}` removes one (`204`, also when not in the group).

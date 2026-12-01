@@ -39,8 +39,8 @@ namespace QuestClass.Core.UnitTests.Features.Groups.ListMine
             var result = await _handler.HandleAsync(studentId);
 
             result.Value.ShouldBe([
-                new MyGroupResponse(algorithms.Id, "Algorytmy", "Jan Kowalski", joinedAt),
-                new MyGroupResponse(databases.Id, "Bazy danych", "Jan Kowalski", joinedAt.AddDays(1))
+                new MyGroupResponse(algorithms.Id, "Algorytmy", "Jan Kowalski", joinedAt, null),
+                new MyGroupResponse(databases.Id, "Bazy danych", "Jan Kowalski", joinedAt.AddDays(1), null)
             ]);
         }
 

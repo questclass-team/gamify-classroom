@@ -1,5 +1,5 @@
 using FluentValidation;
-using QuestClass.Core.Entities;
+using QuestClass.Core.Features.Groups.Shared;
 
 namespace QuestClass.Core.Features.Groups.Create
 {
@@ -7,13 +7,7 @@ namespace QuestClass.Core.Features.Groups.Create
     {
         public CreateGroupValidator()
         {
-            // The name is stored trimmed, so the limits apply to the trimmed value.
-            RuleFor(request => request.Name)
-                .Cascade(CascadeMode.Stop)
-                .Must(name => !string.IsNullOrWhiteSpace(name))
-                .WithMessage("Group name is required.")
-                .Must(name => name.Trim().Length <= Group.NameMaxLength)
-                .WithMessage($"Group name must not exceed {Group.NameMaxLength} characters.");
+            RuleFor(request => request.Name).ValidGroupName();
         }
     }
 }

@@ -71,14 +71,21 @@ namespace QuestClass.Core.IntegrationTests.Infrastructure
             return user;
         }
 
-        /// <summary>A group of the teacher, saved directly instead of through the API.</summary>
-        protected async Task<Group> AddGroupAsync(User teacher, string name = "Grupa testowa")
+        /// <summary>
+        /// A group of the teacher, saved directly instead of through the API; archived when <paramref name="archivedAt"/>
+        /// is set.
+        /// </summary>
+        protected async Task<Group> AddGroupAsync(
+            User teacher,
+            string name = "Grupa testowa",
+            DateTimeOffset? archivedAt = null)
         {
             var group = new Group
             {
                 Name = name,
                 TeacherId = teacher.Id,
-                CreatedAt = DateTimeOffset.UtcNow
+                CreatedAt = DateTimeOffset.UtcNow,
+                ArchivedAt = archivedAt
             };
 
             using var scope = CreateScope();

@@ -4,6 +4,7 @@ using QuestClass.Core.Common.Api;
 using QuestClass.Core.Common.Results;
 using QuestClass.Core.Features.Auth.Shared;
 using QuestClass.Core.Features.Auth.Shared.Authorization;
+using QuestClass.Core.Features.Groups.Shared;
 
 namespace QuestClass.Core.Features.Groups.GetById
 {
@@ -13,8 +14,9 @@ namespace QuestClass.Core.Features.Groups.GetById
     public sealed class GetGroupEndpoint : ApiControllerBase
     {
         /// <summary>
-        /// One of the calling teacher's groups with its students (teacher only). The game service calls it with the
-        /// user's token to check that a group is the caller's.
+        /// One of the calling teacher's groups with its students (teacher only), archived groups too: an archived group
+        /// stays readable and has <c>archivedAt</c> set. The game service calls it with the user's token to check that
+        /// a group is the caller's.
         /// </summary>
         /// <response code="200">The group and its students.</response>
         /// <response code="401">No valid access token.</response>

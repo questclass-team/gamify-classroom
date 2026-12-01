@@ -24,12 +24,19 @@ namespace QuestClass.Core.Repositories
 
         public async Task<IReadOnlyList<GroupWithStudentCount>> GetByTeacherAsync(
             Guid teacherId,
+            bool archived,
             CancellationToken cancellationToken = default)
         {
-            // Users has the soft delete filter, so the join drops deleted student accounts from the count.
-            return await _dbContext.Groups
+            var groups = _dbContext.Groups
                 .AsNoTracking()
-                .Where(group => group.TeacherId == teacherId)
+                .Where(group => group.TeacherId == teacherId);
+
+            groups = archived
+                ? groups.Where(group => group.ArchivedAt != null)
+                : groups.Where(group => group.ArchivedAt == null);
+
+            // Users has the soft delete filter, so the join drops deleted student accounts from the count.
+            return await groups
                 .OrderBy(group => EF.Functions.Collate(group.Name, Collations.Polish))
                 .ThenBy(group => group.CreatedAt)
                 .Select(group => new GroupWithStudentCount(
@@ -46,6 +53,24 @@ namespace QuestClass.Core.Repositories
                 .SingleOrDefaultAsync(
                     group => group.Id == groupId && group.TeacherId == teacherId,
                     cancellationToken);
+        }
+
+        public async Task<bool> TryRenameAsync(Guid groupId, string name, CancellationToken cancellationToken = default)
+        {
+            // The condition is checked by the UPDATE itself, so a group archived a moment earlier is not renamed.
+            var renamed = await _dbContext.Groups
+                .Where(group => group.Id == groupId && group.ArchivedAt == null)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(group => group.Name, name), cancellationToken);
+
+            return renamed == 1;
+        }
+
+        public Task ArchiveAsync(Guid groupId, DateTimeOffset archivedAt, CancellationToken cancellationToken = default)
+        {
+            // Only a group that is not archived yet is updated, so a repeated or concurrent archive keeps the first time.
+            return _dbContext.Groups
+                .Where(group => group.Id == groupId && group.ArchivedAt == null)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(group => group.ArchivedAt, archivedAt), cancellationToken);
         }
 
         public async Task<IReadOnlyList<StudentGroup>> GetByStudentAsync(

@@ -3,7 +3,10 @@ using QuestClass.Core.Repositories;
 
 namespace QuestClass.Core.Features.Groups.ListMine
 {
-    /// <summary>The groups the calling student is a member of (student views); other groups are never listed.</summary>
+    /// <summary>
+    /// The groups the calling student is a member of (student views); other groups are never listed. Archived groups
+    /// stay in the list with <c>archivedAt</c> set, so the student can still read their history there.
+    /// </summary>
     public sealed class ListMyGroupsHandler
     {
         private readonly IGroupRepository _groupRepository;
@@ -24,7 +27,8 @@ namespace QuestClass.Core.Features.Groups.ListMine
                     item.Group.Id,
                     item.Group.Name,
                     item.Teacher.DisplayName,
-                    item.JoinedAt))
+                    item.JoinedAt,
+                    item.Group.ArchivedAt))
                 .ToList());
         }
     }

@@ -5,5 +5,11 @@ namespace QuestClass.Core.Features.Groups.ListMine
     /// <param name="Name">Group name.</param>
     /// <param name="TeacherName">The teacher's "First Last".</param>
     /// <param name="JoinedAt">When the student was added to the group.</param>
-    public sealed record MyGroupResponse(Guid Id, string Name, string TeacherName, DateTimeOffset JoinedAt);
+    /// <param name="ArchivedAt">When the teacher archived the group; null while it is active.</param>
+    public sealed record MyGroupResponse(
+        Guid Id,
+        string Name,
+        string TeacherName,
+        DateTimeOffset JoinedAt,
+        DateTimeOffset? ArchivedAt);
 }

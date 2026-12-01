@@ -19,12 +19,14 @@ namespace QuestClass.Core.Features.Groups.RemoveStudent
         /// <response code="401">No valid access token.</response>
         /// <response code="403">The caller is not a teacher.</response>
         /// <response code="404">The group does not exist or belongs to another teacher.</response>
+        /// <response code="409">The group is archived.</response>
         [HttpDelete]
         [Authorize(Policy = AuthPolicies.Teacher)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Handle(
             Guid groupId,
             Guid studentId,

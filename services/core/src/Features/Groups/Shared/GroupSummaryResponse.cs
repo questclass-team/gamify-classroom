@@ -5,5 +5,11 @@ namespace QuestClass.Core.Features.Groups.Shared
     /// <param name="Name">Group name.</param>
     /// <param name="StudentCount">Number of students in the group.</param>
     /// <param name="CreatedAt">When the group was created.</param>
-    public sealed record GroupSummaryResponse(Guid Id, string Name, int StudentCount, DateTimeOffset CreatedAt);
+    /// <param name="ArchivedAt">When the group was archived; null while it is active.</param>
+    public sealed record GroupSummaryResponse(
+        Guid Id,
+        string Name,
+        int StudentCount,
+        DateTimeOffset CreatedAt,
+        DateTimeOffset? ArchivedAt);
 }

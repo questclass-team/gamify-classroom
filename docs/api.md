@@ -93,33 +93,50 @@ another teacher's group answers `404`, exactly like a group that does not exist.
 | Endpoint | Request | Responses |
 |---|---|---|
 | `POST /api/core/groups` | `{ "name" }` — 1–100 characters after trimming, need not be unique | `201 GroupSummary` + `Location: /api/core/groups/{id}`; `400` empty or too long name |
-| `GET /api/core/groups` | — | `200 GroupSummary[]`, the caller's groups in Polish alphabetical order |
-| `GET /api/core/groups/{groupId}` | — | `200 GroupDetail`; `404` missing, deleted, another teacher's group, or an id that is not a UUID |
-| `POST /api/core/groups/{groupId}/students` | `{ "studentId" }` | `201 GroupStudent` added; `200 GroupStudent` already in the group (nothing changes, never a duplicate); `400` no `studentId`; `404` group not the caller's (`Groups.NotFound`) or the id is not an existing student account (`Groups.StudentNotFound`) |
-| `DELETE /api/core/groups/{groupId}/students/{studentId}` | — | `204`, also when the student was not in the group; `404` group not the caller's. The account and other groups are not touched |
+| `GET /api/core/groups` | — | `200 GroupSummary[]`, the caller's **active** groups in Polish alphabetical order |
+| `GET /api/core/groups?archived=true` | — | `200 GroupSummary[]`, only the caller's **archived** groups, same order; `400` when `archived` is not `true`/`false` |
+| `GET /api/core/groups/{groupId}` | — | `200 GroupDetail`, archived groups too; `404` missing, deleted, another teacher's group, or an id that is not a UUID |
+| `PATCH /api/core/groups/{groupId}` | `{ "name" }` — same rules as when creating | `200 GroupDetail` with the new name (trimmed); `400` empty or too long name (`errors.Name`); `404` group not the caller's; `409 Groups.Archived` the group is archived |
+| `POST /api/core/groups/{groupId}/archive` | — | `200 GroupDetail` with `archivedAt` set; archiving again returns it unchanged with the first time; `404` group not the caller's |
+| `POST /api/core/groups/{groupId}/students` | `{ "studentId" }` | `201 GroupStudent` added; `200 GroupStudent` already in the group (nothing changes, never a duplicate); `400` no `studentId`; `404` group not the caller's (`Groups.NotFound`) or the id is not an existing student account (`Groups.StudentNotFound`); `409 Groups.Archived` the group is archived |
+| `DELETE /api/core/groups/{groupId}/students/{studentId}` | — | `204`, also when the student was not in the group; `404` group not the caller's; `409 Groups.Archived` the group is archived. The account and other groups are not touched |
 | `GET /api/core/students?query=` | part of a login or of "First Last" | `200 StudentSummary[]`: student accounts only, letter case and Polish diacritics ignored (`wojcik` finds "Wójcik"), alphabetical, at most 10; empty for a query shorter than 2 characters; `400` query longer than 100 characters |
 
 A student can be in many groups. Students already in a group are still returned by the search; the frontend marks
 them.
 
+**Archiving (FR-06).** When a course ends, the teacher archives its group. There is no way back. An archived group:
+
+- leaves `GET /api/core/groups` and is listed with `?archived=true` instead;
+- stays readable with its students and roster: `GET /groups/{groupId}`, `GET /groups/{groupId}/roster` and the students'
+  `GET /me/groups` still return it, with `archivedAt` set, so game data and the CSV export keep working;
+- is read-only: renaming it and adding or removing students answer `409 Groups.Archived` with the reason in `detail`.
+
+`archivedAt` is `null` for an active group in every response that has it.
+
 ```json
 // GroupSummary
-{ "id": "<uuid>", "name": "Algorytmy – grupa 1", "studentCount": 12, "createdAt": "2026-11-18T09:00:00+00:00" }
+{ "id": "<uuid>", "name": "Algorytmy – grupa 1", "studentCount": 12, "createdAt": "2026-11-18T09:00:00+00:00", "archivedAt": null }
 
 // GroupDetail: students in Polish alphabetical order of their names
 {
   "id": "<uuid>",
   "name": "Algorytmy – grupa 1",
   "createdAt": "2026-11-18T09:00:00+00:00",
+  "archivedAt": null,
   "students": [{ "id": "<uuid>", "login": "kwojcik", "displayName": "Katarzyna Wójcik", "addedAt": "2026-11-18T10:15:00+00:00" }]
 }
 
 // GroupStudent: one item of GroupDetail.students
 // StudentSummary: { "id": "<uuid>", "login": "kwojcik", "displayName": "Katarzyna Wójcik" }
+
+// 409 from PATCH /groups/{groupId} and the student endpoints of an archived group
+{ "title": "Groups.Archived", "status": 409, "detail": "The group is archived: its name and students can no longer be changed." }
 ```
 
 Game checks that a group is the caller's by calling `GET /api/core/groups/{groupId}` with the caller's token: `200`
-means it is, `401`/`403`/`404` that it is not.
+means it is, `401`/`403`/`404` that it is not. The same response carries `archivedAt`, so game can tell an archived
+group from an active one.
 
 ### Student profile, student groups and group roster
 
@@ -132,7 +149,7 @@ set (see below).
 | `GET /api/core/me/profile` | student | — | `200 StudentProfile` |
 | `PUT /api/core/me/profile` | student | `{ "nickname" }` | `200 StudentProfile` with the nickname as stored (trimmed); `400` invalid nickname (`errors.Nickname`); `409 Profile.NicknameTaken` another account has it in any letter case |
 | `PUT /api/core/me/avatar` | student | `{ "avatar": "fox" }`, or `null` (or no field) to remove it | `200 StudentProfile`; `400` not one of the keys below (`errors.Avatar`) |
-| `GET /api/core/me/groups` | student | — | `200 MyGroup[]`: the groups the caller is a member of, in Polish alphabetical order like the teacher's list; `[]` when none |
+| `GET /api/core/me/groups` | student | — | `200 MyGroup[]`: the groups the caller is a member of, archived ones too (`archivedAt` set), in Polish alphabetical order like the teacher's list; `[]` when none |
 | `GET /api/core/groups/{groupId}/roster` | the group's teacher or a student in it | — | `200 RosterEntry[]`: current members only; `404 Groups.NotFound` missing or deleted group, another teacher's group, a group the student is not in, or an id that is not a UUID |
 
 Other roles get `403` (admins too, also for the roster), `401` without a token. `GET`/`PUT /me/profile` and
@@ -158,8 +175,8 @@ re-import. Only students set one; saving one's own nickname again, or with other
 // StudentProfile
 { "nickname": "Cichy Lis", "avatar": "fox" }   // null until set
 
-// MyGroup
-{ "id": "<uuid>", "name": "Algorytmy – grupa 1", "teacherName": "Jan Kowalski", "joinedAt": "2026-11-18T10:15:00+00:00" }
+// MyGroup: archivedAt is null while the group is active
+{ "id": "<uuid>", "name": "Algorytmy – grupa 1", "teacherName": "Jan Kowalski", "joinedAt": "2026-11-18T10:15:00+00:00", "archivedAt": null }
 
 // RosterEntry: by nickname in Polish alphabetical order, students without one last; no names or logins
 { "studentId": "<uuid>", "nickname": "Cichy Lis", "avatar": "fox" }
@@ -535,8 +552,9 @@ http://localhost:8080/api/game/schema/
 
 ## Current scope
 
-Core issues the tokens (login, refresh, logout, `/me`), imports accounts, keeps the teachers' groups and the students'
-nicknames and avatars, and lists a student's groups and a group's roster; Game verifies the same tokens.
+Core issues the tokens (login, refresh, logout, `/me`), imports accounts, keeps the teachers' groups (renaming and
+archiving them too) and the students' nicknames and avatars, and lists a student's groups and a group's roster; Game
+verifies the same tokens.
 Both use the same `JWT_SECRET` (Core: `Jwt__Secret`), issuer `questclass-core`, audience `questclass` and
 `HS256` — checked end to end: a token from Core is accepted by `GET /api/game/auth/me/` with the same user id
 and role.

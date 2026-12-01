@@ -27,6 +27,16 @@ namespace QuestClass.Core.Features.Groups.Shared
                 "The group does not exist, or the caller is neither its teacher nor a student in it.");
         }
 
+        /// <summary>
+        /// The group is archived (FR-06): it can still be read, but its name and students no longer change.
+        /// </summary>
+        public static Error Archived()
+        {
+            return Error.Conflict(
+                "Groups.Archived",
+                "The group is archived: its name and students can no longer be changed.");
+        }
+
         /// <summary>Only imported student accounts can join a group: not teachers, admins or deleted accounts.</summary>
         public static Error StudentNotFound()
         {

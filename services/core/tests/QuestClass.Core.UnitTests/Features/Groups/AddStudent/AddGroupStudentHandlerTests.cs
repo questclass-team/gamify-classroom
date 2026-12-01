@@ -107,6 +107,18 @@ namespace QuestClass.Core.UnitTests.Features.Groups.AddStudent
             result.Error.Type.ShouldBe(ErrorType.NotFound);
         }
 
+        [Fact]
+        public async Task HandleAsync_WhenGroupIsArchived_ShouldReturnConflictAndAddNobody()
+        {
+            _group.ArchivedAt = _timeProvider.GetUtcNow();
+
+            var result = await AddAsync(_student.Id);
+
+            result.Error.Code.ShouldBe("Groups.Archived");
+            result.Error.Type.ShouldBe(ErrorType.Conflict);
+            await _groups.DidNotReceiveWithAnyArgs().TryAddMemberAsync(default!, default);
+        }
+
         private Task<Result<AddGroupStudentResult>> AddAsync(Guid studentId)
         {
             return _handler.HandleAsync(_group.Id, _teacherId, new AddGroupStudentRequest(studentId));

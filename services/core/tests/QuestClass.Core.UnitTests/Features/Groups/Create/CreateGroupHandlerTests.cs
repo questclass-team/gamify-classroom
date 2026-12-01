@@ -33,7 +33,7 @@ namespace QuestClass.Core.UnitTests.Features.Groups.Create
             saved.Name.ShouldBe("Bazy danych – grupa 2");
             saved.TeacherId.ShouldBe(teacherId);
             saved.CreatedAt.ShouldBe(_timeProvider.GetUtcNow());
-            result.Value.ShouldBe(new GroupSummaryResponse(saved.Id, "Bazy danych – grupa 2", 0, _timeProvider.GetUtcNow()));
+            result.Value.ShouldBe(new GroupSummaryResponse(saved.Id, "Bazy danych – grupa 2", 0, _timeProvider.GetUtcNow(), null));
         }
     }
 }
