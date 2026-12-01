@@ -22,6 +22,7 @@ namespace QuestClass.Core.Features.Groups.AddStudent
         /// <response code="401">No valid access token.</response>
         /// <response code="403">The caller is not a teacher.</response>
         /// <response code="404">The group is not the caller's, or the id is not an existing student account.</response>
+        /// <response code="409">The group is archived.</response>
         [HttpPost]
         [Authorize(Policy = AuthPolicies.Teacher)]
         [ProducesResponseType(typeof(GroupStudentResponse), StatusCodes.Status201Created)]
@@ -30,6 +31,7 @@ namespace QuestClass.Core.Features.Groups.AddStudent
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
         public async Task<ActionResult<GroupStudentResponse>> Handle(
             Guid groupId,
             AddGroupStudentRequest request,

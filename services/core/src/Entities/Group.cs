@@ -20,6 +20,12 @@ namespace QuestClass.Core.Entities
 
         public required DateTimeOffset CreatedAt { get; init; }
 
+        /// <summary>
+        /// When the teacher archived the group (FR-06); null while it is active. An archived group is read-only: its
+        /// name and students no longer change, but the group, its students and its roster can still be read.
+        /// </summary>
+        public DateTimeOffset? ArchivedAt { get; set; }
+
         public bool IsDeleted { get; set; }
 
         public DateTimeOffset? DeletedAt { get; set; }

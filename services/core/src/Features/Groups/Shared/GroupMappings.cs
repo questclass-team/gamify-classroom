@@ -8,7 +8,17 @@ namespace QuestClass.Core.Features.Groups.Shared
     {
         public static GroupSummaryResponse ToGroupSummaryResponse(this Group group, int studentCount)
         {
-            return new GroupSummaryResponse(group.Id, group.Name, studentCount, group.CreatedAt);
+            return new GroupSummaryResponse(group.Id, group.Name, studentCount, group.CreatedAt, group.ArchivedAt);
+        }
+
+        public static GroupDetailResponse ToGroupDetailResponse(this Group group, IReadOnlyList<GroupStudent> students)
+        {
+            return new GroupDetailResponse(
+                group.Id,
+                group.Name,
+                group.CreatedAt,
+                group.ArchivedAt,
+                students.Select(student => student.ToGroupStudentResponse()).ToList());
         }
 
         public static GroupStudentResponse ToGroupStudentResponse(this GroupStudent groupStudent)

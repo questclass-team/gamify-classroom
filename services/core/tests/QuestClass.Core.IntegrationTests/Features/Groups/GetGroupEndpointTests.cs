@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using QuestClass.Core.Entities;
-using QuestClass.Core.Features.Groups.GetById;
 using QuestClass.Core.Features.Groups.Shared;
 using QuestClass.Core.IntegrationTests.Infrastructure;
 using Shouldly;

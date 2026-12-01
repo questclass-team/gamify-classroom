@@ -7,7 +7,8 @@ namespace QuestClass.Core.Features.Groups.AddStudent
 {
     /// <summary>
     /// Adds an imported student to one of the calling teacher's groups (FR-07). Adding a student who is already in
-    /// the group changes nothing and returns the existing membership, so a repeated click never duplicates it.
+    /// the group changes nothing and returns the existing membership, so a repeated click never duplicates it. The
+    /// students of an archived group no longer change.
     /// </summary>
     public sealed class AddGroupStudentHandler
     {
@@ -39,6 +40,11 @@ namespace QuestClass.Core.Features.Groups.AddStudent
             if (group is null)
             {
                 return Result<AddGroupStudentResult>.Failure(GroupErrors.NotFound());
+            }
+
+            if (group.ArchivedAt is not null)
+            {
+                return Result<AddGroupStudentResult>.Failure(GroupErrors.Archived());
             }
 
             var student = await _userRepository.GetByIdAsync(request.StudentId, cancellationToken);

@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using QuestClass.Core.Entities;
-using QuestClass.Core.Features.Groups.GetById;
+using QuestClass.Core.Features.Groups.Shared;
 using QuestClass.Core.IntegrationTests.Infrastructure;
 using QuestClass.Core.Repositories;
 using Shouldly;

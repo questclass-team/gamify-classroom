@@ -4,7 +4,7 @@ using QuestClass.Core.Repositories;
 
 namespace QuestClass.Core.Features.Groups.GetById
 {
-    /// <summary>One of the calling teacher's groups with its students.</summary>
+    /// <summary>One of the calling teacher's groups with its students, archived ones too.</summary>
     public sealed class GetGroupHandler
     {
         private readonly IGroupRepository _groupRepository;
@@ -28,11 +28,7 @@ namespace QuestClass.Core.Features.Groups.GetById
 
             var students = await _groupRepository.GetStudentsAsync(group.Id, cancellationToken);
 
-            return Result<GroupDetailResponse>.Success(new GroupDetailResponse(
-                group.Id,
-                group.Name,
-                group.CreatedAt,
-                students.Select(student => student.ToGroupStudentResponse()).ToList()));
+            return Result<GroupDetailResponse>.Success(group.ToGroupDetailResponse(students));
         }
     }
 }

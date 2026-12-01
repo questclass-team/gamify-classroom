@@ -32,6 +32,25 @@ namespace QuestClass.Core.UnitTests.Features.Groups.RemoveStudent
         }
 
         [Fact]
+        public async Task HandleAsync_WhenGroupIsArchived_ShouldReturnConflictAndRemoveNothing()
+        {
+            var teacherId = Guid.CreateVersion7();
+            var group = new Group
+            {
+                Name = "Algorytmy",
+                TeacherId = teacherId,
+                CreatedAt = DateTimeOffset.UtcNow,
+                ArchivedAt = DateTimeOffset.UtcNow
+            };
+            _groups.GetOwnedAsync(group.Id, teacherId, Arg.Any<CancellationToken>()).Returns(group);
+
+            var result = await _handler.HandleAsync(group.Id, teacherId, Guid.CreateVersion7());
+
+            result.Error.Code.ShouldBe("Groups.Archived");
+            await _groups.DidNotReceiveWithAnyArgs().RemoveMemberAsync(default, default);
+        }
+
+        [Fact]
         public async Task HandleAsync_WhenGroupIsNotTheCallers_ShouldReturnNotFoundAndRemoveNothing()
         {
             var result = await _handler.HandleAsync(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());

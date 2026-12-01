@@ -6,7 +6,8 @@ namespace QuestClass.Core.Features.Groups.RemoveStudent
 {
     /// <summary>
     /// Removes a student from one of the calling teacher's groups (FR-07). Removing a student who is not in the group
-    /// succeeds too, so a repeated click is harmless. The student's account and other groups are not touched.
+    /// succeeds too, so a repeated click is harmless. The student's account and other groups are not touched. The
+    /// students of an archived group no longer change.
     /// </summary>
     public sealed class RemoveGroupStudentHandler
     {
@@ -30,6 +31,11 @@ namespace QuestClass.Core.Features.Groups.RemoveStudent
             if (group is null)
             {
                 return Result.Failure(GroupErrors.NotFound());
+            }
+
+            if (group.ArchivedAt is not null)
+            {
+                return Result.Failure(GroupErrors.Archived());
             }
 
             await _groupRepository.RemoveMemberAsync(group.Id, studentId, cancellationToken);

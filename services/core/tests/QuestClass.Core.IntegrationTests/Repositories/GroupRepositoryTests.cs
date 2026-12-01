@@ -118,11 +118,73 @@ namespace QuestClass.Core.IntegrationTests.Repositories
                 () => AddGroupMemberAsync(group, student));
         }
 
-        private async Task<IReadOnlyList<GroupWithStudentCount>> GetByTeacherAsync(Guid teacherId)
+        [Fact]
+        public async Task GetByTeacherAsync_ShouldSplitActiveAndArchivedGroups()
+        {
+            var teacher = await AddUserAsync("nauczyciel", Role.Teacher);
+            var archivedAt = new DateTimeOffset(2027, 2, 1, 12, 0, 0, TimeSpan.Zero);
+            await AddGroupAsync(teacher, "Aktywna");
+            await AddGroupAsync(teacher, "Zarchiwizowana", archivedAt);
+            await SoftDeleteAsync(await AddGroupAsync(teacher, "Usunięta zarchiwizowana", archivedAt));
+
+            var active = await GetByTeacherAsync(teacher.Id);
+            var archived = await GetByTeacherAsync(teacher.Id, archived: true);
+
+            active.ShouldHaveSingleItem().Group.Name.ShouldBe("Aktywna");
+            var archivedGroup = archived.ShouldHaveSingleItem().Group;
+            archivedGroup.Name.ShouldBe("Zarchiwizowana");
+            archivedGroup.ArchivedAt.ShouldBe(archivedAt);
+        }
+
+        [Fact]
+        public async Task ArchiveAsync_ShouldKeepTheFirstArchiveTime()
+        {
+            var teacher = await AddUserAsync("nauczyciel", Role.Teacher);
+            var group = await AddGroupAsync(teacher);
+            var first = new DateTimeOffset(2027, 2, 1, 12, 0, 0, TimeSpan.Zero);
+
+            await ArchiveAsync(group.Id, first);
+            await ArchiveAsync(group.Id, first.AddDays(1));
+
+            (await GetOwnedAsync(group.Id, teacher.Id))!.ArchivedAt.ShouldBe(first);
+        }
+
+        [Fact]
+        public async Task TryRenameAsync_ShouldRenameOnlyAnActiveGroup()
+        {
+            var teacher = await AddUserAsync("nauczyciel", Role.Teacher);
+            var active = await AddGroupAsync(teacher, "Stara nazwa");
+            var archived = await AddGroupAsync(teacher, "Archiwum", DateTimeOffset.UtcNow);
+
+            using var scope = CreateScope();
+            var repository = scope.ServiceProvider.GetRequiredService<IGroupRepository>();
+
+            (await repository.TryRenameAsync(active.Id, "Nowa nazwa")).ShouldBeTrue();
+            (await repository.TryRenameAsync(archived.Id, "Nowa nazwa")).ShouldBeFalse();
+            (await GetOwnedAsync(active.Id, teacher.Id))!.Name.ShouldBe("Nowa nazwa");
+            (await GetOwnedAsync(archived.Id, teacher.Id))!.Name.ShouldBe("Archiwum");
+        }
+
+        private async Task<IReadOnlyList<GroupWithStudentCount>> GetByTeacherAsync(Guid teacherId, bool archived = false)
         {
             using var scope = CreateScope();
 
-            return await scope.ServiceProvider.GetRequiredService<IGroupRepository>().GetByTeacherAsync(teacherId);
+            return await scope.ServiceProvider.GetRequiredService<IGroupRepository>()
+                .GetByTeacherAsync(teacherId, archived);
+        }
+
+        private async Task ArchiveAsync(Guid groupId, DateTimeOffset archivedAt)
+        {
+            using var scope = CreateScope();
+
+            await scope.ServiceProvider.GetRequiredService<IGroupRepository>().ArchiveAsync(groupId, archivedAt);
+        }
+
+        private async Task<Group?> GetOwnedAsync(Guid groupId, Guid teacherId)
+        {
+            using var scope = CreateScope();
+
+            return await scope.ServiceProvider.GetRequiredService<IGroupRepository>().GetOwnedAsync(groupId, teacherId);
         }
     }
 }
