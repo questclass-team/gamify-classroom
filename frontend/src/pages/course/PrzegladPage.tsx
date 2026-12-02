@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import {
   deleteActivity,
   deleteSection,
@@ -23,6 +23,7 @@ import { ChevronsIcon, EditModeIcon, SettingsIcon } from './courseIcons'
 import { KIND_FILTERS } from './courseKinds'
 import { CourseGate } from './CourseParts'
 import {
+  activityHref,
   dropActivity,
   dropSection,
   orderActivities,
@@ -73,6 +74,7 @@ type Removal =
  */
 function Przeglad({ course, outlet }: { course: Course; outlet: CourseOutlet }) {
   const { notify } = useShell()
+  const navigate = useNavigate()
   const { update, base, groupId } = outlet
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
@@ -485,6 +487,9 @@ function Przeglad({ course, outlet }: { course: Course; outlet: CourseOutlet }) 
               onSaved={(saved, created) => {
                 update((current) => putActivity(current, saved))
                 notify(created ? `Dodano „${saved.title}”.` : `Zapisano „${saved.title}”.`)
+                // A new quiz has no questions yet: its editor is the next step.
+                if (created && saved.kind === 'quiz')
+                  navigate(activityHref(base, saved.id), { state: { quizEditor: true } })
               }}
             />
           )}
@@ -512,7 +517,9 @@ function Przeglad({ course, outlet }: { course: Course; outlet: CourseOutlet }) 
                 {removal?.activity.kind === 'file' ? ' razem z plikiem' : ''}
                 {removal?.activity.kind === 'assignment'
                   ? ' razem z oddanymi pracami i ocenami'
-                  : ''}
+                  : removal?.activity.kind === 'quiz'
+                    ? ' razem z podejściami studentów'
+                    : ''}
                 . Tego nie da się cofnąć.
               </p>
             )}

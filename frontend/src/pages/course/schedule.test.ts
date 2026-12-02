@@ -19,6 +19,7 @@ function meeting(id: string, startsAt: string, endsAt: string | null = null): Co
     dueAt: null,
     maxPoints: null,
     lateAllowed: null,
+    quiz: null,
     myResult: null,
     submissionCounts: null,
     createdAt: '2026-10-01T00:00:00Z',
@@ -113,6 +114,33 @@ describe('coursePlan', () => {
       'report',
       'review',
     ])
+  })
+
+  it('puts a quiz into the week it closes and leaves a quiz without a closing out', () => {
+    const quiz = (id: string, dueAt: string | null): CourseActivity => ({
+      ...assignment(id, ''),
+      kind: 'quiz',
+      dueAt,
+      lateAllowed: null,
+    })
+    const plan = coursePlan(
+      {
+        ...term,
+        sections: sections(
+          quiz('quiz', '2026-12-06T12:00:00Z'),
+          meeting('review', '2026-12-04T12:00:00Z'),
+          quiz('draft', null),
+        ),
+      },
+      '2026-12-02',
+    )!
+    expect(plan.rows[plan.current]!.entries.map((entry) => entry.activity.id)).toEqual([
+      'review',
+      'quiz',
+    ])
+    expect(plan.rows.flatMap((row) => row.entries).map((entry) => entry.activity.id)).not.toContain(
+      'draft',
+    )
   })
 
   it('tells where today is against the term', () => {

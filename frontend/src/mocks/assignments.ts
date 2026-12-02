@@ -359,6 +359,7 @@ function seed() {
     endsAt: null,
     place: null,
     file: null,
+    quiz: null,
     myResult: null,
     submissionCounts: null,
     createdAt: created,

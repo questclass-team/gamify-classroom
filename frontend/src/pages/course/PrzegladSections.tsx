@@ -8,6 +8,7 @@ import { meetingWhen } from './courseDates'
 import { GripIcon, TrashIcon } from './courseIcons'
 import { KindTile } from './CourseParts'
 import { activityHref } from './courseState'
+import { QuizRowStatus } from './quiz/QuizParts'
 import { AssignmentRowStatus } from './assignment/AssignmentStatus'
 import { useDragReorder } from './useDragReorder'
 
@@ -34,7 +35,7 @@ export interface SectionActions {
   ) => void
 }
 
-/** The one line under a title: when a meeting is, the file, the site, or the summary. */
+/** The one line under a title: when a meeting is, a deadline, the file, the site, or the summary. */
 function detailOf(activity: CourseActivity): string | null {
   switch (activity.kind) {
     case 'meeting':
@@ -50,6 +51,7 @@ function detailOf(activity: CourseActivity): string | null {
         return null
       }
     case 'assignment':
+    case 'quiz':
       return activity.dueAt === null ? null : `Termin: ${meetingWhen(activity.dueAt, null)}`
     case 'page':
       return null
@@ -79,7 +81,7 @@ function ActivityRow({
   actions: SectionActions
 }) {
   const detail = detailOf(activity)
-  const dated = (activity.kind === 'meeting' || activity.kind === 'assignment') && detail !== null
+  const dated = (activity.kind === 'meeting' || activity.dueAt !== null) && detail !== null
   return (
     <li
       data-row={activity.id}
@@ -125,6 +127,7 @@ function ActivityRow({
       {dated && <span className="blask-act-due--col blask-num">{detail}</span>}
       <div className="blask-act-status">
         {!editing && activity.kind === 'assignment' && <AssignmentRowStatus activity={activity} />}
+        {!editing && activity.kind === 'quiz' && <QuizRowStatus activity={activity} />}
         {editing && (
           <span className="flex items-center">
             <button

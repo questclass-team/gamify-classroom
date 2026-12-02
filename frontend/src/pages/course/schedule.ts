@@ -1,12 +1,12 @@
 import type { Course, CourseActivity, CourseBreak } from '../../api/course'
-import { isoDay } from './courseDates'
+import { isoDay, meetingWhen } from './courseDates'
 
 /**
  * Harmonogram: the term as weeks (Monday to Sunday). A week whose class days (Monday to Friday
  * inside the term) all fall in breaks is a break row without a number; a break covering only
  * part of a week is noted on that week. Dated activities (a meeting by its start, an assignment by
- * its deadline) land in the week of their local day. Without term dates the plan spans the weeks
- * from the first to the last of them.
+ * its deadline, a quiz by its closing) land in the week of their local day. Without term dates the
+ * plan spans the weeks from the first to the last of them.
  */
 
 export interface PlanEntry {
@@ -49,12 +49,16 @@ export interface CoursePlan {
 
 const DAY = 86_400_000
 
-/** Where a dated activity lands: a meeting's start, an assignment's deadline; null otherwise. */
+/**
+ * Where a dated activity lands: a meeting's start, an assignment's deadline, a quiz's closing;
+ * null otherwise.
+ */
 export function planTime(activity: CourseActivity): string | null {
   switch (activity.kind) {
     case 'meeting':
       return activity.startsAt
     case 'assignment':
+    case 'quiz':
       return activity.dueAt
     default:
       return null
@@ -62,6 +66,14 @@ export function planTime(activity: CourseActivity): string | null {
 }
 
 /** The dated activities of the course, soonest first. */
+/** How a dated activity is said on the plan and in Najbliższe terminy. */
+export function planWhen(activity: CourseActivity): string {
+  if (activity.kind === 'meeting')
+    return `${meetingWhen(activity.startsAt!, activity.endsAt)}${activity.place ? `, ${activity.place}` : ''}`
+  const what = activity.kind === 'quiz' ? 'Zamknięcie testu' : 'Termin oddania'
+  return `${what}: ${meetingWhen(activity.dueAt!, null)}`
+}
+
 function datedEntries(course: Pick<Course, 'sections'>): PlanEntry[] {
   return course.sections
     .flatMap((section) =>
