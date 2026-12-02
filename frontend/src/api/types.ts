@@ -79,6 +79,16 @@ export interface UserImportReport {
 export const GROUP_NAME_MAX_LENGTH = 100
 
 /**
+ * A course banner (SCRUM-43, proposed with the course API in `api/course.ts`): a public image and
+ * the point that stays in every crop, 0–1 from the left and from the top.
+ */
+export interface Banner {
+  url: string
+  focusX: number
+  focusY: number
+}
+
+/**
  * Item of GET /api/core/groups: only groups owned by the calling teacher, active ones by default,
  * only archived ones with `?archived=true`.
  */
@@ -90,6 +100,8 @@ export interface GroupSummary {
   createdAt: string
   /** ISO 8601 timestamp of archiving; null while the group is active. */
   archivedAt: string | null
+  /** The course banner, or null while the group shows its generated cover. */
+  banner: Banner | null
 }
 
 /**
@@ -223,6 +235,8 @@ export interface MyGroup {
   joinedAt: string
   /** ISO 8601 timestamp of archiving; null while the group is active. */
   archivedAt: string | null
+  /** The course banner, or null while the group shows its generated cover. */
+  banner: Banner | null
 }
 
 // ---- game service: points (story currency) and ranks per group ----

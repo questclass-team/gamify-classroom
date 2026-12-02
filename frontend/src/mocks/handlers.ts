@@ -80,6 +80,7 @@ import {
 import { GROUP_ARCHIVED_CODE, type UpdateGroupRequest } from '../api/groups'
 import { changeMockUserRole } from './adminRoles'
 import { createMockToken, readMockBearer } from './jwt'
+import { courseHandlers, mockCourseBanner } from './course'
 import { mockGroupRules } from './rules'
 import { importUsersFromCsv } from './userImport'
 
@@ -358,6 +359,7 @@ export const handlers = [
             teacherName: teacher?.displayName ?? '',
             joinedAt: member.addedAt,
             archivedAt: group.archivedAt,
+            banner: mockCourseBanner(group.id),
           } satisfies MyGroup,
         ]
       })
@@ -918,6 +920,8 @@ export const handlers = [
     if (!allowed) return gameError(404, { detail: 'Group not found.' })
     return HttpResponse.json(mockGroupRules(group.id))
   }),
+
+  ...courseHandlers,
 ]
 
 /** The shop's student checks: a student token (401/403 otherwise) and membership (404). */
@@ -1179,5 +1183,6 @@ function toGroupSummary(group: MockGroup): GroupSummary {
     studentCount: group.members.length,
     createdAt: group.createdAt,
     archivedAt: group.archivedAt,
+    banner: mockCourseBanner(group.id),
   }
 }
