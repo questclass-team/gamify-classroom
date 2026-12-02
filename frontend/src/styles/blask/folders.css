@@ -1,0 +1,614 @@
+/*
+ * Group folders on Moje grupy (ported from the lab's folders.css), for teachers and students.
+ * A folder is soft glass: an opaque back with a tab in the folder colour, groups peeking out of
+ * its mouth as mini covers, a frosted front tilted toward the viewer and a glow of the same
+ * colour under it. Colours come from Blask's light family (cobalt, iris, azure, lavender, rose,
+ * graphite; never yellow) and are registered properties, so recolouring a folder flows instead
+ * of snapping. Sizes are in `cqw` of the folder, so the same art works in the grid, next to a
+ * heading and in a form preview. Prefix blask-.
+ */
+@property --blask-folder-hi {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #9aa6ff;
+}
+
+@property --blask-folder-lo {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #3040ff;
+}
+
+@property --blask-folder-glass {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #c9d2ff;
+}
+
+@property --blask-folder-glow {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #2b3bff;
+}
+
+@property --blask-folder-ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #1d29d6;
+}
+
+@layer components {
+  /* ---------------------------------------------------------------------------------------- */
+  /* Colours: back highlight → back depth, the front's glass, the glow, ink on the glass.      */
+  /* ---------------------------------------------------------------------------------------- */
+  [data-folder-color='cobalt'] {
+    --blask-folder-hi: #9aa6ff;
+    --blask-folder-lo: #3040ff;
+    --blask-folder-glass: #c9d2ff;
+    --blask-folder-glow: #2b3bff;
+    --blask-folder-ink: #1d29d6;
+  }
+
+  [data-folder-color='iris'] {
+    --blask-folder-hi: #bba5ff;
+    --blask-folder-lo: #6c3bf4;
+    --blask-folder-glass: #ddd1ff;
+    --blask-folder-glow: #6c3bf4;
+    --blask-folder-ink: #4f22c9;
+  }
+
+  [data-folder-color='azure'] {
+    --blask-folder-hi: #95d2ff;
+    --blask-folder-lo: #1d7fe6;
+    --blask-folder-glass: #cfe8ff;
+    --blask-folder-glow: #1f86e6;
+    --blask-folder-ink: #0b54a0;
+  }
+
+  [data-folder-color='lavender'] {
+    --blask-folder-hi: #d6dbff;
+    --blask-folder-lo: #8e9bff;
+    --blask-folder-glass: #e6e9ff;
+    --blask-folder-glow: #8e9bff;
+    --blask-folder-ink: #3440c4;
+  }
+
+  [data-folder-color='rose'] {
+    --blask-folder-hi: #ffc4d9;
+    --blask-folder-lo: #df5389;
+    --blask-folder-glass: #ffdde8;
+    --blask-folder-glow: #e0558a;
+    --blask-folder-ink: #9c1f4c;
+  }
+
+  [data-folder-color='graphite'] {
+    --blask-folder-hi: #bcc0d2;
+    --blask-folder-lo: #555b76;
+    --blask-folder-glass: #e2e4ee;
+    --blask-folder-glow: #4a4f66;
+    --blask-folder-ink: #30344a;
+  }
+
+  /* ---------------------------------------------------------------------------------------- */
+  /* The folder art.                                                                           */
+  /* ---------------------------------------------------------------------------------------- */
+  .blask-folder-art {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 5 / 4;
+    container-type: inline-size;
+    transition:
+      --blask-folder-hi 700ms cubic-bezier(0.16, 1, 0.3, 1),
+      --blask-folder-lo 700ms cubic-bezier(0.16, 1, 0.3, 1),
+      --blask-folder-glass 700ms cubic-bezier(0.16, 1, 0.3, 1),
+      --blask-folder-glow 700ms cubic-bezier(0.16, 1, 0.3, 1),
+      --blask-folder-ink 700ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .blask-folder-art__glow {
+    position: absolute;
+    inset: 52% 6% -10%;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in oklab, var(--blask-folder-glow) 46%, transparent),
+      transparent
+    );
+    filter: blur(14px);
+    opacity: 0.8;
+    transition: opacity 600ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .blask-folder-art[data-size='sm'] .blask-folder-art__glow {
+    filter: blur(6px);
+  }
+
+  .blask-folder-art__back {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 1.2cqw 2cqw color-mix(in oklab, var(--blask-folder-lo) 30%, transparent));
+  }
+
+  .blask-folder-art__mouth {
+    position: absolute;
+    inset: 0;
+    transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .blask-folder-paper {
+    position: absolute;
+    width: 32%;
+    aspect-ratio: 3 / 4;
+    padding: 1.1cqw;
+    border-radius: 3cqw;
+    background: var(--color-blask-white, #ffffff);
+    box-shadow:
+      0 1cqw 3cqw -1cqw rgb(14 16 32 / 0.28),
+      inset 0 0 0 1px rgb(14 16 32 / 0.05);
+    transform: rotate(var(--blask-paper-tilt, 0deg));
+  }
+
+  .blask-folder-paper > * {
+    clip-path: inset(0 round 2cqw);
+  }
+
+  .blask-folder-art__front {
+    position: absolute;
+    inset: 47% 4% 5%;
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 0.65);
+    border-radius: 6cqw;
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--blask-folder-glass) 80%, transparent),
+      color-mix(in oklab, var(--blask-folder-glass) 55%, transparent)
+    );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      inset 0 -4cqw 7cqw -4cqw color-mix(in oklab, var(--blask-folder-lo) 50%, transparent),
+      0 4cqw 8cqw -5cqw color-mix(in oklab, var(--blask-folder-glow) 65%, transparent);
+    backdrop-filter: blur(10px) saturate(1.5);
+    transform: perspective(600px) rotateX(-8deg);
+    transform-origin: 50% 100%;
+    transition: transform 700ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .blask-folder-art[data-size='sm'] .blask-folder-art__front {
+    backdrop-filter: blur(3px) saturate(1.5);
+    transform: perspective(200px) rotateX(-8deg);
+  }
+
+  .blask-folder-art__sheen {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(165deg, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0) 38%),
+      radial-gradient(
+        ellipse 70% 55% at 50% 115%,
+        color-mix(in oklab, var(--blask-folder-glow) 26%, transparent),
+        transparent
+      );
+  }
+
+  .blask-folder-art__badge {
+    position: absolute;
+    top: 9%;
+    right: 4.5%;
+    padding: 0.3em 0.75em;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.55);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7);
+    color: var(--blask-folder-ink);
+    font-size: max(11px, 3.9cqw);
+    font-weight: 650;
+    line-height: 1.2;
+    white-space: nowrap;
+    backdrop-filter: blur(6px);
+  }
+
+  .blask-folder-art__marks {
+    position: absolute;
+    bottom: 10%;
+    left: 5%;
+    display: flex;
+  }
+
+  .blask-folder-art__mark {
+    display: grid;
+    place-items: center;
+    width: max(18px, 8.5cqw);
+    aspect-ratio: 1;
+    margin-left: -1.8cqw;
+    border: 1.5px solid rgb(255 255 255 / 0.85);
+    border-radius: 999px;
+    color: #ffffff;
+    font-size: max(9px, 3.6cqw);
+    font-weight: 700;
+    line-height: 1;
+    box-shadow: 0 0.6cqw 1.6cqw -0.6cqw rgb(14 16 32 / 0.35);
+  }
+
+  .blask-folder-art__mark:first-child {
+    margin-left: 0;
+  }
+
+  .blask-folder-art__mark--more {
+    background: rgb(255 255 255 / 0.6);
+    color: var(--blask-folder-ink);
+  }
+
+  /* The evening: the glass glows from inside instead of frosting over paper. */
+  [data-theme='dark'] .blask-folder-art__front {
+    border-color: rgb(251 250 255 / 0.3);
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--blask-folder-hi) 46%, transparent),
+      color-mix(in oklab, var(--blask-folder-lo) 34%, transparent)
+    );
+    box-shadow:
+      inset 0 1px 0 rgb(251 250 255 / 0.55),
+      inset 0 -4cqw 7cqw -4cqw color-mix(in oklab, var(--blask-folder-lo) 60%, transparent),
+      0 4cqw 9cqw -4cqw color-mix(in oklab, var(--blask-folder-glow) 80%, transparent);
+  }
+
+  [data-theme='dark'] .blask-folder-art__sheen {
+    background:
+      linear-gradient(165deg, rgb(251 250 255 / 0.3), rgb(251 250 255 / 0) 38%),
+      radial-gradient(
+        ellipse 70% 55% at 50% 115%,
+        color-mix(in oklab, var(--blask-folder-glow) 40%, transparent),
+        transparent
+      );
+  }
+
+  [data-theme='dark'] .blask-folder-art__glow {
+    opacity: 1;
+  }
+
+  [data-theme='dark'] .blask-folder-art__badge {
+    background: rgb(6 10 43 / 0.5);
+    box-shadow: inset 0 0 0 1px rgb(251 250 255 / 0.3);
+    color: #fbfaff;
+  }
+
+  [data-theme='dark'] .blask-folder-art__mark--more {
+    background: rgb(6 10 43 / 0.55);
+    color: #fbfaff;
+  }
+
+  [data-theme='dark'] .blask-folder-paper {
+    box-shadow:
+      0 1cqw 3cqw -1cqw rgb(2 4 24 / 0.7),
+      inset 0 0 0 1px rgb(142 155 255 / 0.25);
+  }
+
+  /* ---------------------------------------------------------------------------------------- */
+  /* The grid: a folder is a button (open) with its name and count under it.                   */
+  /* ---------------------------------------------------------------------------------------- */
+  .blask-folder-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+    gap: 1.25rem 0.75rem;
+  }
+
+  @media (min-width: 640px) {
+    .blask-folder-grid {
+      grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+      gap: 1.5rem 1rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .blask-folder-grid {
+      grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    }
+  }
+
+  .blask-folder-cell {
+    position: relative;
+    min-width: 0;
+    border-radius: 24px;
+    transition:
+      background-color 500ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 500ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Folders with nothing under the current filter or search step back (GSAP owns the cell's
+     own opacity for entrances, so the dim sits on its children). */
+  .blask-folder-cell > * {
+    transition: opacity 500ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .blask-folder-cell[data-dim='true'] > * {
+    opacity: 0.55;
+  }
+
+  /* GSAP and Flip leave transforms on folders and cards (each one its own stacking context), so
+     the one whose menu is open is lifted above its neighbours. */
+  [data-flip-id]:has([aria-expanded='true'][aria-haspopup='menu']) {
+    position: relative;
+    z-index: 5;
+  }
+
+  .blask-folder-open {
+    display: block;
+    width: 100%;
+    padding: 9% 9% 3%;
+    border-radius: 24px;
+    cursor: pointer;
+    transition: background-color 500ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .blask-folder-open:hover {
+    background: color-mix(in oklab, var(--color-blask-mist, #eef0fe) 70%, transparent);
+  }
+
+  .blask-folder-open:active .blask-folder-art {
+    scale: 0.98;
+  }
+
+  /* Hover, focus and a group held over the folder: the front tips forward, the papers rise. */
+  .blask-folder-open:hover .blask-folder-art__front,
+  .blask-folder-open:focus-visible .blask-folder-art__front {
+    transform: perspective(600px) rotateX(-16deg);
+  }
+
+  .blask-folder-open:hover .blask-folder-art__mouth,
+  .blask-folder-open:focus-visible .blask-folder-art__mouth {
+    transform: translateY(-4%);
+  }
+
+  .blask-folder-open:hover .blask-folder-art__glow {
+    opacity: 1;
+  }
+
+  /* While a group is dragged every folder says it can take it; the one under it lights up. */
+  .blask-folder-cell[data-drop='ready'] {
+    outline: 1.5px dashed var(--color-blask-peri, #afc0ff);
+    outline-offset: -1.5px;
+  }
+
+  .blask-folder-cell[data-drop='over'] {
+    background: color-mix(in oklab, var(--color-blask-peri-soft, #e8edff) 85%, transparent);
+    box-shadow:
+      inset 0 0 0 2px var(--color-blask-cobalt, #2b3bff),
+      0 0 32px -8px rgb(43 59 255 / 0.45);
+  }
+
+  .blask-folder-cell[data-drop='over'] .blask-folder-art__front {
+    transform: perspective(600px) rotateX(-24deg);
+  }
+
+  .blask-folder-cell[data-drop='over'] .blask-folder-art__mouth {
+    transform: translateY(-9%);
+  }
+
+  .blask-folder-cell[data-drop='over'] .blask-folder-art__glow {
+    opacity: 1;
+    scale: 1.12;
+  }
+
+  /* The "Nowy folder" tile: a dashed outline where a folder will stand, named like one. */
+  .blask-folder-new {
+    display: block;
+    width: 100%;
+    padding: 9% 9% 0;
+    border-radius: 24px;
+    color: var(--color-blask-cobalt-deep, #1d29d6);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 400ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .blask-folder-new__slot {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 5 / 4;
+    margin: 0 4%;
+    border: 1.5px dashed var(--color-blask-peri, #afc0ff);
+    border-radius: 18px;
+    transition: border-color 400ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .blask-folder-new:hover {
+    background: color-mix(in oklab, var(--color-blask-mist, #eef0fe) 70%, transparent);
+  }
+
+  .blask-folder-new:hover .blask-folder-new__slot,
+  .blask-folder-cell[data-drop='over'] .blask-folder-new__slot {
+    border-color: var(--color-blask-cobalt, #2b3bff);
+  }
+
+  .blask-folder-new:active .blask-folder-new__slot {
+    background: var(--color-blask-haze, #dde3ff);
+  }
+
+  .blask-folder-new__icon {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 999px;
+    background: var(--color-blask-peri-soft, #e8edff);
+    box-shadow:
+      inset 0 0 0 1px var(--color-blask-peri, #afc0ff),
+      0 0 18px -6px rgb(43 59 255 / 0.5);
+  }
+
+  /* ---------------------------------------------------------------------------------------- */
+  /* Colour swatches (radio inputs in the form, menu radios in the folder menu).               */
+  /* ---------------------------------------------------------------------------------------- */
+  .blask-swatch {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 999px;
+    background:
+      linear-gradient(160deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 55%),
+      linear-gradient(180deg, var(--blask-folder-hi), var(--blask-folder-lo));
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.5),
+      0 3px 10px -4px color-mix(in oklab, var(--blask-folder-glow) 70%, transparent);
+    color: #ffffff;
+    cursor: pointer;
+    transition:
+      transform 320ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .blask-swatch:hover {
+    transform: scale(1.08);
+  }
+
+  .blask-swatch:active {
+    transform: scale(0.95);
+  }
+
+  .blask-swatch[aria-checked='true'],
+  .blask-swatch:has(input:checked) {
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.5),
+      0 0 0 2px var(--color-blask-white, #ffffff),
+      0 0 0 4px var(--blask-folder-lo);
+  }
+
+  .blask-swatch:has(input:focus-visible) {
+    outline: 2px solid var(--color-blask-cobalt, #2b3bff);
+    outline-offset: 5px;
+  }
+
+  .blask-swatch input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  /* ---------------------------------------------------------------------------------------- */
+  /* Dragging a group: the card left behind, the paper under the finger, the handle.           */
+  /* ---------------------------------------------------------------------------------------- */
+  .blask-draggable[data-dragging='true'] {
+    border-radius: 16px;
+    opacity: 0.4;
+    outline: 1.5px dashed var(--color-blask-peri, #afc0ff);
+    outline-offset: -1px;
+  }
+
+  /* The grip on a card's cover (drag it onto a folder) and the folder menu's button opposite it:
+     small glass discs over the banner. */
+  .blask-drag-handle,
+  .blask-folder-chip {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.72);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.8);
+    color: #1d29d6;
+    backdrop-filter: blur(8px);
+    transition: background-color 240ms ease;
+  }
+
+  .blask-drag-handle {
+    position: absolute;
+    top: 0.625rem;
+    left: 0.625rem;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .blask-folder-chip {
+    cursor: pointer;
+  }
+
+  :is(.blask-drag-handle, .blask-folder-chip):hover,
+  .blask-folder-chip[aria-expanded='true'] {
+    background: rgb(255 255 255 / 0.92);
+  }
+
+  [data-theme='dark'] :is(.blask-drag-handle, .blask-folder-chip) {
+    background: rgb(6 10 43 / 0.55);
+    box-shadow: inset 0 0 0 1px rgb(251 250 255 / 0.25);
+    color: #fbfaff;
+  }
+
+  [data-theme='dark'] :is(.blask-drag-handle, .blask-folder-chip):hover,
+  [data-theme='dark'] .blask-folder-chip[aria-expanded='true'] {
+    background: rgb(6 10 43 / 0.8);
+  }
+
+  .blask-dragging-page,
+  .blask-dragging-page * {
+    cursor: grabbing !important;
+    user-select: none;
+  }
+
+  .blask-drag-ghost {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 70;
+    width: 9rem;
+    pointer-events: none;
+  }
+
+  .blask-drag-ghost__paper {
+    display: block;
+    aspect-ratio: 4 / 3;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--color-blask-white, #ffffff);
+    box-shadow:
+      0 18px 40px -12px rgb(43 59 255 / 0.45),
+      0 0 0 1px var(--color-blask-haze, #dde3ff);
+  }
+
+  .blask-drag-ghost__paper > * {
+    clip-path: inset(0 round 10px);
+  }
+
+  .blask-drag-ghost__title {
+    display: block;
+    margin-top: 0.5rem;
+    padding: 0.25rem 0.625rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--color-blask-white, #ffffff);
+    box-shadow: 0 0 0 1px var(--color-blask-haze, #dde3ff);
+    color: var(--color-blask-ink, #0e1020);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The breadcrumb's "Foldery" takes a group back out of the open folder. */
+  .blask-crumb-drop[data-drop='ready'] {
+    box-shadow: inset 0 0 0 1.5px var(--color-blask-peri, #afc0ff);
+  }
+
+  .blask-crumb-drop[data-drop='over'] {
+    background: var(--color-blask-peri-soft, #e8edff);
+    box-shadow: inset 0 0 0 2px var(--color-blask-cobalt, #2b3bff);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .blask-folder-art,
+    .blask-folder-art__front,
+    .blask-folder-art__mouth,
+    .blask-folder-art__glow,
+    .blask-folder-cell,
+    .blask-swatch {
+      transition: none;
+    }
+  }
+}

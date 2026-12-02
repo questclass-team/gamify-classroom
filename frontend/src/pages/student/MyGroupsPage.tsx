@@ -16,6 +16,7 @@ import { RankStar } from '../../components/blask/RankStar'
 import { EmptyState, LoadingState, Skeleton } from '../../components/blask/States'
 import { dateFormat, plural } from '../../format'
 import { CourseBanner } from '../course/banner/CourseBanner'
+import { GroupFolders } from '../folders/GroupFolders'
 import { splitByArchive } from './myGroups'
 import { knownRanks, knownStarLevels, nextRankText } from './progress'
 import { badgeCountText } from './ranking'
@@ -110,7 +111,7 @@ export function MyGroupsPage() {
                     Zakończone kursy: możesz je przeglądać, ale nic się w nich już nie zmieni.
                   </p>
                 </div>
-                <GroupCards groups={split.archived} headingLevel={3} />
+                <GroupCards groups={split.archived} headingLevel={3} folders={false} />
               </section>
             )}
           </>
@@ -119,7 +120,19 @@ export function MyGroupsPage() {
   )
 }
 
-function GroupCards({ groups, headingLevel = 2 }: { groups: MyGroup[]; headingLevel?: 2 | 3 }) {
+/**
+ * The cards of some groups with the student's state in each. Active groups sit in the Karty /
+ * Foldery view; archived ones (`folders` false) are a plain grid, outside every folder.
+ */
+function GroupCards({
+  groups,
+  headingLevel = 2,
+  folders = true,
+}: {
+  groups: MyGroup[]
+  headingLevel?: 2 | 3
+  folders?: boolean
+}) {
   const [states, setStates] = useState<Record<string, CardState>>({})
   const signalRef = useRef<AbortSignal | null>(null)
 
@@ -153,19 +166,26 @@ function GroupCards({ groups, headingLevel = 2 }: { groups: MyGroup[]; headingLe
     void load([id], signalRef.current)
   }
 
-  return (
-    <ul className={CARD_GRID}>
-      {groups.map((group) => (
-        <GroupCard
-          key={group.id}
-          group={group}
-          state={states[group.id] ?? { status: 'loading' }}
-          headingLevel={headingLevel}
-          onRetry={() => retry(group.id)}
-        />
-      ))}
-    </ul>
+  const card = (group: MyGroup) => (
+    <GroupCard
+      group={group}
+      state={states[group.id] ?? { status: 'loading' }}
+      headingLevel={headingLevel}
+      onRetry={() => retry(group.id)}
+    />
   )
+
+  if (!folders)
+    return (
+      <ul className={CARD_GRID} aria-label="Zarchiwizowane grupy">
+        {groups.map((group) => (
+          <li key={group.id} className="flex">
+            {card(group)}
+          </li>
+        ))}
+      </ul>
+    )
+  return <GroupFolders groups={groups} viewKey="qc:groups-view:student" renderCard={card} />
 }
 
 function GroupCard({
@@ -186,7 +206,7 @@ function GroupCard({
       : null
 
   return (
-    <li className="blask-panel blask-group-card relative flex flex-col">
+    <article className="blask-panel blask-group-card relative flex w-full flex-col">
       {group.banner !== null ? (
         <CourseBanner
           banner={group.banner}
@@ -242,7 +262,7 @@ function GroupCard({
           {state.status === 'ready' && <GroupStanding data={state.data} />}
         </div>
       </div>
-    </li>
+    </article>
   )
 }
 
