@@ -1,16 +1,18 @@
 import { useEffect, useState, type ComponentType } from 'react'
+import type { SubmissionStatus } from '../../api/assignments'
 import { fetchGroups } from '../../api/groups'
 import type { AgendaKind } from '../../api/kokpit'
 import { fetchMyGroups } from '../../api/student'
 import type { Banner, Role } from '../../api/types'
 import { groupTone } from '../../components/blask/groupTone'
 import { plural } from '../../format'
-import { MeetingIcon } from '../course/courseIcons'
+import { STATUS_LABEL } from '../course/assignment/assignmentRules'
+import { KIND_ICON } from '../course/courseKinds'
 
 /**
- * What Kokpit's views share: how each agenda kind looks (one record, so a deadline kind added to
- * AGENDA_KINDS by SCRUM-45/47 is one more entry here), the group colours, the links into the
- * course pages, the caller's groups and a clock that ticks once a minute.
+ * What Kokpit's views share: how each agenda kind looks (one record: a kind added to
+ * AGENDA_KINDS is one more entry here), the group colours, the links into the course pages, the
+ * caller's groups and a clock that ticks once a minute.
  */
 
 export const AGENDA_KIND: Record<
@@ -22,9 +24,31 @@ export const AGENDA_KIND: Record<
     node: 'event' | 'due'
     /** "10:15–11:45" for a meeting, "do 23:59" for a deadline. */
     when: (time: string) => string
+    /** A student's own status in words (deadline kinds). */
+    status: Partial<Record<SubmissionStatus, string>>
   }
 > = {
-  meeting: { label: 'Spotkanie', icon: MeetingIcon, node: 'event', when: (time) => time },
+  meeting: {
+    label: 'Spotkanie',
+    icon: KIND_ICON.meeting,
+    node: 'event',
+    when: (time) => time,
+    status: {},
+  },
+  assignment: {
+    label: 'Termin oddania',
+    icon: KIND_ICON.assignment,
+    node: 'due',
+    when: (time) => `do ${time}`,
+    status: STATUS_LABEL,
+  },
+  quiz: {
+    label: 'Zamknięcie testu',
+    icon: KIND_ICON.quiz,
+    node: 'due',
+    when: (time) => `do ${time}`,
+    status: { none: 'Do rozwiązania', graded: 'Rozwiązany' },
+  },
 }
 
 /** A group's light (dots, the calendar's marks) and its ink for text on the panel. */

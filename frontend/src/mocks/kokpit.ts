@@ -15,8 +15,9 @@ import type { CurrentUser, ProblemDetails } from '../api/types'
 import { isoDay } from '../pages/course/courseDates'
 import type { Errors } from '../pages/course/courseForm'
 import { folderNameError, withGroupIn } from '../pages/folders/folders'
+import { toAgendaItem, touches } from '../pages/kokpit/agenda'
 import { checkNote } from '../pages/kokpit/noteRules'
-import { mockCourseActivities } from './course'
+import { activityHooks, mockCourseActivities } from './course'
 import { mockGroups, mockUsers, type MockGroup } from './data'
 import { readMockBearer } from './jwt'
 
@@ -92,32 +93,25 @@ function nullableText(value: unknown): string | null | undefined {
 
 // ---- agenda ----
 
+/**
+ * Meetings, assignment deadlines and quiz closing times of the caller's groups. Gradable
+ * activities pass through the course's per-caller hooks first (mocks/assignments.ts,
+ * mocks/quizzes.ts), so a student's item carries their own result status.
+ */
 function agendaOf(user: CurrentUser, from: number, to: number): AgendaItem[] {
   return groupsOf(user)
-    .flatMap((group) =>
-      mockCourseActivities(group.id)
-        .filter(
-          (activity) =>
-            activity.kind === 'meeting' &&
-            activity.startsAt !== null &&
-            (user.role === 'teacher' || !activity.hidden) &&
-            Date.parse(activity.startsAt) < to &&
-            Date.parse(activity.endsAt ?? activity.startsAt) >= from,
-        )
-        .map((activity): AgendaItem => ({
-          id: `meeting:${activity.id}`,
-          kind: 'meeting',
-          groupId: group.id,
-          groupName: group.name,
-          activityId: activity.id,
-          title: activity.title,
-          at: activity.startsAt!,
-          endsAt: activity.endsAt,
-          place: activity.place,
-          url: activity.url,
-          hidden: activity.hidden,
-        })),
-    )
+    .flatMap((group) => {
+      const owner = group.teacherId === user.id
+      const viewer = { userId: user.id, groupId: group.id, owner }
+      return mockCourseActivities(group.id).flatMap((activity) => {
+        const viewed =
+          activity.kind === 'assignment' || activity.kind === 'quiz'
+            ? activityHooks.view.reduce((current, view) => view(current, viewer), activity)
+            : activity
+        const item = toAgendaItem(viewed, group, owner)
+        return item !== null && touches(item, from, to) ? [item] : []
+      })
+    })
     .sort((a, b) => a.at.localeCompare(b.at))
 }
 
