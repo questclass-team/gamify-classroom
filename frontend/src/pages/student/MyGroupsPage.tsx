@@ -14,6 +14,7 @@ import { rankProgress } from '../../components/blask/ranks'
 import { RankStar } from '../../components/blask/RankStar'
 import { EmptyState, LoadingState, Skeleton } from '../../components/blask/States'
 import { plural } from '../../format'
+import { CourseBanner } from '../course/banner/CourseBanner'
 import { knownRanks, knownStarLevels, nextRankText } from './progress'
 import { badgeCountText } from './ranking'
 import { LoadError } from './StudentParts'
@@ -149,11 +150,20 @@ function GroupCard({
 
   return (
     <li className="blask-panel blask-group-card relative flex flex-col">
-      <GroupCover
-        seed={group.id}
-        progress={progress !== null && progress.count > 0 ? progress.share : undefined}
-        className="aspect-[5/2] w-full [clip-path:inset(0_round_15px_15px_0_0)]"
-      />
+      {group.banner !== null ? (
+        <CourseBanner
+          banner={group.banner}
+          seed={group.id}
+          aspect={2.5}
+          className="aspect-[5/2] w-full [clip-path:inset(0_round_15px_15px_0_0)]"
+        />
+      ) : (
+        <GroupCover
+          seed={group.id}
+          progress={progress !== null && progress.count > 0 ? progress.share : undefined}
+          className="aspect-[5/2] w-full [clip-path:inset(0_round_15px_15px_0_0)]"
+        />
+      )}
       <div className="flex flex-1 flex-col gap-3 p-5">
         <div className="grid min-w-0 gap-1">
           <h2 className="text-[1.0625rem] leading-snug font-semibold text-blask-ink">

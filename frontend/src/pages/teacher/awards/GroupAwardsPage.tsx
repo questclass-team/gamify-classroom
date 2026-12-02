@@ -61,7 +61,7 @@ export function GroupAwardsPage() {
         <EmptyState
           title="Najpierw dodaj studentów"
           action={
-            <LinkButton variant="primary" to={`/teacher/groups/${group.id}`}>
+            <LinkButton variant="primary" to={`/teacher/groups/${group.id}/studenci`}>
               Przejdź do zakładki Studenci
             </LinkButton>
           }

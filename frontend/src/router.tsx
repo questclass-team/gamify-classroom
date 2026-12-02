@@ -3,6 +3,9 @@ import { RequireRole, RootRedirect } from './auth/guards'
 import { AppShell } from './layout/AppShell'
 import { RootLayout } from './layout/RootLayout'
 import { ImportAccountsPage } from './pages/admin/ImportAccountsPage'
+import { ActivityPage } from './pages/course/ActivityPage'
+import { HarmonogramPage } from './pages/course/HarmonogramPage'
+import { PrzegladPage } from './pages/course/PrzegladPage'
 import { MyGroupsPage } from './pages/student/MyGroupsPage'
 import { MyStatePage } from './pages/student/MyStatePage'
 import { RankingPage } from './pages/student/RankingPage'
@@ -46,7 +49,10 @@ export const router = createBrowserRouter([
                 path: '/teacher/groups/:groupId',
                 element: <GroupLayoutRoute />,
                 children: [
-                  { index: true, element: <GroupStudentsPage /> },
+                  { index: true, element: <PrzegladPage /> },
+                  { path: 'harmonogram', element: <HarmonogramPage /> },
+                  { path: 'studenci', element: <GroupStudentsPage /> },
+                  { path: 'aktywnosc/:activityId', element: <ActivityPage /> },
                   { path: 'config', element: <GroupConfigPage /> },
                   { path: 'awards', element: <GroupAwardsPage /> },
                   { path: 'sklep', element: <GroupShopPage /> },
@@ -67,7 +73,10 @@ export const router = createBrowserRouter([
                 path: '/student/groups/:groupId',
                 element: <StudentGroupRoute />,
                 children: [
-                  { index: true, element: <MyStatePage /> },
+                  { index: true, element: <PrzegladPage /> },
+                  { path: 'harmonogram', element: <HarmonogramPage /> },
+                  { path: 'stan', element: <MyStatePage /> },
+                  { path: 'aktywnosc/:activityId', element: <ActivityPage /> },
                   { path: 'ranking', element: <RankingPage /> },
                   { path: 'sklep', element: <ShopPage /> },
                   { path: 'zasady', element: <RulesPage /> },
