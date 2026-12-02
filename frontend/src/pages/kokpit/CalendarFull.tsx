@@ -35,7 +35,7 @@ import {
 } from './agenda'
 import { DayAgenda, DayMarks, GroupFilter, type CalendarState } from './CalendarParts'
 import { ChevronLeftIcon, ChevronRightIcon } from './kokpitIcons'
-import { activityHref, groupColors, type KokpitGroup } from './kokpitParts'
+import { AGENDA_KIND, activityHref, groupColors, type KokpitGroup } from './kokpitParts'
 
 type View = 'month' | 'week'
 
@@ -63,7 +63,12 @@ function CellItem({ item }: { item: AgendaItem }) {
       className="blask-calfull__item"
       style={{ background: `color-mix(in srgb, ${mark} 15%, transparent)` }}
     >
-      <span aria-hidden="true" className="blask-calfull__dot" style={{ background: mark }} />
+      <span
+        aria-hidden="true"
+        data-due={AGENDA_KIND[item.kind].node === 'due' || undefined}
+        className="blask-calfull__dot"
+        style={{ background: mark }}
+      />
       <span className="truncate">{item.title}</span>
     </span>
   )

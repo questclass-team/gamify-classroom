@@ -1,10 +1,28 @@
 import { Link } from 'react-router'
 import type { AgendaItem, Note } from '../../api/kokpit'
+import type { SubmissionStatus } from '../../api/assignments'
 import type { Role } from '../../api/types'
 import { clock, itemTime } from './agenda'
 import { StickyNoteIcon } from './kokpitIcons'
 import { AGENDA_KIND, activityHref, groupColors, type KokpitGroup } from './kokpitParts'
 import { noteLabel } from './noteRules'
+
+/** The chip a student's own status wears: still to do, handed in, done. */
+const STATUS_CHIP: Record<SubmissionStatus, string> = {
+  none: 'blask-chip-todo',
+  submitted: 'blask-chip-cobalt',
+  late: 'blask-chip-light',
+  graded: 'blask-chip-done',
+}
+
+/** A student's own status on a deadline ("Oddano", "Rozwiązany"); nothing for the rest. */
+export function MyStatusChip({ item }: { item: Pick<AgendaItem, 'kind' | 'myStatus'> }) {
+  if (item.myStatus === null) return null
+  const text = AGENDA_KIND[item.kind].status[item.myStatus]
+  return text === undefined ? null : (
+    <span className={`blask-chip ${STATUS_CHIP[item.myStatus]}`}>{text}</span>
+  )
+}
 
 /** The state the card and its full-screen view share: month, day, group filter. */
 export interface CalendarState {
@@ -59,7 +77,8 @@ export function DayMarks({
       {items.slice(0, 3).map((item) => (
         <span
           key={item.id}
-          className="size-1.5 rounded-full sm:size-2"
+          data-due={AGENDA_KIND[item.kind].node === 'due' || undefined}
+          className="blask-cal-dot size-1.5 rounded-full sm:size-2"
           style={{ background: groupColors(item.groupId).mark }}
         />
       ))}
@@ -111,6 +130,7 @@ function AgendaRow({ item, role }: { item: AgendaItem; role: Role }) {
             {kind.label}, {kind.when(itemTime(item))}
           </span>
           {item.hidden && <span className="blask-chip blask-chip-todo">Ukryte</span>}
+          <MyStatusChip item={item} />
         </p>
       </div>
     </li>
