@@ -29,6 +29,9 @@ import { saveBlob } from './saveBlob'
 import { findActivity, putActivity, useCourseOutlet, type CourseOutlet } from './courseState'
 import { ActivityDialog } from './PrzegladEdit'
 import { AssignmentFacts, AssignmentView } from './assignment/AssignmentView'
+import { QuizSideFacts } from './quiz/QuizParts'
+import { StudentQuiz } from './quiz/StudentQuiz'
+import { TeacherQuiz } from './quiz/TeacherQuiz'
 
 /** `…/groups/:groupId/aktywnosc/:activityId`: one activity of the course, any kind. */
 export function ActivityPage() {
@@ -272,6 +275,12 @@ function ActivityBody({ course, activity }: { course: Course; activity: CourseAc
       return <MeetingView course={course} activity={activity} />
     case 'assignment':
       return <AssignmentView course={course} activity={activity} />
+    case 'quiz':
+      return course.canEdit ? (
+        <TeacherQuiz groupId={course.groupId} activity={activity} />
+      ) : (
+        <StudentQuiz activity={activity} />
+      )
   }
 }
 
@@ -354,7 +363,7 @@ function Activity({
                 {meetingWhen(activity.startsAt, activity.endsAt)}
               </span>
             )}
-            {activity.kind === 'assignment' && activity.dueAt !== null && (
+            {activity.dueAt !== null && (
               <span className="blask-chip blask-chip-light blask-num">
                 Termin: {meetingWhen(activity.dueAt, null)}
               </span>
@@ -413,6 +422,7 @@ function Activity({
               </div>
             )}
             {activity.kind === 'assignment' && <AssignmentFacts activity={activity} />}
+            {activity.kind === 'quiz' && <QuizSideFacts activity={activity} />}
             {course.canEdit && (
               <div>
                 <dt>Widoczność</dt>

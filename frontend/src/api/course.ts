@@ -1,5 +1,6 @@
 import { apiBlob, apiRequest } from './client'
 import type { SubmissionStatus } from './assignments'
+import type { QuizInfo } from './quizzes'
 import type { Banner } from './types'
 
 // PROPOSED contract for SCRUM-42 (Core, no backend yet, served by MSW): adapt here when it lands.
@@ -67,9 +68,9 @@ export interface CourseFile {
 
 /**
  * The kinds of course activities. Phase 1: page (plain text), link, file, meeting; SCRUM-45 adds
- * assignment (api/assignments.ts). Quizzes (SCRUM-47) join this list when they work end to end.
+ * assignment (api/assignments.ts), SCRUM-47 adds quiz (api/quizzes.ts).
  */
-export const ACTIVITY_KINDS = ['page', 'link', 'file', 'meeting', 'assignment'] as const
+export const ACTIVITY_KINDS = ['page', 'link', 'file', 'meeting', 'assignment', 'quiz'] as const
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number]
 
 /** A gradable activity's result for the member asking (their own work only). */
@@ -106,15 +107,20 @@ export interface CourseActivity {
   place: string | null
   /** file: streamed by GET …/activities/{id}/file. */
   file: CourseFile | null
-  /** assignment: the deadline (ISO 8601 UTC). */
+  /** assignment: the deadline; quiz: the closing time (ISO 8601 UTC, null = no end). */
   dueAt: string | null
-  /** Gradable kinds (assignment): whole points, 1…ASSIGNMENT_MAX_POINTS. */
+  /**
+   * Gradable kinds: assignment whole points, 1…ASSIGNMENT_MAX_POINTS; quiz the sum of its
+   * question points.
+   */
   maxPoints: number | null
   /** assignment: work is still taken after `dueAt`, marked late. */
   lateAllowed: boolean | null
-  /** Gradable kinds, member only: the caller's own result. */
+  /** quiz: the window start, limits and rules (api/quizzes.ts). */
+  quiz: QuizInfo | null
+  /** Gradable kinds, member only: the caller's own result (quiz: 'none' or 'graded'). */
   myResult: ActivityResult | null
-  /** Gradable kinds, owner only: how many handed in and how many are graded. */
+  /** Gradable kinds, owner only: how many handed in and how many are graded (quiz: equal). */
   submissionCounts: SubmissionCounts | null
   createdAt: string
   updatedAt: string

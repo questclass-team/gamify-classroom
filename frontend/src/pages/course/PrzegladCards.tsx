@@ -11,7 +11,7 @@ import { TrashIcon } from './courseIcons'
 import { KindTile } from './CourseParts'
 import { activityHref, dropAnnouncement, putAnnouncement } from './courseState'
 import { AnnouncementForm } from './PrzegladEdit'
-import { planTime, upcomingDates } from './schedule'
+import { planTime, planWhen, upcomingDates } from './schedule'
 
 const HEADING = 'blask-display text-[1.25rem] leading-tight tracking-[-0.02em]'
 
@@ -196,9 +196,7 @@ export function UpcomingCard({ course, base }: { course: Course; base: string })
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{activity.title}</span>
                     <span className="blask-num block truncate text-[0.8125rem] text-blask-graphite">
-                      {activity.kind === 'assignment'
-                        ? `Termin oddania: ${meetingWhen(activity.dueAt!, null)}`
-                        : `${meetingWhen(activity.startsAt!, activity.endsAt)}${activity.place ? `, ${activity.place}` : ''}`}
+                      {planWhen(activity)}
                     </span>
                   </span>
                   <KindTile kind={activity.kind} size="sm" />

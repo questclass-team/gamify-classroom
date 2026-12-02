@@ -48,6 +48,7 @@ describe('putActivity', () => {
     dueAt: null,
     maxPoints: null,
     lateAllowed: null,
+    quiz: null,
     myResult: null,
     submissionCounts: null,
     createdAt: '',

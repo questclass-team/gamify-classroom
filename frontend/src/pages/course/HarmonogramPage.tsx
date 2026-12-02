@@ -5,10 +5,10 @@ import { Button } from '../../components/blask/Button'
 import { EmptyState } from '../../components/blask/States'
 import { useScrollTo } from '../../lib/lenis'
 import { CalendarIcon } from './courseIcons'
-import { dayLabel, isoDay, meetingWhen, rangeLabel } from './courseDates'
+import { dayLabel, isoDay, rangeLabel } from './courseDates'
 import { CourseGate } from './CourseParts'
 import { activityHref, useCourseOutlet } from './courseState'
-import { coursePlan, planTime, type CoursePlan, type PlanEntry } from './schedule'
+import { coursePlan, planTime, planWhen, type CoursePlan, type PlanEntry } from './schedule'
 
 /** `…/groups/:groupId/harmonogram`: the term week by week with its meetings, deadlines and breaks. */
 export function HarmonogramPage() {
@@ -52,11 +52,7 @@ function Entries({
           <span aria-hidden="true" className="blask-plan-entry__dot" />
           <Link to={activityHref(base, activity.id)} className="blask-plan-entry__link">
             <span className="blask-plan-entry__label">{activity.title}</span>
-            <span className="blask-plan-entry__time blask-num">
-              {activity.kind === 'assignment'
-                ? `Termin oddania: ${meetingWhen(activity.dueAt!, null)}`
-                : `${meetingWhen(activity.startsAt!, activity.endsAt)}${activity.place ? `, ${activity.place}` : ''}`}
-            </span>
+            <span className="blask-plan-entry__time blask-num">{planWhen(activity)}</span>
           </Link>
         </li>
       ))}
