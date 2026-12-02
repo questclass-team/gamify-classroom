@@ -1,0 +1,674 @@
+/*
+ * Course grades (SCRUM-49, ported from the lab's course/grades.css): the student's report and the
+ * teacher's gradebook. Scores are drawn as the line of light: a lit fill (lavender into cobalt,
+ * pearl in the evening) on a quiet track. Raspberry marks only what is missing, iris what waits
+ * for a grade. Colours come from the palette tokens, so dark mode follows on its own.
+ */
+@layer components {
+  /* ---- Score bars ------------------------------------------------------------------------- */
+  .blask-gr-bar {
+    position: relative;
+    display: block;
+    height: var(--blask-bar-h, 4px);
+    border-radius: 999px;
+    background: var(--color-blask-mist);
+    overflow: hidden;
+  }
+
+  .blask-gr-bar__fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--blask-bar, 0%);
+    border-radius: inherit;
+    background: linear-gradient(90deg, #afc0ff, #8e9bff 35%, #2b3bff);
+    box-shadow: 0 0 8px rgb(43 59 255 / 0.35);
+  }
+
+  [data-theme='dark'] .blask-gr-bar__fill {
+    background: linear-gradient(90deg, #3d4aa8, #8e9bff 45%, #fbfaff);
+    box-shadow: 0 0 10px rgb(142 155 255 / 0.6);
+  }
+
+  /* The course total: earned (lit), waiting for a grade, still to earn, lost. */
+  .blask-gr-meter {
+    display: flex;
+    gap: 3px;
+    height: 10px;
+  }
+
+  .blask-gr-meter > span {
+    flex: var(--blask-share) 1 0;
+    min-width: 0;
+    border-radius: 999px;
+  }
+
+  .blask-gr-swatch {
+    display: inline-block;
+    flex: none;
+    width: 0.875rem;
+    height: 0.5rem;
+    border-radius: 999px;
+  }
+
+  [data-seg='earned'] {
+    background: linear-gradient(90deg, #afc0ff, #8e9bff 30%, #2b3bff);
+    box-shadow:
+      0 0 10px rgb(43 59 255 / 0.4),
+      0 0 24px rgb(108 59 244 / 0.16);
+  }
+
+  [data-seg='pending'] {
+    background: repeating-linear-gradient(
+      -45deg,
+      #8e9bff 0 3px,
+      color-mix(in srgb, #8e9bff 35%, transparent) 3px 6px
+    );
+  }
+
+  [data-seg='open'] {
+    background: var(--color-blask-haze);
+  }
+
+  [data-seg='lost'] {
+    background: color-mix(in srgb, var(--color-blask-raspberry) 35%, transparent);
+  }
+
+  [data-theme='dark'] [data-seg='earned'] {
+    background: linear-gradient(90deg, #3d4aa8, #8e9bff 40%, #fbfaff);
+    box-shadow:
+      0 0 12px rgb(142 155 255 / 0.65),
+      0 0 28px rgb(108 59 244 / 0.4);
+  }
+
+  /* ---- Status chips ----------------------------------------------------------------------- */
+  .blask-gr-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 1.625rem;
+    padding: 0 0.625rem;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    background: var(--color-blask-mist);
+    color: var(--color-blask-graphite);
+  }
+
+  .blask-gr-chip[data-tone='pending'] {
+    background: color-mix(in srgb, var(--color-blask-iris) 11%, var(--color-blask-white));
+    color: var(--color-blask-iris);
+  }
+
+  .blask-gr-chip[data-tone='missing'] {
+    background: color-mix(in srgb, var(--color-blask-raspberry) 10%, var(--color-blask-white));
+    color: var(--color-blask-raspberry);
+  }
+
+  .blask-gr-chip[data-tone='open'] {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--color-blask-line);
+  }
+
+  [data-theme='dark'] .blask-gr-chip[data-tone='pending'] {
+    background: rgb(164 139 255 / 0.16);
+    color: #c9b8ff;
+  }
+
+  [data-theme='dark'] .blask-gr-chip[data-tone='missing'] {
+    background: rgb(255 122 162 / 0.14);
+  }
+
+  /* The count on a "Do oceny" chip. */
+  .blask-gr-count {
+    display: grid;
+    place-items: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 0.25rem;
+    border-radius: 999px;
+    background: var(--color-blask-iris);
+    color: #ffffff;
+    font-size: 0.6875rem;
+  }
+
+  [data-theme='dark'] .blask-gr-count {
+    color: #0c1240;
+  }
+
+  /* Teacher feedback: a soft paper under the item, quoted. */
+  .blask-gr-note {
+    border-radius: 14px;
+    background: var(--color-blask-mist);
+    padding: 0.75rem 1rem;
+    color: var(--color-blask-ink);
+  }
+
+  /* Section disclosure. */
+  .blask-gr-cat > summary {
+    list-style: none;
+    cursor: pointer;
+    transition: background-color 160ms var(--blask-ease);
+  }
+
+  .blask-gr-cat > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .blask-gr-cat > summary:hover {
+    background: var(--blask-row-hover);
+  }
+
+  .blask-gr-cat[open] > summary {
+    border-bottom: 1px solid var(--blask-divider);
+  }
+
+  .blask-gr-cat > summary .blask-gr-caret {
+    transition: transform 320ms var(--blask-ease);
+  }
+
+  .blask-gr-cat[open] > summary .blask-gr-caret {
+    transform: rotate(180deg);
+  }
+
+  /* ---- The student's report: sections beside a sticky summary on wide screens ------------- */
+  .blask-grades {
+    container-type: inline-size;
+  }
+
+  .blask-grades-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    margin-top: 1.25rem;
+  }
+
+  .blask-grades-main {
+    container-type: inline-size;
+    display: grid;
+    align-content: start;
+    gap: 1rem;
+  }
+
+  .blask-gr-summary {
+    display: grid;
+    gap: 1.25rem;
+    padding: 1.25rem;
+  }
+
+  .blask-gr-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 1.25rem;
+    font-size: 0.875rem;
+  }
+
+  .blask-gr-legend li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-blask-graphite);
+  }
+
+  @container (min-width: 40rem) {
+    .blask-gr-summary {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 2.5rem;
+      padding: 1.5rem 1.75rem;
+    }
+  }
+
+  @container (min-width: 64rem) {
+    .blask-grades-layout {
+      grid-template-columns: minmax(0, 1fr) 21rem;
+      align-items: start;
+      gap: 1.5rem;
+    }
+
+    .blask-gr-rail {
+      position: sticky;
+      top: 6rem;
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .blask-grades-main {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .blask-gr-summary {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.25rem;
+      padding: 1.5rem;
+    }
+
+    .blask-gr-legend {
+      display: grid;
+      gap: 0.5rem;
+    }
+
+    .blask-gr-legend li > :last-child {
+      margin-left: auto;
+    }
+  }
+
+  /* One graded item: aligned columns on wide panels, the title over its line on narrow ones. */
+  .blask-gr-item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.125rem 0.875rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .blask-gr-item + .blask-gr-item {
+    border-top: 1px solid var(--blask-divider);
+  }
+
+  .blask-gr-item__tile {
+    grid-row: 1 / span 2;
+    display: flex;
+  }
+
+  .blask-gr-item__title {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .blask-gr-item__meta {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .blask-gr-item__bar {
+    display: none;
+  }
+
+  .blask-gr-item__score {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+
+  .blask-gr-item__note {
+    grid-column: 2 / -1;
+    grid-row: 3;
+    margin-top: 0.5rem;
+  }
+
+  @container (min-width: 36rem) {
+    .blask-gr-item {
+      grid-template-columns: auto minmax(0, 1fr) minmax(5rem, 9rem) minmax(5.5rem, auto);
+      padding-inline: 1.25rem;
+    }
+
+    .blask-gr-item__bar {
+      display: block;
+      grid-column: 3;
+      grid-row: 1 / span 2;
+    }
+
+    .blask-gr-item__score {
+      grid-column: 4;
+    }
+  }
+
+  @container (min-width: 54rem) {
+    .blask-gr-item {
+      grid-template-columns: auto minmax(0, 1.3fr) minmax(0, 1fr) minmax(6rem, 9rem) 8.5rem;
+      column-gap: 1.25rem;
+    }
+
+    .blask-gr-item__tile,
+    .blask-gr-item__meta,
+    .blask-gr-item__bar,
+    .blask-gr-item__score {
+      grid-row: 1;
+    }
+
+    .blask-gr-item__meta {
+      grid-column: 3;
+    }
+
+    .blask-gr-item__bar {
+      grid-column: 4;
+    }
+
+    .blask-gr-item__score {
+      grid-column: 5;
+    }
+
+    .blask-gr-item__note {
+      grid-row: 2;
+    }
+  }
+
+  /* ---- The teacher's gradebook ------------------------------------------------------------ */
+  .blask-gradebook {
+    container-type: inline-size;
+  }
+
+  /* The numbers that decide what to do next, as one strip; two of them filter the table. */
+  .blask-gb-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: hidden;
+  }
+
+  .blask-gb-stat {
+    display: grid;
+    align-content: start;
+    gap: 0.375rem;
+    padding: 0.875rem 1rem;
+    border-left: 1px solid var(--blask-divider);
+    text-align: left;
+    transition:
+      background-color 160ms var(--blask-ease),
+      box-shadow 160ms var(--blask-ease);
+  }
+
+  .blask-gb-stat:first-child {
+    border-left: 0;
+  }
+
+  button.blask-gb-stat {
+    cursor: pointer;
+  }
+
+  button.blask-gb-stat:hover:not(:disabled) {
+    background: var(--blask-row-hover);
+  }
+
+  button.blask-gb-stat:active:not(:disabled) {
+    background: var(--color-blask-mist);
+  }
+
+  button.blask-gb-stat:disabled {
+    cursor: default;
+  }
+
+  button.blask-gb-stat[aria-pressed='true'] {
+    background: var(--color-blask-peri-soft);
+    box-shadow: inset 0 -2px 0 #8e9bff;
+  }
+
+  button.blask-gb-stat:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .blask-gb-pending {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--blask-divider);
+  }
+
+  @container (min-width: 60rem) {
+    .blask-gb-stats {
+      grid-template-columns: repeat(3, minmax(11rem, 14rem)) minmax(0, 1fr);
+    }
+
+    .blask-gb-stat {
+      padding: 1rem 1.25rem;
+    }
+
+    .blask-gb-pending {
+      grid-column: auto;
+      padding: 0.75rem 1.25rem;
+      border-top: 0;
+      border-left: 1px solid var(--blask-divider);
+    }
+  }
+
+  /* The table scrolls both ways inside its panel; its head, names and totals stay put. */
+  .blask-gb-scroll {
+    --gb-head: 2.25rem;
+    --gb-bg: var(--blask-panel);
+    position: relative;
+    max-height: min(76vh, 56rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-block: 1px solid var(--blask-divider);
+    background: var(--gb-bg);
+    scrollbar-color: var(--color-blask-peri) transparent;
+  }
+
+  .blask-gb {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.875rem;
+    min-width: 100%;
+  }
+
+  .blask-gb :is(th, td) {
+    background: var(--gb-bg);
+    border-bottom: 1px solid var(--blask-divider);
+    padding: 0;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .blask-gb thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    font-weight: 600;
+    color: var(--color-blask-graphite);
+    background: color-mix(in srgb, var(--blask-page) 45%, var(--gb-bg));
+  }
+
+  .blask-gb thead tr:first-child th {
+    height: var(--gb-head);
+    font-size: 0.8125rem;
+    padding: 0 0.75rem;
+    text-align: left;
+    color: var(--color-blask-ink);
+    border-bottom-color: transparent;
+  }
+
+  .blask-gb thead tr:nth-child(2) th {
+    top: var(--gb-head);
+    height: 3.75rem;
+    min-width: 5.5rem;
+    padding: 0 0.25rem;
+    vertical-align: middle;
+  }
+
+  .blask-gb .blask-gb-name {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    text-align: left;
+    min-width: 13rem;
+    max-width: 15rem;
+    padding: 0.375rem 0.75rem;
+    border-right: 1px solid var(--color-blask-line);
+  }
+
+  .blask-gb .blask-gb-total {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    min-width: 7rem;
+    padding: 0 0.75rem;
+    border-left: 1px solid var(--color-blask-line);
+  }
+
+  /* Phones: narrower sticky columns so the scores keep most of the width. */
+  @media (max-width: 639px) {
+    .blask-gb .blask-gb-name {
+      min-width: 8.5rem;
+      max-width: 9.5rem;
+      padding-inline: 0.5rem;
+    }
+
+    .blask-gb .blask-gb-total {
+      min-width: 5.25rem;
+      padding-inline: 0.5rem;
+    }
+  }
+
+  .blask-gb thead :is(.blask-gb-name, .blask-gb-total) {
+    z-index: 3;
+  }
+
+  .blask-gb thead tr:first-child .blask-gb-total {
+    text-align: right;
+  }
+
+  .blask-gb tfoot :is(th, td) {
+    position: sticky;
+    bottom: 0;
+    height: 2.75rem;
+    font-weight: 600;
+    border-top: 1px solid var(--color-blask-line);
+    border-bottom: 0;
+    background: color-mix(in srgb, var(--blask-page) 45%, var(--gb-bg));
+  }
+
+  .blask-gb tfoot :is(.blask-gb-name, .blask-gb-total) {
+    z-index: 3;
+  }
+
+  .blask-gb tbody tr:last-child :is(th, td) {
+    border-bottom: 0;
+  }
+
+  .blask-gb tbody tr:hover :is(th, td) {
+    background: color-mix(in srgb, var(--color-blask-mist) 70%, var(--gb-bg));
+  }
+
+  /* Section subtotals sit on a faint tint. */
+  .blask-gb .blask-gb-sum {
+    background: color-mix(in srgb, var(--color-blask-peri-soft) 55%, var(--gb-bg));
+    font-weight: 650;
+    min-width: 4.25rem;
+  }
+
+  .blask-gb thead .blask-gb-sum {
+    color: var(--color-blask-ink);
+  }
+
+  .blask-gb tbody tr:hover .blask-gb-sum {
+    background: var(--color-blask-peri-soft);
+  }
+
+  .blask-gb .blask-gb-start {
+    border-left: 1px solid var(--color-blask-line);
+  }
+
+  .blask-gb-head-link {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.125rem;
+    max-width: 8.5rem;
+    padding: 0.25rem 0.375rem;
+    border-radius: 8px;
+    color: var(--color-blask-ink);
+    text-decoration: none;
+    line-height: 1.15;
+  }
+
+  .blask-gb-head-link:hover {
+    background: var(--color-blask-mist);
+    color: var(--color-blask-cobalt-deep);
+  }
+
+  .blask-gb-head-title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: normal;
+  }
+
+  /* Hidden activities: shown to the teacher, dimmed, not counted. */
+  .blask-gb [data-hidden] {
+    opacity: 0.55;
+  }
+
+  .blask-gb-cell {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-width: 5.5rem;
+    height: 2.875rem;
+    padding: 0 0.5rem;
+    color: var(--color-blask-ink);
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+    transition: background-color 200ms ease;
+  }
+
+  .blask-gb-cell:hover {
+    background: var(--color-blask-peri-soft);
+  }
+
+  .blask-gb-cell:focus-visible {
+    outline-offset: -3px;
+    border-radius: 6px;
+  }
+
+  /* The cell's own little line of light: the score's share of the maximum. */
+  .blask-gb-cell::after {
+    content: '';
+    position: absolute;
+    left: 22%;
+    bottom: 0.45rem;
+    width: calc(56% * var(--ratio, 0));
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #afc0ff, #2b3bff);
+  }
+
+  [data-theme='dark'] .blask-gb-cell::after {
+    background: linear-gradient(90deg, #8e9bff, #fbfaff);
+  }
+
+  .blask-gb-cell[data-state='missing'] {
+    color: var(--color-blask-raspberry);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    background: color-mix(in srgb, var(--color-blask-raspberry) 7%, transparent);
+  }
+
+  .blask-gb-cell[data-state='pending'] {
+    color: var(--color-blask-iris);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  [data-theme='dark'] .blask-gb-cell[data-state='pending'] {
+    color: #c9b8ff;
+  }
+
+  .blask-gb-cell[data-state='open'] {
+    color: var(--color-blask-graphite);
+  }
+
+  /* Handed in after the deadline: a small raspberry dot in the corner (said in the label). */
+  .blask-gb-late-dot {
+    display: inline-block;
+    flex: none;
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-radius: 999px;
+    background: var(--color-blask-raspberry);
+  }
+
+  .blask-gb-cell > .blask-gb-late-dot {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.75rem;
+  }
+}

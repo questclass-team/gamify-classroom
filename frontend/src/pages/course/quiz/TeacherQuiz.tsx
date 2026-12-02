@@ -19,6 +19,7 @@ import { useShell } from '../../../layout/shellContext'
 import { useScrollTo } from '../../../lib/lenis'
 import { meetingWhen } from '../courseDates'
 import { putActivity, useCourseOutlet } from '../courseState'
+import type { OpenWorkState } from '../grades/openWork'
 import { QuizEditor } from './QuizEditor'
 import { GRADING_LABEL } from './quizForm'
 import { QuestionKeyList, QuizFacts, QuizPanel, ReviewDoc } from './QuizParts'
@@ -50,14 +51,22 @@ export function TeacherQuiz({ groupId, activity }: { groupId: string; activity: 
   const rootRef = useRef<HTMLDivElement>(null)
   const location = useLocation()
   const navigate = useNavigate()
-  // Opened from "Nowa aktywność": the editor first, once (not again after a reload).
-  const openedForEdit = (location.state as { quizEditor?: boolean } | null)?.quizEditor === true
+  // Opened from "Nowa aktywność": the editor first; from a gradebook cell: the review of that
+  // attempt. Once each (not again after a reload).
+  const opened = location.state as ({ quizEditor?: boolean } & OpenWorkState) | null
+  const openedForEdit = opened?.quizEditor === true
+  const openedAttempt = opened?.quizAttemptId
   const [view, setView] = useState<View>(() =>
-    openedForEdit ? { mode: 'edit' } : { mode: 'summary' },
+    openedForEdit
+      ? { mode: 'edit' }
+      : openedAttempt !== undefined
+        ? { mode: 'review', attemptId: openedAttempt }
+        : { mode: 'summary' },
   )
   useEffect(() => {
-    if (openedForEdit) navigate(location.pathname, { replace: true, state: null })
-  }, [openedForEdit, navigate, location.pathname])
+    if (openedForEdit || openedAttempt !== undefined)
+      navigate(location.pathname, { replace: true, state: null })
+  }, [openedForEdit, openedAttempt, navigate, location.pathname])
   const loadSetup = useCallback(
     (signal: AbortSignal) => fetchQuizSetup(groupId, activity.id, signal),
     [groupId, activity.id],
