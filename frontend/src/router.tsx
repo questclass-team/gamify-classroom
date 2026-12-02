@@ -4,6 +4,8 @@ import { AppShell } from './layout/AppShell'
 import { RootLayout } from './layout/RootLayout'
 import { ImportAccountsPage } from './pages/admin/ImportAccountsPage'
 import { ActivityPage } from './pages/course/ActivityPage'
+import { GradebookPage } from './pages/course/grades/GradebookPage'
+import { MyGradesPage } from './pages/course/grades/MyGradesPage'
 import { HarmonogramPage } from './pages/course/HarmonogramPage'
 import { PrzegladPage } from './pages/course/PrzegladPage'
 import { MyGroupsPage } from './pages/student/MyGroupsPage'
@@ -56,6 +58,7 @@ export const router = createBrowserRouter([
                   { path: 'config', element: <GroupConfigPage /> },
                   { path: 'awards', element: <GroupAwardsPage /> },
                   { path: 'sklep', element: <GroupShopPage /> },
+                  { path: 'oceny', element: <GradebookPage /> },
                 ],
               },
             ],
@@ -80,6 +83,7 @@ export const router = createBrowserRouter([
                   { path: 'ranking', element: <RankingPage /> },
                   { path: 'sklep', element: <ShopPage /> },
                   { path: 'zasady', element: <RulesPage /> },
+                  { path: 'oceny', element: <MyGradesPage /> },
                 ],
               },
             ],
