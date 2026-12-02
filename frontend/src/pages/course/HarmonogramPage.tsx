@@ -8,9 +8,9 @@ import { CalendarIcon } from './courseIcons'
 import { dayLabel, isoDay, meetingWhen, rangeLabel } from './courseDates'
 import { CourseGate } from './CourseParts'
 import { activityHref, useCourseOutlet } from './courseState'
-import { coursePlan, type CoursePlan, type PlanEntry } from './schedule'
+import { coursePlan, planTime, type CoursePlan, type PlanEntry } from './schedule'
 
-/** `…/groups/:groupId/harmonogram`: the term week by week with its meetings and breaks. */
+/** `…/groups/:groupId/harmonogram`: the term week by week with its meetings, deadlines and breaks. */
 export function HarmonogramPage() {
   const outlet = useCourseOutlet()
   return (
@@ -53,8 +53,9 @@ function Entries({
           <Link to={activityHref(base, activity.id)} className="blask-plan-entry__link">
             <span className="blask-plan-entry__label">{activity.title}</span>
             <span className="blask-plan-entry__time blask-num">
-              {meetingWhen(activity.startsAt!, activity.endsAt)}
-              {activity.place ? `, ${activity.place}` : ''}
+              {activity.kind === 'assignment'
+                ? `Termin oddania: ${meetingWhen(activity.dueAt!, null)}`
+                : `${meetingWhen(activity.startsAt!, activity.endsAt)}${activity.place ? `, ${activity.place}` : ''}`}
             </span>
           </Link>
         </li>
@@ -81,7 +82,7 @@ function Harmonogram({ course, base }: { course: Course; base: string }) {
     [course.sections],
   )
   const lanes = course.sections.filter((section) =>
-    section.activities.some((activity) => activity.kind === 'meeting'),
+    section.activities.some((activity) => planTime(activity) !== null),
   )
 
   const currentRow = () =>
@@ -192,7 +193,7 @@ function Harmonogram({ course, base }: { course: Course; base: string }) {
             Poza semestrem
           </h3>
           <p className="mt-1 mb-3 text-sm text-blask-graphite">
-            Te spotkania wypadają przed początkiem albo po końcu semestru.
+            Te spotkania i terminy wypadają przed początkiem albo po końcu semestru.
           </p>
           <Entries entries={plan.outside} base={base} hues={hues} />
         </section>
@@ -212,14 +213,14 @@ function PlanTable({
 }) {
   return (
     <table className="blask-plan">
-      <caption className="sr-only">Harmonogram tygodni: daty, spotkania i przerwy</caption>
+      <caption className="sr-only">Harmonogram tygodni: daty, spotkania, terminy i przerwy</caption>
       <thead>
         <tr>
           <th scope="col" className="blask-plan-th blask-plan-th--week">
             Tydzień
           </th>
           <th scope="col" className="blask-plan-th">
-            Spotkania
+            Spotkania i terminy
           </th>
         </tr>
       </thead>
@@ -266,7 +267,7 @@ function PlanTable({
                 {row.entries.length > 0 ? (
                   <Entries entries={row.entries} base={base} hues={hues} />
                 ) : (
-                  <span className="text-blask-graphite">Bez spotkań</span>
+                  <span className="text-blask-graphite">Bez spotkań i terminów</span>
                 )}
               </td>
             </tr>
@@ -332,7 +333,9 @@ function WeekCards({
                   <Entries entries={row.entries} base={base} hues={hues} />
                 </div>
               ) : (
-                <p className="mt-2 text-sm text-blask-graphite">Bez spotkań w tym tygodniu.</p>
+                <p className="mt-2 text-sm text-blask-graphite">
+                  Bez spotkań i terminów w tym tygodniu.
+                </p>
               )}
             </div>
           </li>

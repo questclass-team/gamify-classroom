@@ -26,6 +26,7 @@ import {
   type CourseDetailsRequest,
   type SectionRequest,
 } from '../../api/course'
+import { checkAssignmentFields, readMaxPoints } from './assignment/assignmentFields'
 
 /**
  * The course rules of the phase-1 contract, in one place: the forms check a draft before sending
@@ -155,7 +156,16 @@ export function checkAnnouncement(
 // ---- activities ----
 
 export type ActivityField =
-  'title' | 'summary' | 'body' | 'url' | 'startsAt' | 'endsAt' | 'place' | 'file'
+  | 'title'
+  | 'summary'
+  | 'body'
+  | 'url'
+  | 'startsAt'
+  | 'endsAt'
+  | 'place'
+  | 'file'
+  | 'dueAt'
+  | 'maxPoints'
 
 /** The kind-specific values of an activity as the API takes them (ISO dates, trimmed text). */
 export type ActivityValues = Omit<ActivityPatch, 'hidden' | 'sectionId'>
@@ -200,6 +210,7 @@ export function checkActivity(
         errors.endsAt = 'Koniec nie może być przed początkiem.'
     }
   }
+  if (kind === 'assignment') Object.assign(errors, checkAssignmentFields(values, partial))
   return errors
 }
 
@@ -277,6 +288,10 @@ export interface ActivityDraft {
   startsAt: string
   endsAt: string
   place: string
+  /** assignment: a datetime-local value, the points as typed, late work taken. */
+  dueAt: string
+  maxPoints: string
+  lateAllowed: boolean
   /** A new file (required when adding a file activity, optional when editing one). */
   file: File | null
 }
@@ -292,6 +307,9 @@ export function emptyActivityDraft(kind: ActivityKind): ActivityDraft {
     startsAt: '',
     endsAt: '',
     place: '',
+    dueAt: '',
+    maxPoints: '10',
+    lateAllowed: false,
     file: null,
   }
 }
@@ -307,6 +325,9 @@ export function activityToDraft(activity: CourseActivity): ActivityDraft {
     startsAt: isoToLocal(activity.startsAt),
     endsAt: isoToLocal(activity.endsAt),
     place: activity.place ?? '',
+    dueAt: isoToLocal(activity.dueAt),
+    maxPoints: String(activity.maxPoints ?? 10),
+    lateAllowed: activity.lateAllowed ?? false,
     file: null,
   }
 }
@@ -328,6 +349,14 @@ export function draftValues(draft: ActivityDraft): ActivityValues {
         endsAt: localToIso(draft.endsAt),
         place: draft.place.trim(),
         url: draft.url.trim() === '' ? null : draft.url.trim(),
+      }
+    case 'assignment':
+      return {
+        ...base,
+        body: draft.body.trim(),
+        dueAt: localToIso(draft.dueAt) ?? '',
+        maxPoints: readMaxPoints(draft.maxPoints),
+        lateAllowed: draft.lateAllowed,
       }
   }
 }

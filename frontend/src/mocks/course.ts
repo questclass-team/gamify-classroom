@@ -60,7 +60,7 @@ function emptyCourse(): MockCourse {
   }
 }
 
-function courseOf(groupId: string): MockCourse {
+export function courseOf(groupId: string): MockCourse {
   let course = courses.get(groupId)
   if (course === undefined) {
     course = emptyCourse()
@@ -76,7 +76,7 @@ export function mockCourseBanner(groupId: string): Banner | null {
 
 // ---- access ----
 
-function problem(status: number, title: string, detail: string) {
+export function problem(status: number, title: string, detail: string) {
   return HttpResponse.json<ProblemDetails>(
     { title, status, detail },
     { status, headers: { 'Content-Type': 'application/problem+json' } },
@@ -84,7 +84,7 @@ function problem(status: number, title: string, detail: string) {
 }
 
 /** 400 with the field messages under PascalCase keys, like Core's validation problems. */
-function invalid(errors: Errors<string>) {
+export function invalid(errors: Errors<string>) {
   const entries = Object.entries(errors).flatMap(([key, message]) =>
     message === undefined ? [] : [[key.charAt(0).toUpperCase() + key.slice(1), [message]]],
   )
@@ -94,7 +94,7 @@ function invalid(errors: Errors<string>) {
   )
 }
 
-interface Access {
+export interface Access {
   user: CurrentUser
   group: MockGroup
   course: MockCourse
@@ -102,7 +102,7 @@ interface Access {
 }
 
 /** The caller and the course, or the error response; `ownerOnly` for the endpoints that edit. */
-function access(request: Request, groupId: unknown, ownerOnly: boolean): Access | Response {
+export function access(request: Request, groupId: unknown, ownerOnly: boolean): Access | Response {
   const userId = readMockBearer(request.headers.get('Authorization'))
   const user = mockUsers.find((candidate) => candidate.id === userId)
   if (user === undefined) return problem(401, 'Unauthorized', 'Missing or expired token.')
@@ -116,9 +116,32 @@ function access(request: Request, groupId: unknown, ownerOnly: boolean): Access 
   return { user, group, course: courseOf(group.id), owner }
 }
 
-const notFound = () => problem(404, 'Not Found', 'Not found.')
+export const notFound = () => problem(404, 'Not Found', 'Not found.')
 
-function toCourse({ group, course, owner }: Access): Course {
+/** Who looks at an activity, for the per-caller fields. */
+export interface ActivityViewer {
+  userId: string
+  groupId: string
+  owner: boolean
+}
+
+/**
+ * Hooks of the later parts (SCRUM-45 assignments, SCRUM-47 quizzes) into these handlers, filled
+ * from their own mocks: `view` adds the per-caller fields (myResult, submissionCounts) to every
+ * activity sent; `checkPatch` adds rules to PATCH …/activities/{id} (errors → 400).
+ */
+export const activityHooks = {
+  view: [] as ((activity: CourseActivity, viewer: ActivityViewer) => CourseActivity)[],
+  checkPatch: [] as ((activity: CourseActivity, values: ActivityValues) => Errors<string>)[],
+}
+
+function shown({ user, group, owner }: Access, activity: CourseActivity): CourseActivity {
+  const viewer = { userId: user.id, groupId: group.id, owner }
+  return activityHooks.view.reduce((current, view) => view(current, viewer), activity)
+}
+
+function toCourse(caller: Access): Course {
+  const { group, course, owner } = caller
   const teacher = mockUsers.find((user) => user.id === group.teacherId)
   return {
     groupId: group.id,
@@ -132,16 +155,17 @@ function toCourse({ group, course, owner }: Access): Course {
     banner: course.banner,
     sections: course.sections.map((section) => ({
       ...section,
-      activities: owner
+      activities: (owner
         ? section.activities
-        : section.activities.filter((activity) => !activity.hidden),
+        : section.activities.filter((activity) => !activity.hidden)
+      ).map((activity) => shown(caller, activity)),
     })),
     announcements: course.announcements.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)),
     canEdit: owner,
   }
 }
 
-function findActivity(course: MockCourse, activityId: unknown) {
+export function findActivity(course: MockCourse, activityId: unknown) {
   for (const section of course.sections) {
     const index = section.activities.findIndex((activity) => activity.id === activityId)
     if (index >= 0) return { section, index, activity: section.activities[index]! }
@@ -149,7 +173,7 @@ function findActivity(course: MockCourse, activityId: unknown) {
   return null
 }
 
-async function readJson(request: Request): Promise<Record<string, unknown> | null> {
+export async function readJson(request: Request): Promise<Record<string, unknown> | null> {
   const body: unknown = await request.json().catch(() => null)
   return typeof body === 'object' && body !== null && !Array.isArray(body)
     ? (body as Record<string, unknown>)
@@ -174,7 +198,11 @@ function now(): string {
 // ---- activities ----
 
 /** The kind-specific values sent in a JSON body or a form (strings only; null = wrong type). */
-function activityValues(read: (key: string) => string | undefined | null, kind: ActivityKind) {
+function activityValues(
+  read: (key: string) => string | undefined | null,
+  kind: ActivityKind,
+  body: Record<string, unknown> = {},
+) {
   const values: ActivityValues = {}
   const wrong: string[] = []
   const take = (key: keyof ActivityValues) => {
@@ -184,7 +212,7 @@ function activityValues(read: (key: string) => string | undefined | null, kind: 
   }
   take('title')
   take('summary')
-  if (kind === 'page') take('body')
+  if (kind === 'page' || kind === 'assignment') take('body')
   if (kind === 'link' || kind === 'meeting') take('url')
   if (kind === 'meeting') {
     take('startsAt')
@@ -192,6 +220,18 @@ function activityValues(read: (key: string) => string | undefined | null, kind: 
     take('place')
     if (values.endsAt === '') values.endsAt = null
     if (values.url === '') values.url = null
+  }
+  if (kind === 'assignment') {
+    take('dueAt')
+    // Not strings: the JSON number and boolean as they are, anything else is the wrong type.
+    if (body.maxPoints !== undefined) {
+      if (typeof body.maxPoints === 'number') values.maxPoints = body.maxPoints
+      else wrong.push('maxPoints')
+    }
+    if (body.lateAllowed !== undefined) {
+      if (typeof body.lateAllowed === 'boolean') values.lateAllowed = body.lateAllowed
+      else wrong.push('lateAllowed')
+    }
   }
   return { values, wrong }
 }
@@ -210,12 +250,17 @@ function newActivity(
     title: values.title ?? '',
     summary: values.summary ?? '',
     hidden,
-    body: kind === 'page' ? (values.body ?? '') : null,
+    body: kind === 'page' || kind === 'assignment' ? (values.body ?? '') : null,
     url: kind === 'link' || kind === 'meeting' ? (values.url ?? null) : null,
     startsAt: kind === 'meeting' ? (values.startsAt ?? null) : null,
     endsAt: kind === 'meeting' ? (values.endsAt ?? null) : null,
     place: kind === 'meeting' ? (values.place ?? '') : null,
     file: null,
+    dueAt: kind === 'assignment' ? (values.dueAt ?? null) : null,
+    maxPoints: kind === 'assignment' ? (values.maxPoints ?? null) : null,
+    lateAllowed: kind === 'assignment' ? (values.lateAllowed ?? false) : null,
+    myResult: null,
+    submissionCounts: null,
     createdAt: at,
     updatedAt: at,
   }
@@ -443,15 +488,15 @@ export const courseHandlers = [
     const body = (await readJson(request)) ?? {}
     const kind = body.kind as ActivityKind
     if (kind === 'file' || !ACTIVITY_KINDS.includes(kind))
-      return invalid({ kind: 'Kind must be page, link or meeting (file: multipart).' })
-    const { values, wrong } = activityValues((key) => text(body, key), kind)
+      return invalid({ kind: 'Kind must be page, link, meeting or assignment (file: multipart).' })
+    const { values, wrong } = activityValues((key) => text(body, key), kind, body)
     const hidden = readHidden(body.hidden)
     if (wrong.length > 0 || hidden === null) return invalid({ title: 'Invalid activity.' })
     const errors = checkActivity(kind, values, false)
     if (hasErrors(errors)) return invalid(errors)
     const activity = newActivity(section.id, kind, values, hidden)
     section.activities.push(activity)
-    return HttpResponse.json(activity, { status: 201 })
+    return HttpResponse.json(shown(caller, activity), { status: 201 })
   }),
 
   http.put(`${BASE}/sections/:sectionId/activities/order`, async ({ request, params }) => {
@@ -470,7 +515,7 @@ export const courseHandlers = [
     )
       return invalid({ activityIds: 'Send every activity id of the section once.' })
     section.activities = ids.map((id) => activities.find((activity) => activity.id === id)!)
-    return HttpResponse.json(section.activities)
+    return HttpResponse.json(section.activities.map((activity) => shown(caller, activity)))
   }),
 
   http.patch(`${BASE}/activities/:activityId`, async ({ request, params }) => {
@@ -481,7 +526,7 @@ export const courseHandlers = [
     if (found === null) return notFound()
     const { activity } = found
     const body = (await readJson(request)) ?? {}
-    const { values, wrong } = activityValues((key) => text(body, key), activity.kind)
+    const { values, wrong } = activityValues((key) => text(body, key), activity.kind, body)
     const hidden = body.hidden === undefined ? undefined : readHidden(body.hidden)
     const target =
       body.sectionId === undefined
@@ -490,6 +535,7 @@ export const courseHandlers = [
     if (body.sectionId !== undefined && target === undefined) return notFound()
     if (wrong.length > 0 || hidden === null) return invalid({ title: 'Invalid activity.' })
     const errors = checkActivity(activity.kind, values, true, activity)
+    for (const check of activityHooks.checkPatch) Object.assign(errors, check(activity, values))
     if (hasErrors(errors)) return invalid(errors)
 
     const updated: CourseActivity = {
@@ -501,10 +547,10 @@ export const courseHandlers = [
     if (target !== undefined && target !== found.section) {
       found.section.activities.splice(found.index, 1)
       target.activities.push({ ...updated, sectionId: target.id })
-      return HttpResponse.json({ ...updated, sectionId: target.id })
+      return HttpResponse.json(shown(caller, { ...updated, sectionId: target.id }))
     }
     found.section.activities[found.index] = updated
-    return HttpResponse.json(updated)
+    return HttpResponse.json(shown(caller, updated))
   }),
 
   http.put(`${BASE}/activities/:activityId/file`, async ({ request, params }) => {
@@ -669,6 +715,11 @@ function seed() {
     endsAt: null,
     place: null,
     file: null,
+    dueAt: null,
+    maxPoints: null,
+    lateAllowed: null,
+    myResult: null,
+    submissionCounts: null,
     createdAt: created,
     updatedAt: created,
     ...fields,

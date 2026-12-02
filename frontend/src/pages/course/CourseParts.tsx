@@ -97,3 +97,28 @@ export function Missing({
     </div>
   )
 }
+
+/** A titled card on the activity page (the lab's activity Panel). */
+export function ActPanel({
+  id,
+  title,
+  action,
+  children,
+}: {
+  id: string
+  title: string
+  action?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <section aria-labelledby={id} className="blask-panel">
+      <div className="blask-panel-head flex-wrap gap-y-2">
+        <h3 id={id} className="blask-act-panel__title">
+          {title}
+        </h3>
+        {action}
+      </div>
+      <div className="blask-act-panel__body">{children}</div>
+    </section>
+  )
+}

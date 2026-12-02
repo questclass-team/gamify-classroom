@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CourseActivity, CourseSection } from '../../api/course'
-import { coursePlan, mondayOf, upcomingMeetings } from './schedule'
+import { coursePlan, mondayOf, upcomingDates, upcomingMeetings } from './schedule'
 
 function meeting(id: string, startsAt: string, endsAt: string | null = null): CourseActivity {
   return {
@@ -16,8 +16,24 @@ function meeting(id: string, startsAt: string, endsAt: string | null = null): Co
     endsAt,
     place: '',
     file: null,
+    dueAt: null,
+    maxPoints: null,
+    lateAllowed: null,
+    myResult: null,
+    submissionCounts: null,
     createdAt: '2026-10-01T00:00:00Z',
     updatedAt: '2026-10-01T00:00:00Z',
+  }
+}
+
+function assignment(id: string, dueAt: string): CourseActivity {
+  return {
+    ...meeting(id, ''),
+    kind: 'assignment',
+    startsAt: null,
+    place: null,
+    dueAt,
+    maxPoints: 10,
   }
 }
 
@@ -82,6 +98,23 @@ describe('coursePlan', () => {
     expect(plan.outside.map((entry) => entry.activity.id)).toEqual(['early'])
   })
 
+  it('puts a deadline into the week of its day, beside the meetings', () => {
+    const plan = coursePlan(
+      {
+        ...term,
+        sections: sections(
+          meeting('review', '2026-12-04T12:00:00Z'),
+          assignment('report', '2026-12-02T12:00:00Z'),
+        ),
+      },
+      '2026-12-02',
+    )!
+    expect(plan.rows[plan.current]!.entries.map((entry) => entry.activity.id)).toEqual([
+      'report',
+      'review',
+    ])
+  })
+
   it('tells where today is against the term', () => {
     const course = { ...term, sections: sections() }
     expect(coursePlan(course, '2026-12-02')).toMatchObject({ phase: 'during', current: 9 })
@@ -119,6 +152,25 @@ describe('upcomingMeetings', () => {
     const now = new Date('2026-12-02T10:00:00Z')
     expect(upcomingMeetings(course, now, 5).map((entry) => entry.activity.id)).toEqual([
       'running',
+      'later',
+    ])
+  })
+})
+
+describe('upcomingDates', () => {
+  it('mixes meetings and deadlines that are still ahead, soonest first', () => {
+    const course = {
+      sections: sections(
+        meeting('later', '2026-12-10T09:00:00Z'),
+        assignment('passed', '2026-12-01T22:59:00Z'),
+        assignment('due', '2026-12-05T22:59:00Z'),
+        meeting('running', '2026-12-02T09:00:00Z', '2026-12-02T11:00:00Z'),
+      ),
+    }
+    const now = new Date('2026-12-02T10:00:00Z')
+    expect(upcomingDates(course, now, 5).map((entry) => entry.activity.id)).toEqual([
+      'running',
+      'due',
       'later',
     ])
   })

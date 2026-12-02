@@ -53,6 +53,7 @@ import {
   type Errors,
   type SectionField,
 } from './courseForm'
+import { AssignmentDialogFields } from './assignment/AssignmentDialogFields'
 import { TrashIcon } from './courseIcons'
 import { KIND_LABEL } from './courseKinds'
 
@@ -550,6 +551,9 @@ export function ActivityDialog({
               onChange={(event) => set({ url: event.target.value })}
             />
           </>
+        )}
+        {kind === 'assignment' && (
+          <AssignmentDialogFields draft={draft} errors={errors} set={set} />
         )}
 
         <Checkbox
