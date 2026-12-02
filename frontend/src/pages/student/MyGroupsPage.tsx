@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { mapLimited } from '../../api/mapLimited'
 import { fetchMyGroupState, fetchMyGroups } from '../../api/student'
 import type { MyGroup, StudentGroupState } from '../../api/types'
 import { useApiData } from '../../api/useApiData'
+import { ArchivedChip } from '../../components/blask/ArchivedChip'
 import { BadgeMark } from '../../components/blask/BadgeMark'
 import { Button } from '../../components/blask/Button'
 import { Amount } from '../../components/blask/CurrencyMark'
@@ -13,7 +14,8 @@ import { PageHeader } from '../../components/blask/PageHeader'
 import { rankProgress } from '../../components/blask/ranks'
 import { RankStar } from '../../components/blask/RankStar'
 import { EmptyState, LoadingState, Skeleton } from '../../components/blask/States'
-import { plural } from '../../format'
+import { dateFormat, plural } from '../../format'
+import { splitByArchive } from './myGroups'
 import { knownRanks, knownStarLevels, nextRankText } from './progress'
 import { badgeCountText } from './ranking'
 import { LoadError } from './StudentParts'
@@ -30,7 +32,11 @@ type CardState =
 /** `/student`: the lab's Moje kursy cards, one per group, with the student's standing there. */
 export function MyGroupsPage() {
   const { state, reload } = useApiData(fetchMyGroups)
-  const count = state.status === 'ready' ? state.data.length : null
+  const split = useMemo(
+    () => (state.status === 'ready' ? splitByArchive(state.data) : null),
+    [state],
+  )
+  const count = split === null ? null : split.active.length
 
   return (
     <div className="flex flex-col gap-6">
@@ -67,8 +73,8 @@ export function MyGroupsPage() {
         />
       )}
 
-      {state.status === 'ready' &&
-        (state.data.length === 0 ? (
+      {split !== null &&
+        (split.active.length === 0 && split.archived.length === 0 ? (
           <EmptyState
             title="Nie należysz jeszcze do żadnej grupy"
             icon={<UsersIcon className="size-6" />}
@@ -79,13 +85,40 @@ export function MyGroupsPage() {
             </p>
           </EmptyState>
         ) : (
-          <GroupCards groups={state.data} />
+          <>
+            {split.active.length > 0 ? (
+              <GroupCards groups={split.active} />
+            ) : (
+              <p className="text-blask-graphite">
+                Nie należysz teraz do żadnej aktywnej grupy. Zakończone kursy są niżej.
+              </p>
+            )}
+            {split.archived.length > 0 && (
+              <section
+                aria-labelledby="archived-groups-title"
+                className="flex flex-col gap-5 border-t border-[var(--blask-divider)] pt-6"
+              >
+                <div className="flex flex-col gap-1">
+                  <h2 id="archived-groups-title" className="blask-section-title">
+                    Zarchiwizowane{' '}
+                    <span className="blask-num text-[0.9375rem] font-normal text-blask-graphite">
+                      {split.archived.length}
+                    </span>
+                  </h2>
+                  <p className="text-sm text-blask-graphite">
+                    Zakończone kursy: możesz je przeglądać, ale nic się w nich już nie zmieni.
+                  </p>
+                </div>
+                <GroupCards groups={split.archived} headingLevel={3} />
+              </section>
+            )}
+          </>
         ))}
     </div>
   )
 }
 
-function GroupCards({ groups }: { groups: MyGroup[] }) {
+function GroupCards({ groups, headingLevel = 2 }: { groups: MyGroup[]; headingLevel?: 2 | 3 }) {
   const [states, setStates] = useState<Record<string, CardState>>({})
   const signalRef = useRef<AbortSignal | null>(null)
 
@@ -126,6 +159,7 @@ function GroupCards({ groups }: { groups: MyGroup[] }) {
           key={group.id}
           group={group}
           state={states[group.id] ?? { status: 'loading' }}
+          headingLevel={headingLevel}
           onRetry={() => retry(group.id)}
         />
       ))}
@@ -136,12 +170,15 @@ function GroupCards({ groups }: { groups: MyGroup[] }) {
 function GroupCard({
   group,
   state,
+  headingLevel,
   onRetry,
 }: {
   group: MyGroup
   state: CardState
+  headingLevel: 2 | 3
   onRetry: () => void
 }) {
+  const Heading = headingLevel === 3 ? 'h3' : 'h2'
   const progress =
     state.status === 'ready'
       ? rankProgress(state.data.balance, knownRanks(state.data.rank, state.data.nextRank))
@@ -152,19 +189,25 @@ function GroupCard({
       <GroupCover
         seed={group.id}
         progress={progress !== null && progress.count > 0 ? progress.share : undefined}
-        className="aspect-[5/2] w-full [clip-path:inset(0_round_15px_15px_0_0)]"
+        className={`aspect-[5/2] w-full [clip-path:inset(0_round_15px_15px_0_0)] ${group.archivedAt !== null ? 'opacity-60 grayscale' : ''}`}
       />
       <div className="flex flex-1 flex-col gap-3 p-5">
         <div className="grid min-w-0 gap-1">
-          <h2 className="text-[1.0625rem] leading-snug font-semibold text-blask-ink">
+          {group.archivedAt !== null && <ArchivedChip className="mb-1 justify-self-start" />}
+          <Heading className="text-[1.0625rem] leading-snug font-semibold text-blask-ink">
             <Link
               to={`/student/groups/${encodeURIComponent(group.id)}`}
               className="blask-group-card__link text-blask-ink no-underline"
             >
               {group.name}
             </Link>
-          </h2>
+          </Heading>
           <p className="text-sm text-blask-graphite">Prowadzi: {group.teacherName}</p>
+          {group.archivedAt !== null && (
+            <p className="text-sm text-blask-graphite">
+              Zarchiwizowana {dateFormat.format(new Date(group.archivedAt))}
+            </p>
+          )}
         </div>
 
         <div className="mt-auto grid gap-3 pt-1">

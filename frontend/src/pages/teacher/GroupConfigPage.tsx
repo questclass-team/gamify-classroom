@@ -90,12 +90,24 @@ export function GroupConfigPage() {
       </BlaskNotice>
     )
   }
-  return <ConfigForm groupId={group.id} initial={state.data} />
+  return <ConfigForm groupId={group.id} initial={state.data} readOnly={group.archivedAt !== null} />
 }
 
 const LAYOUT = 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]'
 
-function ConfigForm({ groupId, initial }: { groupId: string; initial: GroupGameConfig }) {
+/**
+ * `readOnly` for an archived group: game still accepts a new configuration, so the page itself
+ * keeps it read-only (fields disabled, no save, no adding ranks or changing the icon).
+ */
+function ConfigForm({
+  groupId,
+  initial,
+  readOnly,
+}: {
+  groupId: string
+  initial: GroupGameConfig
+  readOnly: boolean
+}) {
   const { notify } = useShell()
   const formRef = useRef<HTMLFormElement>(null)
   const iconId = useId()
@@ -201,7 +213,7 @@ function ConfigForm({ groupId, initial }: { groupId: string; initial: GroupGameC
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving) return
+    if (saving || readOnly) return
     setSubmitted(true)
     if (!validation.valid) {
       // The save bar says how many fields need fixing (polite live region).
@@ -249,7 +261,7 @@ function ConfigForm({ groupId, initial }: { groupId: string; initial: GroupGameC
 
   return (
     <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
-      <div className={LAYOUT}>
+      <fieldset disabled={readOnly} className={`${LAYOUT} min-w-0`}>
         <div className="flex min-w-0 flex-col gap-6">
           <Panel title="Waluta">
             <div className="flex flex-col gap-6">
@@ -280,7 +292,7 @@ function ConfigForm({ groupId, initial }: { groupId: string; initial: GroupGameC
                         : `Ikona waluty ${currencyLabel}.`}
                     </span>
                   </span>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className={`flex flex-wrap items-center gap-2 ${readOnly ? 'hidden' : ''}`}>
                     <input
                       key={iconInputKey}
                       id={iconId}
@@ -377,7 +389,9 @@ function ConfigForm({ groupId, initial }: { groupId: string; initial: GroupGameC
 
               {draft.ranks.length === 0 ? (
                 <BlaskNotice tone="info" announce={false}>
-                  Ta grupa nie ma jeszcze rang. Dodaj pierwszą, np. rangę startową z progiem 0.
+                  {readOnly
+                    ? 'Ta grupa nie miała rang.'
+                    : 'Ta grupa nie ma jeszcze rang. Dodaj pierwszą, np. rangę startową z progiem 0.'}
                 </BlaskNotice>
               ) : (
                 <div className="blask-rank-editor flex flex-col gap-3">
@@ -397,7 +411,7 @@ function ConfigForm({ groupId, initial }: { groupId: string; initial: GroupGameC
                         errors={errors?.ranks[rank.key]}
                         autoFocus={rank.key === focusKey}
                         onChange={updateRank}
-                        onRemove={removeRank}
+                        onRemove={readOnly ? undefined : removeRank}
                       />
                     ))}
                   </ol>
@@ -405,18 +419,20 @@ function ConfigForm({ groupId, initial }: { groupId: string; initial: GroupGameC
               )}
               {errors?.list !== undefined && <BlaskNotice tone="error">{errors.list}</BlaskNotice>}
 
-              <div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  data-add-rank
-                  onClick={addRank}
-                  disabled={draft.ranks.length >= MAX_RANKS}
-                >
-                  <PlusIcon className="size-4" />
-                  Dodaj rangę
-                </Button>
-              </div>
+              {!readOnly && (
+                <div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    data-add-rank
+                    onClick={addRank}
+                    disabled={draft.ranks.length >= MAX_RANKS}
+                  >
+                    <PlusIcon className="size-4" />
+                    Dodaj rangę
+                  </Button>
+                </div>
+              )}
             </div>
           </Panel>
         </div>
@@ -448,21 +464,23 @@ function ConfigForm({ groupId, initial }: { groupId: string; initial: GroupGameC
             )}
           </div>
         </Panel>
-      </div>
+      </fieldset>
 
       {error !== null && <BlaskNotice tone="error">{error}</BlaskNotice>}
-      <div className="blask-save-bar">
-        <p aria-live="polite" className="mr-auto text-sm text-blask-graphite">
-          {errorCount > 0
-            ? `${errorCount} ${plural(errorCount, 'pole wymaga', 'pola wymagają', 'pól wymaga')} poprawy.`
-            : dirty
-              ? 'Masz niezapisane zmiany.'
-              : 'Wszystkie zmiany są zapisane.'}
-        </p>
-        <Button variant="primary" type="submit" busy={saving} busyLabel="Zapisywanie…">
-          Zapisz zmiany
-        </Button>
-      </div>
+      {!readOnly && (
+        <div className="blask-save-bar">
+          <p aria-live="polite" className="mr-auto text-sm text-blask-graphite">
+            {errorCount > 0
+              ? `${errorCount} ${plural(errorCount, 'pole wymaga', 'pola wymagają', 'pól wymaga')} poprawy.`
+              : dirty
+                ? 'Masz niezapisane zmiany.'
+                : 'Wszystkie zmiany są zapisane.'}
+          </p>
+          <Button variant="primary" type="submit" busy={saving} busyLabel="Zapisywanie…">
+            Zapisz zmiany
+          </Button>
+        </div>
+      )}
     </form>
   )
 }
@@ -476,7 +494,8 @@ interface RankRowProps {
   errors: RankErrors | undefined
   autoFocus: boolean
   onChange: (key: string, field: RankField, value: string) => void
-  onRemove: (key: string) => void
+  /** Without it the rank cannot be removed (an archived group). */
+  onRemove?: (key: string) => void
 }
 
 function RankRow({
@@ -542,16 +561,18 @@ function RankRow({
           onChange={(event) => onChange(rank.key, 'consequence', event.target.value)}
         />
       </div>
-      <Button
-        variant="quiet"
-        size="sm"
-        className="blask-rank-row__remove"
-        data-remove-rank={rank.key}
-        aria-label={`Usuń rangę ${number}${name ? ` „${name}”` : ''}`}
-        onClick={() => onRemove(rank.key)}
-      >
-        Usuń
-      </Button>
+      {onRemove !== undefined && (
+        <Button
+          variant="quiet"
+          size="sm"
+          className="blask-rank-row__remove"
+          data-remove-rank={rank.key}
+          aria-label={`Usuń rangę ${number}${name ? ` „${name}”` : ''}`}
+          onClick={() => onRemove(rank.key)}
+        >
+          Usuń
+        </Button>
+      )}
     </li>
   )
 }

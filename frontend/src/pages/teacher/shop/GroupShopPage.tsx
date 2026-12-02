@@ -120,6 +120,8 @@ function Shop({
   const [redeemError, setRedeemError] = useState<string | null>(null)
 
   const { bonuses, purchases, currency } = data
+  // Game still accepts shop changes for an archived group, so the page itself keeps it read-only.
+  const archived = group.archivedAt !== null
   const studentName = useMemo(() => {
     const names = new Map(group.students.map((student) => [student.id, student.displayName]))
     return (studentId: string) => names.get(studentId) ?? 'Osoba spoza grupy'
@@ -181,7 +183,8 @@ function Shop({
       <Panel
         title="Oferta bonusów"
         aside={
-          bonuses.length > 0 && (
+          bonuses.length > 0 &&
+          !archived && (
             <Button variant="outline" size="sm" onClick={() => setDialog({ kind: 'new' })}>
               <PlusIcon className="size-4" />
               Dodaj bonus
@@ -197,10 +200,12 @@ function Shop({
             headingLevel={3}
             bare
             action={
-              <Button variant="primary" onClick={() => setDialog({ kind: 'new' })}>
-                <PlusIcon className="size-4" />
-                Dodaj pierwszy bonus
-              </Button>
+              archived ? undefined : (
+                <Button variant="primary" onClick={() => setDialog({ kind: 'new' })}>
+                  <PlusIcon className="size-4" />
+                  Dodaj pierwszy bonus
+                </Button>
+              )
             }
           >
             <p>
@@ -215,9 +220,11 @@ function Shop({
                 <th scope="col">Bonus</th>
                 <th scope="col">Cena</th>
                 <th scope="col">Limit na osobę</th>
-                <th scope="col">
-                  <span className="sr-only">Akcje</span>
-                </th>
+                {!archived && (
+                  <th scope="col">
+                    <span className="sr-only">Akcje</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -247,29 +254,31 @@ function Shop({
                       {limitLabel(bonus.limit)}
                     </span>
                   </td>
-                  <td data-actions>
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        variant="quiet"
-                        size="sm"
-                        aria-label={`Edytuj bonus „${bonus.name}”`}
-                        onClick={() => setDialog({ kind: 'edit', bonus })}
-                      >
-                        Edytuj
-                      </Button>
-                      <Button
-                        variant="quiet"
-                        size="sm"
-                        aria-label={`Wycofaj bonus „${bonus.name}” z oferty`}
-                        onClick={() => {
-                          setArchiveError(null)
-                          setPendingArchive(bonus)
-                        }}
-                      >
-                        Wycofaj
-                      </Button>
-                    </div>
-                  </td>
+                  {!archived && (
+                    <td data-actions>
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="quiet"
+                          size="sm"
+                          aria-label={`Edytuj bonus „${bonus.name}”`}
+                          onClick={() => setDialog({ kind: 'edit', bonus })}
+                        >
+                          Edytuj
+                        </Button>
+                        <Button
+                          variant="quiet"
+                          size="sm"
+                          aria-label={`Wycofaj bonus „${bonus.name}” z oferty`}
+                          onClick={() => {
+                            setArchiveError(null)
+                            setPendingArchive(bonus)
+                          }}
+                        >
+                          Wycofaj
+                        </Button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -303,17 +312,19 @@ function Shop({
                   student={studentName(purchase.studentId)}
                   currency={currency}
                 />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="self-start"
-                  busy={redeemingId === purchase.id}
-                  busyLabel="Zapisywanie…"
-                  aria-label={`Oznacz jako zrealizowany: ${purchase.bonusName}, ${studentName(purchase.studentId)}`}
-                  onClick={() => void redeem(purchase)}
-                >
-                  Oznacz jako zrealizowany
-                </Button>
+                {!archived && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="self-start"
+                    busy={redeemingId === purchase.id}
+                    busyLabel="Zapisywanie…"
+                    aria-label={`Oznacz jako zrealizowany: ${purchase.bonusName}, ${studentName(purchase.studentId)}`}
+                    onClick={() => void redeem(purchase)}
+                  >
+                    Oznacz jako zrealizowany
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

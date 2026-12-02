@@ -11,7 +11,8 @@ interface StudentListProps {
   progress: Readonly<Record<string, ProgressState>>
   currency: Currency
   selected: ReadonlySet<string>
-  onSelect: (ids: readonly string[], checked: boolean) => void
+  /** Without it the list is read-only (an archived group): no checkboxes, no selection. */
+  onSelect?: (ids: readonly string[], checked: boolean) => void
   openId: string | null
   onOpen: (id: string) => void
   /** The open student's detail, rendered under the row. */
@@ -50,19 +51,22 @@ export function StudentList({
             {students.length}
           </span>
         </h2>
-        <div className="flex items-center gap-3 text-sm">
-          <p aria-live="polite" className="text-blask-graphite">
-            Wybrano: <span className="blask-num font-semibold text-blask-ink">{selected.size}</span>
-          </p>
-          {selected.size > 0 && (
-            <a
-              href="#award-panel"
-              className="font-semibold text-blask-cobalt-deep underline lg:hidden"
-            >
-              Przejdź do nagrody
-            </a>
-          )}
-        </div>
+        {onSelect !== undefined && (
+          <div className="flex items-center gap-3 text-sm">
+            <p aria-live="polite" className="text-blask-graphite">
+              Wybrano:{' '}
+              <span className="blask-num font-semibold text-blask-ink">{selected.size}</span>
+            </p>
+            {selected.size > 0 && (
+              <a
+                href="#award-panel"
+                className="font-semibold text-blask-cobalt-deep underline lg:hidden"
+              >
+                Przejdź do nagrody
+              </a>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col gap-3 px-4 pt-4 pb-2 sm:px-5">
@@ -82,30 +86,34 @@ export function StudentList({
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
-        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <label className="-ml-1 flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-1 py-2 text-[0.9375rem] font-medium">
-            <input
-              type="checkbox"
-              className="blask-check"
-              checked={allShown}
-              disabled={shown.length === 0}
-              ref={(input) => {
-                if (input !== null) input.indeterminate = shownSelected > 0 && !allShown
-              }}
-              onChange={(event) => onSelect(shownIds, event.target.checked)}
-            />
-            {query.trim() === '' ? 'Zaznacz wszystkich' : `Zaznacz znalezionych (${shown.length})`}
-          </label>
-          {selected.size > 0 && (
-            <button
-              type="button"
-              className="blask-btn blask-btn-sm blask-btn-quiet"
-              onClick={() => onSelect([...selected], false)}
-            >
-              Wyczyść wybór
-            </button>
-          )}
-        </div>
+        {onSelect !== undefined && (
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <label className="-ml-1 flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-1 py-2 text-[0.9375rem] font-medium">
+              <input
+                type="checkbox"
+                className="blask-check"
+                checked={allShown}
+                disabled={shown.length === 0}
+                ref={(input) => {
+                  if (input !== null) input.indeterminate = shownSelected > 0 && !allShown
+                }}
+                onChange={(event) => onSelect(shownIds, event.target.checked)}
+              />
+              {query.trim() === ''
+                ? 'Zaznacz wszystkich'
+                : `Zaznacz znalezionych (${shown.length})`}
+            </label>
+            {selected.size > 0 && (
+              <button
+                type="button"
+                className="blask-btn blask-btn-sm blask-btn-quiet"
+                onClick={() => onSelect([...selected], false)}
+              >
+                Wyczyść wybór
+              </button>
+            )}
+          </div>
+        )}
         {failed > 0 && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span>
@@ -138,15 +146,17 @@ export function StudentList({
                 className={`blask-row ${isSelected ? 'bg-blask-peri-soft/60 hover:bg-blask-peri-soft' : ''}`}
               >
                 <div className="flex items-center gap-1 pr-2 pl-2 sm:pr-3 sm:pl-3">
-                  <label className="grid size-11 flex-none cursor-pointer place-items-center rounded-lg">
-                    <input
-                      type="checkbox"
-                      className="blask-check"
-                      checked={isSelected}
-                      aria-label={`Zaznacz: ${student.displayName}`}
-                      onChange={(event) => onSelect([student.id], event.target.checked)}
-                    />
-                  </label>
+                  {onSelect !== undefined && (
+                    <label className="grid size-11 flex-none cursor-pointer place-items-center rounded-lg">
+                      <input
+                        type="checkbox"
+                        className="blask-check"
+                        checked={isSelected}
+                        aria-label={`Zaznacz: ${student.displayName}`}
+                        onChange={(event) => onSelect([student.id], event.target.checked)}
+                      />
+                    </label>
+                  )}
                   <button
                     type="button"
                     aria-expanded={open}

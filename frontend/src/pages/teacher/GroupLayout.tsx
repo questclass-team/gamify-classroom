@@ -4,12 +4,14 @@ import { ApiError } from '../../api/client'
 import { apiErrorMessage } from '../../api/errorMessage'
 import { fetchGroup } from '../../api/groups'
 import { useApiData } from '../../api/useApiData'
+import { ArchivedChip } from '../../components/blask/ArchivedChip'
 import { BlaskNotice } from '../../components/blask/BlaskNotice'
 import { Button, LinkButton } from '../../components/blask/Button'
 import { Breadcrumbs, RouteTabs } from '../../components/blask/Navigation'
 import { PageHeader } from '../../components/blask/PageHeader'
 import { EmptyState, LoadingState, Skeleton } from '../../components/blask/States'
 import { dateFormat, plural } from '../../format'
+import { GroupActions } from './GroupActions'
 import type { GroupOutletContext } from './groupContext'
 
 /** `/teacher/groups/:groupId`: remounts per group so no data leaks between groups. */
@@ -63,7 +65,34 @@ function GroupLayout({ groupId }: { groupId: string }) {
 
       {state.status === 'ready' && (
         <>
-          <PageHeader title={state.data.name} description={summary(state.data)} />
+          <PageHeader
+            title={state.data.name}
+            description={summary(state.data)}
+            actions={
+              state.data.archivedAt === null ? (
+                <GroupActions
+                  group={state.data}
+                  onSaved={(saved) => update(() => saved)}
+                  onArchivedElsewhere={reload}
+                />
+              ) : (
+                <ArchivedChip />
+              )
+            }
+          />
+          {state.data.archivedAt !== null && (
+            <BlaskNotice
+              tone="info"
+              announce={false}
+              title={`Grupa zarchiwizowana ${dateFormat.format(new Date(state.data.archivedAt))}.`}
+            >
+              <p className="text-sm">
+                Jest tylko do odczytu: możesz przeglądać studentów, salda, odznaki i zakupy, ale nie
+                zmienisz nazwy, studentów, punktów ani rang i nie przyznasz nagród. Archiwizacji nie
+                można cofnąć.
+              </p>
+            </BlaskNotice>
+          )}
           <RouteTabs
             label="Sekcje grupy"
             tabs={[

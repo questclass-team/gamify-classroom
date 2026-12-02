@@ -57,7 +57,13 @@ export function GroupAwardsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      {group.students.length === 0 ? (
+      {group.students.length === 0 && group.archivedAt !== null ? (
+        <EmptyState title="Ta grupa nie miała studentów">
+          <p>
+            Grupa jest zarchiwizowana, więc nie ma tu historii nagród ani nikogo do nagrodzenia.
+          </p>
+        </EmptyState>
+      ) : group.students.length === 0 ? (
         <EmptyState
           title="Najpierw dodaj studentów"
           action={
@@ -99,6 +105,8 @@ function AwardsWorkspace({ group, config }: { group: GroupDetail; config: GroupG
   const { state: auth } = useAuth()
   const currentUserId = auth.status === 'authenticated' ? auth.user.id : ''
   const currency: Currency = { name: config.currencyName, iconUrl: config.currencyIconUrl }
+  // Game still accepts awards for an archived group, so the page itself keeps it read-only.
+  const archived = group.archivedAt !== null
 
   const students = useMemo(
     () => group.students.toSorted((a, b) => a.displayName.localeCompare(b.displayName, 'pl')),
@@ -341,13 +349,15 @@ function AwardsWorkspace({ group, config }: { group: GroupDetail; config: GroupG
   const revokeStudent = students.find((student) => student.id === pendingRevoke?.studentId)
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+    <div
+      className={`grid items-start gap-6 ${archived ? '' : 'lg:grid-cols-[minmax(0,1fr)_24rem]'}`}
+    >
       <StudentList
         students={students}
         progress={progress}
         currency={currency}
         selected={selected}
-        onSelect={select}
+        onSelect={archived ? undefined : select}
         openId={openId}
         onOpen={toggleOpen}
         onRetryProgress={retryProgress}
@@ -363,25 +373,31 @@ function AwardsWorkspace({ group, config }: { group: GroupDetail; config: GroupG
             freshKeys={freshKeys}
             revoked={revoked?.studentId === student.id ? revoked.text : null}
             onRetry={() => void loadDetail(student.id)}
-            onRevoke={(award) => {
-              setRevokeError(null)
-              setPendingRevoke(award)
-            }}
+            onRevoke={
+              archived
+                ? undefined
+                : (award) => {
+                    setRevokeError(null)
+                    setPendingRevoke(award)
+                  }
+            }
           />
         )}
       />
 
-      <AwardPanel
-        currency={currency}
-        recipients={recipients}
-        badges={badges}
-        onReloadBadges={reloadBadges}
-        busy={busy}
-        result={result}
-        onDismissResult={() => setResult(null)}
-        onAwardPoints={handleAwardPoints}
-        onAwardBadge={handleAwardBadge}
-      />
+      {!archived && (
+        <AwardPanel
+          currency={currency}
+          recipients={recipients}
+          badges={badges}
+          onReloadBadges={reloadBadges}
+          busy={busy}
+          result={result}
+          onDismissResult={() => setResult(null)}
+          onAwardPoints={handleAwardPoints}
+          onAwardBadge={handleAwardBadge}
+        />
+      )}
 
       <BlaskConfirmDialog
         open={pendingRevoke !== null}

@@ -1,6 +1,8 @@
 import { Outlet, useParams } from 'react-router'
 import { fetchMyGroups } from '../../api/student'
 import { useApiData } from '../../api/useApiData'
+import { ArchivedChip } from '../../components/blask/ArchivedChip'
+import { BlaskNotice } from '../../components/blask/BlaskNotice'
 import { LinkButton } from '../../components/blask/Button'
 import { Breadcrumbs, RouteTabs } from '../../components/blask/Navigation'
 import { PageHeader } from '../../components/blask/PageHeader'
@@ -67,7 +69,20 @@ function StudentGroupLayout({ groupId }: { groupId: string }) {
           <PageHeader
             title={group.name}
             description={`Prowadzi: ${group.teacherName}. W grupie od ${dateFormat.format(new Date(group.joinedAt))}.`}
+            actions={group.archivedAt !== null ? <ArchivedChip /> : undefined}
           />
+          {group.archivedAt !== null && (
+            <BlaskNotice
+              tone="info"
+              announce={false}
+              title={`Kurs zakończony: grupa zarchiwizowana ${dateFormat.format(new Date(group.archivedAt))}.`}
+            >
+              <p className="text-sm">
+                Możesz przeglądać swój stan, ranking, zakupy i zasady, ale w tej grupie nic się już
+                nie zmieni: nie zdobędziesz punktów ani nie kupisz bonusów.
+              </p>
+            </BlaskNotice>
+          )}
           <RouteTabs
             label="Sekcje grupy"
             tabs={[
