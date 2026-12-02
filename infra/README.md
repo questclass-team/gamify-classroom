@@ -43,11 +43,28 @@ ldapwhoami -x -H ldap://localhost:389 -D "uid=student,ou=people,dc=labs,dc=quest
 ## Smoke test
 
 [`smoke-test.sh`](smoke-test.sh) checks a running stack: frontend and SPA routes, API routing, LDAP logins,
-schema permissions, a core login through nginx and that Game accepts the core token. CI runs it on every PR that touches infra, the frontend or core.
+schema permissions, a core login through nginx and that Game accepts the core token. CI runs it on every PR that
+starts the stack (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
 
 ```sh
 docker compose up --build --wait && infra/smoke-test.sh
 ```
+
+## End-to-end tests
+
+[`e2e/`](../e2e) holds pytest scenarios that use the running stack through nginx, like the browser does: the
+teacher awards points and creates a bonus, the student sees the same balance and history, and teachers, students
+outside the group and the admin are kept out of a group by the real core. Each run imports the test accounts
+(repeating the import changes nothing), creates its own group and archives it afterwards, so it can be repeated on
+the same database. CI runs it right after the smoke test.
+
+```sh
+docker compose up --build --wait
+cd e2e && uv run pytest
+```
+
+`E2E_BASE_URL` (default `http://localhost:$NGINX_PORT`) points the tests at another stack. Each test account
+signs in once per run, because core allows 20 logins per minute from one address.
 
 ## Running a service locally against this database
 
