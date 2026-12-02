@@ -77,6 +77,7 @@ import {
   type MockBonus,
   type MockPurchase,
 } from './data'
+import { changeMockUserRole } from './adminRoles'
 import { createMockToken, readMockBearer } from './jwt'
 import { mockGroupRules } from './rules'
 import { importUsersFromCsv } from './userImport'
@@ -169,6 +170,22 @@ export const handlers = [
       return problem(400, 'Bad Request', `Expected header: ${USER_IMPORT_CSV_HEADER.join(',')}.`)
     }
     return HttpResponse.json(report satisfies UserImportReport)
+  }),
+
+  http.put('/api/core/admin/users/:login/role', async ({ request, params }) => {
+    await delay(350)
+    const admin = authorize(request, 'admin')
+    if (admin instanceof Response) return admin
+    const body = (await request.json().catch(() => null)) as { role?: unknown } | null
+    const result = changeMockUserRole(mockUsers, mockGroups, String(params.login), body?.role)
+    if (result.ok) return HttpResponse.json(result.account)
+    if (result.status === 400) {
+      return HttpResponse.json<ProblemDetails>(
+        { title: result.title, status: 400, errors: { Role: [result.detail] } },
+        { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+      )
+    }
+    return problem(result.status, result.title, result.detail)
   }),
 
   http.get('/api/core/groups', async ({ request }) => {

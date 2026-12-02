@@ -29,6 +29,9 @@ export const mockUsers: CurrentUser[] = [
   { id: 'u-student6', login: 'zdabrowska', displayName: 'Zofia Dąbrowska', role: 'student' },
   { id: 'u-student7', login: 'mszymanski', displayName: 'Michał Szymański', role: 'student' },
   { id: 'u-student8', login: 'jwozniak', displayName: 'Julia Woźniak', role: 'student' },
+  // In no group and with no groups: the admin can promote and demote them (Role page).
+  { id: 'u-student9', login: 'bgorska', displayName: 'Barbara Górska', role: 'student' },
+  { id: 'u-teacher3', login: 'rmazur', displayName: 'Robert Mazur', role: 'teacher' },
 ]
 
 /**
