@@ -37,7 +37,7 @@ Dodatkowo domknęliśmy brakujące wymagania MVP z modułów 1 i 2: FR-05 (rola 
 | Frontend – Artem | opisy „po co” i „na zaliczeniu” w konfiguracji waluty, rang i odznak; sklep nauczyciela: edycja i wycofywanie oferty, zakupy do realizacji | #45, #47 |
 | Frontend – Mykyta | sklep studenta; strona „Zasady” z celem i konsekwencją każdego elementu | #44, #46 |
 | Serwis core – Kiryl | zmiana nazwy i archiwizacja grupy; nadawanie i odbieranie roli nauczyciela przez administratora | #48, #49 |
-| Testy – Kajetan | testy uprawnień do endpointów bonusów dla każdej roli (SCRUM-65); testy end-to-end na Docker Compose, w tym zakup i realizacja bonusu (SCRUM-61) | #50, #51, #55 |
+| Testy – Kajetan | testy uprawnień do endpointów bonusów, zakupów i zasad dla każdej roli (SCRUM-65); testy sklepu: saldo, limit i jednoczesne zakupy (SCRUM-60); testy end-to-end na Docker Compose, w tym zakup i realizacja bonusu (SCRUM-61) | #50, #51, #55, #56, #57 |
 
 ## 💬 Omówione tematy
 
@@ -53,6 +53,6 @@ Dodatkowo domknęliśmy brakujące wymagania MVP z modułów 1 i 2: FR-05 (rola 
 
 ## ✅ Ustalenia
 
-- SCRUM-12 i SCRUM-13 są zamknięte – Product Owner przenosi podzadania (SCRUM-56–59, 61–65, 67, 68) do *Completed*.
+- SCRUM-12 i SCRUM-13 są zamknięte – Product Owner przenosi podzadania (SCRUM-56–65, 67, 68) do *Completed*.
 - Aktualizacja nginx od Dependabota (#54) zostaje scalona po przeglądzie, żeby nie zmieniać środowiska przed demonstracją.
 - W sprincie 4 zostaje SCRUM-14 (eksport do CSV, FR-28) – zakres ustalamy na planowaniu.

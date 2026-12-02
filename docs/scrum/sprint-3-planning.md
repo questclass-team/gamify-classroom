@@ -32,6 +32,7 @@ Wybór user stories do trzeciego sprintu i podział zadań. Planowanie odbyło s
 | SCRUM-57 | game | zakup bonusu za walutę, lista zakupów i oznaczanie realizacji | Kiryl |
 | SCRUM-58 | frontend | sklep nauczyciela: oferta i zakupy do realizacji | Artem |
 | SCRUM-59 | frontend | sklep studenta | Mykyta |
+| SCRUM-60 | game, infra | testy sklepu: saldo, limit i jednoczesne zakupy | Kajetan |
 | SCRUM-61 | infra | testy end-to-end na Docker Compose | Kajetan |
 | SCRUM-62 | game | zasady grupy z opisem celu i konsekwencji elementów | Piotr |
 | SCRUM-63 | frontend | opisy celu i konsekwencji w konfiguracji waluty, rang i odznak | Artem |
