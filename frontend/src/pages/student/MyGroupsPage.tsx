@@ -15,6 +15,7 @@ import { RankStar } from '../../components/blask/RankStar'
 import { EmptyState, LoadingState, Skeleton } from '../../components/blask/States'
 import { plural } from '../../format'
 import { CourseBanner } from '../course/banner/CourseBanner'
+import { GroupFolders } from '../folders/GroupFolders'
 import { knownRanks, knownStarLevels, nextRankText } from './progress'
 import { badgeCountText } from './ranking'
 import { LoadError } from './StudentParts'
@@ -121,16 +122,17 @@ function GroupCards({ groups }: { groups: MyGroup[] }) {
   }
 
   return (
-    <ul className={CARD_GRID}>
-      {groups.map((group) => (
+    <GroupFolders
+      groups={groups}
+      viewKey="qc:groups-view:student"
+      renderCard={(group) => (
         <GroupCard
-          key={group.id}
           group={group}
           state={states[group.id] ?? { status: 'loading' }}
           onRetry={() => retry(group.id)}
         />
-      ))}
-    </ul>
+      )}
+    />
   )
 }
 
@@ -149,7 +151,7 @@ function GroupCard({
       : null
 
   return (
-    <li className="blask-panel blask-group-card relative flex flex-col">
+    <article className="blask-panel blask-group-card relative flex w-full flex-col">
       {group.banner !== null ? (
         <CourseBanner
           banner={group.banner}
@@ -199,7 +201,7 @@ function GroupCard({
           {state.status === 'ready' && <GroupStanding data={state.data} />}
         </div>
       </div>
-    </li>
+    </article>
   )
 }
 
