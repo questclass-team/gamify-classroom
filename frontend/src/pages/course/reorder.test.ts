@@ -45,6 +45,11 @@ describe('putActivity', () => {
     endsAt: null,
     place: null,
     file: null,
+    dueAt: null,
+    maxPoints: null,
+    lateAllowed: null,
+    myResult: null,
+    submissionCounts: null,
     createdAt: '',
     updatedAt: '',
   })

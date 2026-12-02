@@ -1,4 +1,5 @@
 import { apiBlob, apiRequest } from './client'
+import type { SubmissionStatus } from './assignments'
 import type { Banner } from './types'
 
 // PROPOSED contract for SCRUM-42 (Core, no backend yet, served by MSW): adapt here when it lands.
@@ -65,11 +66,26 @@ export interface CourseFile {
 }
 
 /**
- * The kinds of course activities. Phase 1: page (plain text), link, file, meeting. Assignments
- * (SCRUM-45) and quizzes (SCRUM-47) join this list when they work end to end.
+ * The kinds of course activities. Phase 1: page (plain text), link, file, meeting; SCRUM-45 adds
+ * assignment (api/assignments.ts). Quizzes (SCRUM-47) join this list when they work end to end.
  */
-export const ACTIVITY_KINDS = ['page', 'link', 'file', 'meeting'] as const
+export const ACTIVITY_KINDS = ['page', 'link', 'file', 'meeting', 'assignment'] as const
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number]
+
+/** A gradable activity's result for the member asking (their own work only). */
+export interface ActivityResult {
+  status: SubmissionStatus
+  points: number | null
+  gradedAt: string | null
+}
+
+/** A gradable activity's work across the group, for the owner. */
+export interface SubmissionCounts {
+  students: number
+  /** Students who handed something in (graded or not). */
+  submitted: number
+  graded: number
+}
 
 /** Kind-specific fields are null for the other kinds. Dates are ISO 8601 UTC. */
 export interface CourseActivity {
@@ -80,7 +96,7 @@ export interface CourseActivity {
   summary: string
   /** Hidden activities are never sent to members; the owner sees them dimmed. */
   hidden: boolean
-  /** page: plain text, paragraphs separated by blank lines. */
+  /** page: plain text, paragraphs separated by blank lines; assignment: the instructions, same. */
   body: string | null
   /** link: the target; meeting: an optional online room. */
   url: string | null
@@ -90,6 +106,16 @@ export interface CourseActivity {
   place: string | null
   /** file: streamed by GET …/activities/{id}/file. */
   file: CourseFile | null
+  /** assignment: the deadline (ISO 8601 UTC). */
+  dueAt: string | null
+  /** Gradable kinds (assignment): whole points, 1…ASSIGNMENT_MAX_POINTS. */
+  maxPoints: number | null
+  /** assignment: work is still taken after `dueAt`, marked late. */
+  lateAllowed: boolean | null
+  /** Gradable kinds, member only: the caller's own result. */
+  myResult: ActivityResult | null
+  /** Gradable kinds, owner only: how many handed in and how many are graded. */
+  submissionCounts: SubmissionCounts | null
   createdAt: string
   updatedAt: string
 }
@@ -157,6 +183,9 @@ export interface ActivityRequest {
   startsAt?: string
   endsAt?: string | null
   place?: string
+  dueAt?: string
+  maxPoints?: number
+  lateAllowed?: boolean
 }
 
 /** PATCH …/activities/{id}: any of these; `sectionId` moves it to the end of that section. */
@@ -169,6 +198,9 @@ export interface ActivityPatch {
   startsAt?: string
   endsAt?: string | null
   place?: string
+  dueAt?: string
+  maxPoints?: number
+  lateAllowed?: boolean
   sectionId?: string
 }
 
