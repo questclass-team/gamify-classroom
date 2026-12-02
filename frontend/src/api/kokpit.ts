@@ -1,3 +1,4 @@
+import type { SubmissionStatus } from './assignments'
 import { apiRequest } from './client'
 
 // PROPOSED contract for SCRUM-51 (Core, no backend yet, served by MSW): adapt here when it lands.
@@ -37,10 +38,11 @@ export type FolderColor = (typeof FOLDER_COLORS)[number]
 // ---- agenda ----
 
 /**
- * The kinds of agenda items. Meetings now; assignment and quiz deadlines (SCRUM-45/47) join this
- * list, each as an item whose `at` is the deadline and whose `endsAt` is null.
+ * The kinds of agenda items: a meeting (its start and end), an assignment's deadline (`dueAt`)
+ * and a quiz's closing time (`dueAt`). Deadlines are points in time: `at` is the due instant and
+ * `endsAt` is null. Activities without a date (no `startsAt` / `dueAt`) are not on the agenda.
  */
-export const AGENDA_KINDS = ['meeting'] as const
+export const AGENDA_KINDS = ['meeting', 'assignment', 'quiz'] as const
 export type AgendaKind = (typeof AGENDA_KINDS)[number]
 
 /**
@@ -56,16 +58,22 @@ export interface AgendaItem {
   groupName: string
   activityId: string
   title: string
-  /** meeting: the start; a deadline: the due instant. */
+  /** meeting: the start; assignment, quiz: the due instant (the deadline, the closing time). */
   at: string
-  /** meeting: the end (null when open-ended); a deadline: null. */
+  /** meeting: the end (null when open-ended); assignment, quiz: always null. */
   endsAt: string | null
-  /** meeting: the room. */
+  /** meeting: the room; null for the other kinds. */
   place: string | null
-  /** meeting: the online room. */
+  /** meeting: the online room; null for the other kinds. */
   url: string | null
   /** True only for the owner, on an activity the students do not see. */
   hidden: boolean
+  /**
+   * assignment, quiz, a student only: the caller's own `myResult.status` of the activity
+   * (assignment: none | submitted | late | graded; quiz: none | graded = solved). Null for
+   * meetings and for the owner.
+   */
+  myStatus: SubmissionStatus | null
 }
 
 /** GET /api/core/me/agenda?from=<instant>&to=<instant>: 400 (`errors.From`, `errors.To`) when

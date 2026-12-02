@@ -1,4 +1,5 @@
-import type { AgendaItem, Note } from '../../api/kokpit'
+import type { CourseActivity } from '../../api/course'
+import { AGENDA_KINDS, type AgendaItem, type AgendaKind, type Note } from '../../api/kokpit'
 import { plural } from '../../format'
 import { dayDate, isoDay } from '../course/courseDates'
 
@@ -247,4 +248,45 @@ export function dayCountText(items: number, notes: number): string {
 /** A day button's name: "4 grudnia, dziś, 1 wydarzenie". */
 export function dayAria(date: Date, isToday: boolean, items: number, notes: number): string {
   return `${date.getDate()} ${MONTHS_OF[date.getMonth()]}${isToday ? ', dziś' : ''}, ${dayCountText(items, notes)}`
+}
+
+/**
+ * The agenda item of a course activity for one caller, or null when it is not on the agenda:
+ * no date, or hidden from a student. Meetings span their start and end; an assignment's deadline
+ * and a quiz's closing time are instants (`endsAt` null). A student's own result status rides
+ * along on deadlines (`activity.myResult`, filled per caller); the owner gets none. This is the
+ * rule GET /me/agenda follows (the MSW handler uses it as is).
+ */
+export function toAgendaItem(
+  activity: CourseActivity,
+  group: { id: string; name: string },
+  owner: boolean,
+): AgendaItem | null {
+  if (activity.hidden && !owner) return null
+  const at = activity.kind === 'meeting' ? activity.startsAt : activity.dueAt
+  if (at === null || !(AGENDA_KINDS as readonly string[]).includes(activity.kind)) return null
+  const meeting = activity.kind === 'meeting'
+  return {
+    id: `${activity.kind}:${activity.id}`,
+    kind: activity.kind as AgendaKind,
+    groupId: group.id,
+    groupName: group.name,
+    activityId: activity.id,
+    title: activity.title,
+    at,
+    endsAt: meeting ? activity.endsAt : null,
+    place: meeting ? activity.place : null,
+    url: meeting ? activity.url : null,
+    hidden: owner && activity.hidden,
+    myStatus: meeting || owner ? null : (activity.myResult?.status ?? null),
+  }
+}
+
+/** Whether an item touches [from, to): it starts before `to` and has not ended before `from`. */
+export function touches(
+  item: Pick<AgendaItem, 'at' | 'endsAt'>,
+  from: number,
+  to: number,
+): boolean {
+  return Date.parse(item.at) < to && Date.parse(item.endsAt ?? item.at) >= from
 }

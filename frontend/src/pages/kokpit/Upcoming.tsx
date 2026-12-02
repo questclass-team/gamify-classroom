@@ -9,6 +9,7 @@ import { isoDay } from '../course/courseDates'
 import { MapPinIcon } from '../course/courseIcons'
 import { dayHeading, dayInline, groupBy, itemDay, itemTime, upcoming } from './agenda'
 import { PinIcon } from './kokpitIcons'
+import { MyStatusChip } from './CalendarParts'
 import { AGENDA_KIND, activityHref, groupColors } from './kokpitParts'
 import type { AgendaStatus } from './useAgenda'
 
@@ -95,6 +96,7 @@ function ItemRow({
         <span className="flex flex-wrap gap-1.5 @min-[40rem]:col-start-3 @min-[40rem]:row-start-1">
           <span className="blask-chip blask-chip-line">{kind.label}</span>
           {item.hidden && <span className="blask-chip blask-chip-todo">Ukryte</span>}
+          <MyStatusChip item={item} />
         </span>
       </div>
       <div className="col-start-2 row-span-2 row-start-1 flex items-center self-center @min-[40rem]:col-start-4 @min-[40rem]:row-span-1 @min-[40rem]:justify-end">
