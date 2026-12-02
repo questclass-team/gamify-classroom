@@ -9,6 +9,7 @@ import { MyGradesPage } from './pages/course/grades/MyGradesPage'
 import { HarmonogramPage } from './pages/course/HarmonogramPage'
 import { PrzegladPage } from './pages/course/PrzegladPage'
 import { MyGroupsPage } from './pages/student/MyGroupsPage'
+import { KokpitPage } from './pages/kokpit/KokpitPage'
 import { MyStatePage } from './pages/student/MyStatePage'
 import { RankingPage } from './pages/student/RankingPage'
 import { RulesPage } from './pages/student/RulesPage'
@@ -47,6 +48,7 @@ export const router = createBrowserRouter([
             element: <AppShell />,
             children: [
               { path: '/teacher', element: <GroupsPage /> },
+              { path: '/teacher/kokpit', element: <KokpitPage /> },
               {
                 path: '/teacher/groups/:groupId',
                 element: <GroupLayoutRoute />,
@@ -72,6 +74,7 @@ export const router = createBrowserRouter([
             element: <AppShell />,
             children: [
               { path: '/student', element: <MyGroupsPage /> },
+              { path: '/student/kokpit', element: <KokpitPage /> },
               {
                 path: '/student/groups/:groupId',
                 element: <StudentGroupRoute />,

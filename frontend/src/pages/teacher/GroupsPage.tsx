@@ -14,6 +14,7 @@ import { EmptyState, LoadingState, Skeleton } from '../../components/blask/State
 import { dateFormat, plural } from '../../format'
 import { useShell } from '../../layout/shellContext'
 import { CourseBanner } from '../course/banner/CourseBanner'
+import { GroupFolders } from '../folders/GroupFolders'
 
 const CREATE_ERRORS = {
   400: `Nazwa grupy jest wymagana i może mieć najwyżej ${GROUP_NAME_MAX_LENGTH} znaków.`,
@@ -113,13 +114,11 @@ function GroupsList({
     )
   }
   return (
-    <ul className={CARD_GRID} aria-label="Grupy">
-      {state.data.map((group) => (
-        <li key={group.id} className="flex">
-          <GroupCard group={group} />
-        </li>
-      ))}
-    </ul>
+    <GroupFolders
+      groups={state.data}
+      viewKey="qc:groups-view:teacher"
+      renderCard={(group) => <GroupCard group={group} />}
+    />
   )
 }
 
