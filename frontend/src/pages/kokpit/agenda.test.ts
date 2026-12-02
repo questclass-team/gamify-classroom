@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { CourseActivity } from '../../api/course'
 import type { AgendaItem } from '../../api/kokpit'
 import { isoDay } from '../course/courseDates'
 import {
@@ -10,6 +11,8 @@ import {
   monthGrid,
   monthRange,
   monthsCovering,
+  toAgendaItem,
+  touches,
   upcoming,
   weekLabel,
   weekOf,
@@ -29,6 +32,7 @@ function meeting(id: string, start: Date, hours = 1.5): AgendaItem {
     place: null,
     url: null,
     hidden: false,
+    myStatus: null,
   }
 }
 
@@ -107,5 +111,119 @@ describe('agenda', () => {
     expect(dayHeading('2026-12-03', '2026-12-02')).toBe('Jutro')
     expect(dayHeading('2026-12-04', '2026-12-02')).toBe('Pt, 4 grudnia')
     expect(dayHeading('2027-01-15', '2026-12-02')).toBe('Pt, 15 stycznia 2027')
+  })
+})
+
+describe('agenda items of course activities', () => {
+  const group = { id: 'g-1', name: 'Inżynieria oprogramowania' }
+  /** An activity of any kind; fields unused by the agenda stay null. */
+  function activity(
+    fields: Partial<CourseActivity> & Pick<CourseActivity, 'kind'>,
+  ): CourseActivity {
+    return {
+      id: 'a-1',
+      sectionId: 's-1',
+      title: 'Projekt',
+      summary: '',
+      hidden: false,
+      body: null,
+      url: null,
+      startsAt: null,
+      endsAt: null,
+      place: null,
+      file: null,
+      dueAt: null,
+      maxPoints: null,
+      lateAllowed: null,
+      quiz: null,
+      myResult: null,
+      submissionCounts: null,
+      createdAt: '2026-10-01T08:00:00Z',
+      updatedAt: '2026-10-01T08:00:00Z',
+      ...fields,
+    } as CourseActivity
+  }
+  const result = (status: 'none' | 'submitted' | 'graded') => ({
+    status,
+    points: null,
+    gradedAt: null,
+  })
+
+  it("puts a deadline on the agenda as an instant with the student's own status", () => {
+    const item = toAgendaItem(
+      activity({
+        kind: 'assignment',
+        dueAt: '2026-12-11T22:59:00Z',
+        place: 'Sala 2.41',
+        myResult: result('submitted'),
+      }),
+      group,
+      false,
+    )
+    expect(item).toMatchObject({
+      id: 'assignment:a-1',
+      kind: 'assignment',
+      at: '2026-12-11T22:59:00Z',
+      endsAt: null,
+      place: null,
+      myStatus: 'submitted',
+    })
+    const quiz = toAgendaItem(
+      activity({ kind: 'quiz', dueAt: '2026-12-09T22:59:00Z', myResult: result('graded') }),
+      group,
+      false,
+    )
+    expect(quiz).toMatchObject({ id: 'quiz:a-1', at: '2026-12-09T22:59:00Z', myStatus: 'graded' })
+  })
+
+  it('keeps meetings spanning their hours and gives the owner no own status', () => {
+    const meeting = toAgendaItem(
+      activity({
+        kind: 'meeting',
+        startsAt: '2026-12-04T09:15:00Z',
+        endsAt: '2026-12-04T10:45:00Z',
+      }),
+      group,
+      false,
+    )
+    expect(meeting).toMatchObject({
+      at: '2026-12-04T09:15:00Z',
+      endsAt: '2026-12-04T10:45:00Z',
+      myStatus: null,
+    })
+    const owned = toAgendaItem(
+      activity({
+        kind: 'assignment',
+        dueAt: '2026-12-11T22:59:00Z',
+        hidden: true,
+        myResult: result('none'),
+      }),
+      group,
+      true,
+    )
+    expect(owned).toMatchObject({ hidden: true, myStatus: null })
+  })
+
+  it('leaves out hidden work for students, undated activities and kinds without a date', () => {
+    expect(
+      toAgendaItem(
+        activity({ kind: 'quiz', dueAt: '2026-12-09T22:59:00Z', hidden: true }),
+        group,
+        false,
+      ),
+    ).toBeNull()
+    expect(toAgendaItem(activity({ kind: 'assignment' }), group, false)).toBeNull()
+    expect(toAgendaItem(activity({ kind: 'page' }), group, true)).toBeNull()
+  })
+
+  it('takes a deadline into a range up to its instant, a meeting until it ends', () => {
+    const from = Date.parse('2026-12-01T00:00:00Z')
+    const to = Date.parse('2027-01-01T00:00:00Z')
+    expect(touches({ at: '2026-12-31T23:59:00Z', endsAt: null }, from, to)).toBe(true)
+    expect(touches({ at: '2027-01-01T00:00:00Z', endsAt: null }, from, to)).toBe(false)
+    expect(touches({ at: '2026-11-30T23:00:00Z', endsAt: null }, from, to)).toBe(false)
+    expect(touches({ at: '2026-11-30T23:00:00Z', endsAt: '2026-12-01T00:30:00Z' }, from, to)).toBe(
+      true,
+    )
   })
 })
