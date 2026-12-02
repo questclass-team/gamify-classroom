@@ -144,6 +144,39 @@ def test_too_low_balance_is_a_conflict_and_changes_nothing(
     assert not BonusPurchase.objects.exists()
 
 
+def test_the_exact_price_empties_the_balance_and_it_never_goes_below_zero(
+    api_client, as_student, core_groups
+):
+    progress = give_balance(STUDENT_ID, 30)
+    offer = bonus(price=30)
+    cheap = bonus(name="Tani bonus", price=1)
+
+    assert api_client.post(buy_url(offer), **as_student).status_code == 201
+    response = api_client.post(buy_url(cheap), **as_student)
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "insufficient_balance"
+    progress.refresh_from_db()
+    assert progress.balance == 0
+    assert list(progress.rewards.values_list("points", flat=True)) == [-30]
+    assert BonusPurchase.objects.count() == 1
+
+
+def test_a_redeemed_purchase_still_counts_towards_the_limit(
+    api_client, as_student, as_teacher, core_groups
+):
+    give_balance(STUDENT_ID, 100)
+    once = bonus(price=10, limit=1)
+    purchase_id = api_client.post(buy_url(once), **as_student).json()["id"]
+    assert api_client.post(redeem_url(purchase_id), **as_teacher).status_code == 200
+
+    response = api_client.post(buy_url(once), **as_student)
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "limit_reached"
+    assert StudentProgress.objects.get(student_id=STUDENT_ID).balance == 90
+
+
 def test_the_limit_counts_per_student_and_zero_stops_sales(
     api_client, as_student, as_classmate, core_groups
 ):
