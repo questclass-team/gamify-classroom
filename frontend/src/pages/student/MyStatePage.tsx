@@ -41,7 +41,7 @@ function headerOffset(): number {
 }
 
 /**
- * `/student/groups/:groupId`: the lab's Panel with the real state in the group: the balance with
+ * `/student/groups/:groupId/stan`: the lab's Panel with the real state in the group: the balance with
  * the rank star, the rank line, the week in one sentence, the balance over time, the Kronika and
  * the badges. The balance chip goes into the header and the sections get links under it.
  */

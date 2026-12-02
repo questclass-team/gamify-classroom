@@ -7,9 +7,10 @@ import { useApiData } from '../../api/useApiData'
 import { BlaskNotice } from '../../components/blask/BlaskNotice'
 import { Button, LinkButton } from '../../components/blask/Button'
 import { Breadcrumbs, RouteTabs } from '../../components/blask/Navigation'
-import { PageHeader } from '../../components/blask/PageHeader'
 import { EmptyState, LoadingState, Skeleton } from '../../components/blask/States'
 import { dateFormat, plural } from '../../format'
+import { CourseHeader } from '../course/CourseHeader'
+import { useCourseData } from '../course/courseState'
 import type { GroupOutletContext } from './groupContext'
 
 /** `/teacher/groups/:groupId`: remounts per group so no data leaks between groups. */
@@ -21,7 +22,8 @@ export function GroupLayoutRoute() {
 function GroupLayout({ groupId }: { groupId: string }) {
   const load = useCallback((signal: AbortSignal) => fetchGroup(groupId, signal), [groupId])
   const { state, reload, update } = useApiData(load)
-  const base = `/teacher/groups/${groupId}`
+  const base = `/teacher/groups/${encodeURIComponent(groupId)}`
+  const course = useCourseData(groupId, base)
 
   return (
     <div className="flex flex-col gap-6">
@@ -63,18 +65,22 @@ function GroupLayout({ groupId }: { groupId: string }) {
 
       {state.status === 'ready' && (
         <>
-          <PageHeader title={state.data.name} description={summary(state.data)} />
+          <CourseHeader title={state.data.name} description={summary(state.data)} outlet={course} />
           <RouteTabs
             label="Sekcje grupy"
             tabs={[
-              { to: base, label: 'Studenci', end: true },
+              { to: base, label: 'Przegląd', end: true },
+              { to: `${base}/harmonogram`, label: 'Harmonogram' },
+              { to: `${base}/studenci`, label: 'Studenci' },
               { to: `${base}/awards`, label: 'Nagrody' },
               { to: `${base}/config`, label: 'Punkty i rangi' },
               { to: `${base}/sklep`, label: 'Sklep' },
             ]}
           />
           <Outlet
-            context={{ group: state.data, updateGroup: update } satisfies GroupOutletContext}
+            context={
+              { group: state.data, updateGroup: update, course } satisfies GroupOutletContext
+            }
           />
         </>
       )}

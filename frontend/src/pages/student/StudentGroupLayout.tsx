@@ -6,6 +6,8 @@ import { Breadcrumbs, RouteTabs } from '../../components/blask/Navigation'
 import { PageHeader } from '../../components/blask/PageHeader'
 import { LoadingState, Skeleton } from '../../components/blask/States'
 import { dateFormat } from '../../format'
+import { CourseHeader } from '../course/CourseHeader'
+import { useCourseData } from '../course/courseState'
 import type { StudentGroupOutletContext } from './studentGroupContext'
 import { LoadError } from './StudentParts'
 
@@ -16,14 +18,15 @@ export function StudentGroupRoute() {
 }
 
 /**
- * A group of the student: the path back to Moje grupy, the group's name and teacher, and the
- * tabs Mój stan, Ranking, Sklep and Zasady. The group comes from the student's own groups, so one the student
+ * A group of the student: the path back to Moje grupy, the course header (banner, name, teacher)
+ * and the tabs Przegląd, Harmonogram, Mój stan, Ranking, Sklep and Zasady. The group comes from the student's own groups, so one the student
  * is not in shows "Nie znaleziono grupy" without asking the game service.
  */
 function StudentGroupLayout({ groupId }: { groupId: string }) {
   const { state, reload } = useApiData(fetchMyGroups)
   const group = state.status === 'ready' ? state.data.find((item) => item.id === groupId) : null
   const base = `/student/groups/${encodeURIComponent(groupId)}`
+  const course = useCourseData(groupId, base)
 
   return (
     <div className="flex flex-col gap-6">
@@ -64,20 +67,23 @@ function StudentGroupLayout({ groupId }: { groupId: string }) {
 
       {group != null && (
         <>
-          <PageHeader
+          <CourseHeader
             title={group.name}
             description={`Prowadzi: ${group.teacherName}. W grupie od ${dateFormat.format(new Date(group.joinedAt))}.`}
+            outlet={course}
           />
           <RouteTabs
             label="Sekcje grupy"
             tabs={[
-              { to: base, label: 'Mój stan', end: true },
+              { to: base, label: 'Przegląd', end: true },
+              { to: `${base}/harmonogram`, label: 'Harmonogram' },
+              { to: `${base}/stan`, label: 'Mój stan' },
               { to: `${base}/ranking`, label: 'Ranking' },
               { to: `${base}/sklep`, label: 'Sklep' },
               { to: `${base}/zasady`, label: 'Zasady' },
             ]}
           />
-          <Outlet context={{ group } satisfies StudentGroupOutletContext} />
+          <Outlet context={{ group, course } satisfies StudentGroupOutletContext} />
         </>
       )}
     </div>

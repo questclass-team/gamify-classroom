@@ -8,12 +8,12 @@ import { BlaskNotice } from '../../components/blask/BlaskNotice'
 import { Button } from '../../components/blask/Button'
 import { Dialog } from '../../components/blask/Dialog'
 import { TextField } from '../../components/blask/Field'
-import { GroupCover } from '../../components/blask/GroupCover'
 import { PlusIcon } from '../../components/blask/icons'
 import { PageHeader } from '../../components/blask/PageHeader'
 import { EmptyState, LoadingState, Skeleton } from '../../components/blask/States'
 import { dateFormat, plural } from '../../format'
 import { useShell } from '../../layout/shellContext'
+import { CourseBanner } from '../course/banner/CourseBanner'
 
 const CREATE_ERRORS = {
   400: `Nazwa grupy jest wymagana i może mieć najwyżej ${GROUP_NAME_MAX_LENGTH} znaków.`,
@@ -123,12 +123,14 @@ function GroupsList({
   )
 }
 
-/** A group as a card: its cover, its name (the link to the group) and plain facts under it. */
+/** A group as a card: its course banner (or cover), its name (the link to the group) and plain facts under it. */
 function GroupCard({ group }: { group: GroupSummary }) {
   return (
     <article className="blask-panel blask-group-card relative flex w-full flex-col">
-      <GroupCover
+      <CourseBanner
+        banner={group.banner}
         seed={group.id}
+        aspect={2.5}
         className="aspect-[5/2] w-full [clip-path:inset(0_round_15px_15px_0_0)]"
       />
       <div className="flex flex-1 flex-col gap-2 p-5">
