@@ -5,6 +5,21 @@
  * size container (.blask-act-main), so the layout follows the room it has.
  */
 @layer components {
+  /*
+   * Focus mode: while an attempt or the review of one is open (both are .blask-quiz-layout), a
+   * wide page drops the Szczegóły column, so the questions sit beside their navigator only.
+   * Phones keep the panel under the content, as before.
+   */
+  @media (min-width: 64rem) {
+    .blask-act:has(.blask-quiz-layout) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .blask-act:has(.blask-quiz-layout) > .blask-act-side {
+      display: none;
+    }
+  }
+
   .blask-attempt {
     display: flex;
     flex-wrap: wrap;
