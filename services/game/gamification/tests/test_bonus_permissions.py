@@ -1,11 +1,13 @@
-"""Who may use the bonus offer endpoints (SCRUM-65, NFR-02).
+"""Who may use the bonus shop endpoints (SCRUM-65, NFR-02).
 
 Game does not store group ownership: it forwards the caller's token to core and
 treats 401/403/404 from core as "not your group". The fake core below answers like
 the real one: the owning teacher sees the group, member students see the roster,
 everyone else gets 404. Each case also checks that a refused request changed nothing.
 
-Purchases and the rules page (SCRUM-57, SCRUM-62) get rows here once they exist.
+Covers the bonus offer (SCRUM-56), purchases and redemption (SCRUM-57) and the rules
+page (SCRUM-62). Every test starts with one bonus in GROUP_ID that the member has
+bought once and still has 5 points left.
 """
 
 from dataclasses import dataclass
@@ -16,7 +18,8 @@ import jwt
 import pytest
 from django.urls import reverse
 
-from gamification.models import Bonus
+from gamification.models import Bonus, BonusPurchase, PointReward, StudentProgress
+from gamification.services import purchase_bonus
 from gamification.tests.test_api import auth_header
 
 GROUP_ID = UUID("11111111-1111-4111-8111-111111111111")
@@ -80,6 +83,14 @@ def bonus():
     return Bonus.objects.create(group_id=str(GROUP_ID), name="Dodatkowa próba", price=5)
 
 
+@pytest.fixture(autouse=True)
+def purchase(bonus):
+    StudentProgress.objects.create(
+        group_id=str(GROUP_ID), student_id=MEMBER_ID, balance=10
+    )
+    return purchase_bonus(group_id=GROUP_ID, student_id=MEMBER_ID, bonus_id=bonus.pk)
+
+
 @pytest.fixture
 def as_caller(token_factory):
     def headers(name):
@@ -100,6 +111,10 @@ def detail_url(bonus, group_id=GROUP_ID):
     )
 
 
+def game_url(name, group_id, **kwargs):
+    return reverse(f"game:{name}", kwargs={"group_id": group_id, **kwargs})
+
+
 def send(api_client, action, bonus, headers, group_id=GROUP_ID):
     if action == "list":
         return api_client.get(list_url(group_id), **headers)
@@ -111,6 +126,19 @@ def send(api_client, action, bonus, headers, group_id=GROUP_ID):
         return api_client.patch(url, {"price": 99}, format="json", **headers)
     if action == "archive":
         return api_client.delete(detail_url(bonus, group_id), **headers)
+    if action == "buy":
+        url = game_url("bonus-purchase", group_id, bonus_id=bonus.pk)
+        return api_client.post(url, **headers)
+    if action == "my_purchases":
+        return api_client.get(game_url("my-purchases", group_id), **headers)
+    if action == "group_purchases":
+        return api_client.get(game_url("group-purchases", group_id), **headers)
+    if action == "redeem":
+        purchase = BonusPurchase.objects.get()
+        url = game_url("purchase-redeem", group_id, purchase_id=purchase.pk)
+        return api_client.post(url, **headers)
+    if action == "rules":
+        return api_client.get(game_url("group-rules", group_id), **headers)
     raise AssertionError(action)
 
 
@@ -119,19 +147,51 @@ def assert_unchanged(bonus):
     assert bonus.price == 5
     assert bonus.archived_at is None
     assert Bonus.objects.count() == 1
+    purchase = BonusPurchase.objects.get()
+    assert purchase.redeemed_at is None
+    assert PointReward.objects.count() == 1
+    assert StudentProgress.objects.get(student_id=MEMBER_ID).balance == 5
 
 
-EXPECTED = {
-    "owner": {"list": 200, "create": 201, "edit": 200, "archive": 204},
-    "other_teacher": {"list": 404, "create": 404, "edit": 404, "archive": 404},
-    "member": {"list": 200, "create": 403, "edit": 403, "archive": 403},
-    "outsider": {"list": 404, "create": 403, "edit": 403, "archive": 403},
-    "admin": {"list": 403, "create": 403, "edit": 403, "archive": 403},
+ACTIONS = (
+    "list",
+    "create",
+    "edit",
+    "archive",
+    "buy",
+    "my_purchases",
+    "group_purchases",
+    "redeem",
+    "rules",
+)
+# The caller each action is meant for; it gets past the role check and asks core.
+ALLOWED_CALLER = {
+    "list": "owner",
+    "create": "owner",
+    "edit": "owner",
+    "archive": "owner",
+    "buy": "member",
+    "my_purchases": "member",
+    "group_purchases": "owner",
+    "redeem": "owner",
+    "rules": "member",
 }
+
+# fmt: off
+EXPECTED = {
+    #                 list create edit archive buy  my   group redeem rules
+    "owner":         (200, 201,  200, 204,    403, 403, 200,  200,   200),
+    "other_teacher": (404, 404,  404, 404,    403, 403, 404,  404,   404),
+    "member":        (200, 403,  403, 403,    201, 200, 403,  403,   200),
+    "outsider":      (404, 403,  403, 403,    404, 404, 403,  403,   404),
+    "admin":         (403, 403,  403, 403,    403, 403, 403,  403,   403),
+}
+# fmt: on
+
 CASES = [
     (caller, action, status)
     for caller, statuses in EXPECTED.items()
-    for action, status in statuses.items()
+    for action, status in zip(ACTIONS, statuses, strict=True)
 ]
 
 
@@ -156,7 +216,7 @@ def test_member_sees_only_active_bonuses_of_their_group(
     assert [item["id"] for item in response.json()] == [bonus.pk]
 
 
-@pytest.mark.parametrize("action", ["list", "create", "edit", "archive"])
+@pytest.mark.parametrize("action", ACTIONS)
 def test_admin_is_refused_before_asking_core(
     api_client, as_caller, core, bonus, action
 ):
@@ -165,7 +225,7 @@ def test_admin_is_refused_before_asking_core(
     assert core.calls == 0
 
 
-@pytest.mark.parametrize("action", ["edit", "archive"])
+@pytest.mark.parametrize("action", ["edit", "archive", "redeem"])
 def test_teacher_cannot_reach_another_groups_bonus_through_own_group(
     api_client, as_caller, core, bonus, action
 ):
@@ -179,7 +239,7 @@ def test_teacher_cannot_reach_another_groups_bonus_through_own_group(
     assert_unchanged(bonus)
 
 
-@pytest.mark.parametrize("action", ["list", "create", "edit", "archive"])
+@pytest.mark.parametrize("action", ACTIONS)
 @pytest.mark.parametrize(
     "token",
     [
@@ -193,7 +253,8 @@ def test_requests_without_a_valid_core_token_are_unauthorized(
 ):
     headers = {}
     if token is not None:
-        claims = {"role": "teacher", "subject": OWNER_ID} | token
+        role, subject = CALLERS[ALLOWED_CALLER[action]]
+        claims = {"role": role, "subject": subject} | token
         headers = auth_header(token_factory(**claims))
 
     response = send(api_client, action, bonus, headers)
@@ -203,13 +264,38 @@ def test_requests_without_a_valid_core_token_are_unauthorized(
     assert_unchanged(bonus)
 
 
-@pytest.mark.parametrize("action", ["list", "create", "edit", "archive"])
+@pytest.mark.parametrize("action", ACTIONS)
 def test_core_outage_returns_503_and_changes_nothing(
     api_client, as_caller, core, bonus, action
 ):
     core.down = True
 
-    response = send(api_client, action, bonus, as_caller("owner"))
+    response = send(api_client, action, bonus, as_caller(ALLOWED_CALLER[action]))
 
     assert response.status_code == 503
     assert_unchanged(bonus)
+
+
+def test_teacher_lists_only_the_purchases_of_their_own_group(
+    api_client, as_caller, core, bonus
+):
+    headers = as_caller("other_teacher")
+
+    response = send(api_client, "group_purchases", bonus, headers, OTHER_GROUP_ID)
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_member_cannot_buy_a_bonus_of_another_group_through_own_group(
+    api_client, as_caller, core
+):
+    foreign = Bonus.objects.create(
+        group_id=str(OTHER_GROUP_ID), name="Inny bonus", price=1
+    )
+
+    response = send(api_client, "buy", foreign, as_caller("member"))
+
+    assert response.status_code == 404
+    assert BonusPurchase.objects.count() == 1
+    assert StudentProgress.objects.get(student_id=MEMBER_ID).balance == 5
