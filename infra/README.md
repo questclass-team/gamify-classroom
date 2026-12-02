@@ -55,9 +55,10 @@ docker compose up --build --wait && infra/smoke-test.sh
 [`e2e/`](../e2e) holds pytest scenarios that use the running stack through nginx, like the browser does: the
 teacher awards points and creates a bonus, the student buys it and the teacher marks it redeemed, balance and
 history stay the same on both sides, and teachers, students outside the group and the admin are kept out of a group
-by the real core. Each run imports the test accounts
-(repeating the import changes nothing), creates its own group and archives it afterwards, so it can be repeated on
-the same database. CI runs it right after the smoke test.
+by the real core. The shop tests send several purchases at the same moment and check that only one spends the
+points: the lock that makes this safe works only on PostgreSQL, not on the SQLite of the game unit tests. Each run
+imports the test accounts (repeating the import changes nothing), creates its own group and archives it afterwards,
+so it can be repeated on the same database. CI runs it right after the smoke test.
 
 ```sh
 docker compose up --build --wait
