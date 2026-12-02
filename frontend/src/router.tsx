@@ -3,6 +3,7 @@ import { RequireRole, RootRedirect } from './auth/guards'
 import { AppShell } from './layout/AppShell'
 import { RootLayout } from './layout/RootLayout'
 import { ImportAccountsPage } from './pages/admin/ImportAccountsPage'
+import { TeacherRolePage } from './pages/admin/TeacherRolePage'
 import { MyGroupsPage } from './pages/student/MyGroupsPage'
 import { MyStatePage } from './pages/student/MyStatePage'
 import { RankingPage } from './pages/student/RankingPage'
@@ -31,7 +32,10 @@ export const router = createBrowserRouter([
         children: [
           {
             element: <AppShell />,
-            children: [{ path: '/admin', element: <ImportAccountsPage /> }],
+            children: [
+              { path: '/admin', element: <ImportAccountsPage /> },
+              { path: '/admin/role', element: <TeacherRolePage /> },
+            ],
           },
         ],
       },
