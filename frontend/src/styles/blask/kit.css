@@ -531,7 +531,8 @@
     transition: scale 0.15s var(--blask-ease);
   }
 
-  .blask-check:indeterminate::before {
+  /* Only a checkbox can be mixed: a radio group with nothing picked also matches :indeterminate. */
+  .blask-check[type='checkbox']:indeterminate::before {
     mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E");
   }
 
@@ -547,12 +548,12 @@
     box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-blask-cobalt) 16%, transparent);
   }
 
-  .blask-check:is(:checked, :indeterminate) {
+  .blask-check:is(:checked, [type='checkbox']:indeterminate) {
     border-color: var(--color-blask-cobalt);
     background: var(--color-blask-cobalt);
   }
 
-  .blask-check:is(:checked, :indeterminate)::before {
+  .blask-check:is(:checked, [type='checkbox']:indeterminate)::before {
     scale: 1;
   }
 
