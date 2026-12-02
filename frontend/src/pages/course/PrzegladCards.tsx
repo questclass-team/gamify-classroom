@@ -11,7 +11,7 @@ import { TrashIcon } from './courseIcons'
 import { KindTile } from './CourseParts'
 import { activityHref, dropAnnouncement, putAnnouncement } from './courseState'
 import { AnnouncementForm } from './PrzegladEdit'
-import { upcomingMeetings } from './schedule'
+import { planTime, upcomingDates } from './schedule'
 
 const HEADING = 'blask-display text-[1.25rem] leading-tight tracking-[-0.02em]'
 
@@ -167,23 +167,25 @@ export function Announcements({
 }
 
 /**
- * "Najbliższe spotkania" (the lab's Najbliższe terminy): the next meetings, soonest first, each
- * opening its activity. Later parts add deadlines here.
+ * "Najbliższe terminy" (from the lab): the next meetings and deadlines, soonest first, each
+ * opening its activity.
  */
 export function UpcomingCard({ course, base }: { course: Course; base: string }) {
   const [now] = useState(() => new Date())
-  const items = upcomingMeetings(course, now, 5)
+  const items = upcomingDates(course, now, 5)
   return (
     <section aria-labelledby="blask-upcoming-title" className="blask-panel p-5 sm:p-6">
       <h2 id="blask-upcoming-title" className={HEADING}>
-        Najbliższe spotkania
+        Najbliższe terminy
       </h2>
       {items.length === 0 ? (
-        <p className="mt-3 text-blask-graphite">W kursie nie ma zaplanowanych spotkań.</p>
+        <p className="mt-3 text-blask-graphite">
+          W kursie nie ma zaplanowanych spotkań ani terminów.
+        </p>
       ) : (
         <ul className="mt-3 grid grid-cols-[minmax(0,1fr)]">
           {items.map(({ activity }) => {
-            const [day, month] = dateTile(activity.startsAt!)
+            const [day, month] = dateTile(planTime(activity)!)
             return (
               <li key={activity.id} className="border-t border-blask-line first:border-t-0">
                 <Link to={activityHref(base, activity.id)} className="blask-grade-link">
@@ -194,8 +196,9 @@ export function UpcomingCard({ course, base }: { course: Course; base: string })
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{activity.title}</span>
                     <span className="blask-num block truncate text-[0.8125rem] text-blask-graphite">
-                      {meetingWhen(activity.startsAt!, activity.endsAt)}
-                      {activity.place ? `, ${activity.place}` : ''}
+                      {activity.kind === 'assignment'
+                        ? `Termin oddania: ${meetingWhen(activity.dueAt!, null)}`
+                        : `${meetingWhen(activity.startsAt!, activity.endsAt)}${activity.place ? `, ${activity.place}` : ''}`}
                     </span>
                   </span>
                   <KindTile kind={activity.kind} size="sm" />

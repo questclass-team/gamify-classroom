@@ -4,9 +4,9 @@ import { isoDay } from './courseDates'
 /**
  * Harmonogram: the term as weeks (Monday to Sunday). A week whose class days (Monday to Friday
  * inside the term) all fall in breaks is a break row without a number; a break covering only
- * part of a week is noted on that week. Meetings land in the week of their local start day.
- * Without term dates the plan spans the weeks from the first to the last meeting. Later parts add
- * their dated activities (deadlines, quiz windows) as more entries of a week.
+ * part of a week is noted on that week. Dated activities (a meeting by its start, an assignment by
+ * its deadline) land in the week of their local day. Without term dates the plan spans the weeks
+ * from the first to the last of them.
  */
 
 export interface PlanEntry {
@@ -41,13 +41,36 @@ export interface CoursePlan {
   current: number
   /** Where today is against the plan. */
   phase: 'before' | 'during' | 'after'
-  /** Meetings before or after the term. */
+  /** Meetings and deadlines before or after the term. */
   outside: PlanEntry[]
-  /** False when the plan comes from the meetings because the term has no dates. */
+  /** False when the plan comes from the dated activities because the term has no dates. */
   fromTerm: boolean
 }
 
 const DAY = 86_400_000
+
+/** Where a dated activity lands: a meeting's start, an assignment's deadline; null otherwise. */
+export function planTime(activity: CourseActivity): string | null {
+  switch (activity.kind) {
+    case 'meeting':
+      return activity.startsAt
+    case 'assignment':
+      return activity.dueAt
+    default:
+      return null
+  }
+}
+
+/** The dated activities of the course, soonest first. */
+function datedEntries(course: Pick<Course, 'sections'>): PlanEntry[] {
+  return course.sections
+    .flatMap((section) =>
+      section.activities
+        .filter((activity) => planTime(activity) !== null)
+        .map((activity) => ({ activity, sectionId: section.id })),
+    )
+    .sort((a, b) => planTime(a.activity)!.localeCompare(planTime(b.activity)!))
+}
 
 function toTime(day: string): number {
   const [y, m, d] = day.split('-').map(Number)
@@ -77,14 +100,8 @@ export function coursePlan(
   course: Pick<Course, 'startsOn' | 'endsOn' | 'breaks' | 'sections'>,
   today: string,
 ): CoursePlan | null {
-  const meetings = course.sections
-    .flatMap((section) =>
-      section.activities
-        .filter((activity) => activity.kind === 'meeting' && activity.startsAt !== null)
-        .map((activity) => ({ activity, sectionId: section.id })),
-    )
-    .sort((a, b) => a.activity.startsAt!.localeCompare(b.activity.startsAt!))
-  const dayOf = (entry: PlanEntry) => isoDay(new Date(entry.activity.startsAt!))
+  const dated = datedEntries(course)
+  const dayOf = (entry: PlanEntry) => isoDay(new Date(planTime(entry.activity)!))
 
   const fromTerm = course.startsOn !== null && course.endsOn !== null
   let termStart: string
@@ -92,9 +109,9 @@ export function coursePlan(
   if (fromTerm) {
     termStart = course.startsOn!
     termEnd = course.endsOn!
-  } else if (meetings.length > 0) {
-    termStart = dayOf(meetings[0]!)
-    termEnd = dayOf(meetings.at(-1)!)
+  } else if (dated.length > 0) {
+    termStart = dayOf(dated[0]!)
+    termEnd = dayOf(dated.at(-1)!)
   } else return null
   const breaks = fromTerm ? course.breaks : []
 
@@ -126,7 +143,7 @@ export function coursePlan(
   }
 
   const outside: PlanEntry[] = []
-  for (const entry of meetings) {
+  for (const entry of dated) {
     const day = dayOf(entry)
     const row = rows.find((candidate) => candidate.start <= day && day <= candidate.end)
     if (row !== undefined && termStart <= day && day <= termEnd) row.entries.push(entry)
@@ -158,5 +175,20 @@ export function upcomingMeetings(
         .map((activity) => ({ activity, sectionId: section.id })),
     )
     .sort((a, b) => a.activity.startsAt!.localeCompare(b.activity.startsAt!))
+    .slice(0, count)
+}
+
+/**
+ * Meetings that have not ended and deadlines that have not passed at `now`, soonest first: the
+ * dates of Przegląd's "Najbliższe terminy".
+ */
+export function upcomingDates(
+  course: Pick<Course, 'sections'>,
+  now: Date,
+  count: number,
+): PlanEntry[] {
+  const time = now.getTime()
+  return datedEntries(course)
+    .filter(({ activity }) => Date.parse(activity.endsAt ?? planTime(activity)!) >= time)
     .slice(0, count)
 }
