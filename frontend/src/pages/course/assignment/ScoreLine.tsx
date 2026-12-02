@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
+import { formatPoints } from '../quiz/quizRules'
 
-/** "9 / 10 pkt" on a line of light (from the lab), with the percent for screen readers. */
+/** "9 / 10 pkt" (a quiz: "6,5 / 7 pkt") on a line of light (from the lab), with the percent for screen readers. */
 export function ScoreLine({
   points,
   max,
@@ -18,8 +19,8 @@ export function ScoreLine({
     <div>
       <p className="text-sm font-medium text-blask-graphite">{label}</p>
       <p className="blask-score__figure">
-        <span className="blask-num">{points}</span>
-        <span className="blask-score__max blask-num"> / {max} pkt</span>
+        <span className="blask-num">{formatPoints(points)}</span>
+        <span className="blask-score__max blask-num"> / {formatPoints(max)} pkt</span>
         <span className="sr-only">, {Math.round(ratio * 100)}%</span>
       </p>
       <div aria-hidden="true" className="blask-score__line">

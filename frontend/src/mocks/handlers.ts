@@ -82,6 +82,7 @@ import { changeMockUserRole } from './adminRoles'
 import { createMockToken, readMockBearer } from './jwt'
 import { courseHandlers, mockCourseBanner } from './course'
 import { assignmentHandlers } from './assignments'
+import { quizHandlers } from './quizzes'
 import { mockGroupRules } from './rules'
 import { importUsersFromCsv } from './userImport'
 
@@ -924,6 +925,7 @@ export const handlers = [
 
   ...courseHandlers,
   ...assignmentHandlers,
+  ...quizHandlers,
 ]
 
 /** The shop's student checks: a student token (401/403 otherwise) and membership (404). */

@@ -596,10 +596,17 @@
     color: var(--color-blask-ink);
   }
 
+  /* A long place or title wraps inside a phone's week card (blask-num alone keeps one line). */
+  .blask-plan-entry__label,
+  .blask-plan-entry__time {
+    overflow-wrap: anywhere;
+  }
+
   .blask-plan-entry__time {
     display: block;
     color: var(--color-blask-graphite);
     font-size: 0.8125rem;
+    white-space: normal;
   }
 
   .blask-plan-entry__link {

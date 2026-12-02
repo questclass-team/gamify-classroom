@@ -11,6 +11,7 @@ import {
   type CourseDetailsRequest,
   type CourseSection,
 } from '../api/course'
+import { NEW_QUIZ_INFO } from '../api/quizzes'
 import type { Banner, CurrentUser, ProblemDetails } from '../api/types'
 import {
   checkActivity,
@@ -32,7 +33,7 @@ import { readMockBearer } from './jwt'
 // URLs here (the real service stores them under /api/core/media/banners/…); activity files are
 // streamed only through GET …/activities/{id}/file.
 
-interface MockCourse {
+export interface MockCourse {
   about: string
   code: string
   startsOn: string | null
@@ -257,8 +258,9 @@ function newActivity(
     place: kind === 'meeting' ? (values.place ?? '') : null,
     file: null,
     dueAt: kind === 'assignment' ? (values.dueAt ?? null) : null,
-    maxPoints: kind === 'assignment' ? (values.maxPoints ?? null) : null,
+    maxPoints: kind === 'assignment' ? (values.maxPoints ?? null) : kind === 'quiz' ? 0 : null,
     lateAllowed: kind === 'assignment' ? (values.lateAllowed ?? false) : null,
+    quiz: kind === 'quiz' ? NEW_QUIZ_INFO : null,
     myResult: null,
     submissionCounts: null,
     createdAt: at,
@@ -482,7 +484,7 @@ export const courseHandlers = [
       if (hasErrors(errors)) return invalid(errors)
       const activity = storeFile(newActivity(section.id, 'file', values, hidden), file as File)
       section.activities.push(activity)
-      return HttpResponse.json(activity, { status: 201 })
+      return HttpResponse.json(shown(caller, activity), { status: 201 })
     }
 
     const body = (await readJson(request)) ?? {}
@@ -565,7 +567,7 @@ export const courseHandlers = [
     if (error !== undefined) return invalid({ file: error })
     const updated = storeFile(found.activity, file as File)
     found.section.activities[found.index] = updated
-    return HttpResponse.json(updated)
+    return HttpResponse.json(shown(caller, updated))
   }),
 
   http.get(`${BASE}/activities/:activityId/file`, async ({ request, params }) => {
@@ -718,6 +720,7 @@ function seed() {
     dueAt: null,
     maxPoints: null,
     lateAllowed: null,
+    quiz: null,
     myResult: null,
     submissionCounts: null,
     createdAt: created,
