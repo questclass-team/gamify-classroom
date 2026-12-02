@@ -8,6 +8,7 @@ import { meetingWhen } from './courseDates'
 import { GripIcon, TrashIcon } from './courseIcons'
 import { KindTile } from './CourseParts'
 import { activityHref } from './courseState'
+import { AssignmentRowStatus } from './assignment/AssignmentStatus'
 import { useDragReorder } from './useDragReorder'
 
 /** What a handle of a reorderable row needs (from useDragReorder). */
@@ -48,6 +49,8 @@ function detailOf(activity: CourseActivity): string | null {
       } catch {
         return null
       }
+    case 'assignment':
+      return activity.dueAt === null ? null : `Termin: ${meetingWhen(activity.dueAt, null)}`
     case 'page':
       return null
   }
@@ -76,7 +79,7 @@ function ActivityRow({
   actions: SectionActions
 }) {
   const detail = detailOf(activity)
-  const dated = activity.kind === 'meeting' && detail !== null
+  const dated = (activity.kind === 'meeting' || activity.kind === 'assignment') && detail !== null
   return (
     <li
       data-row={activity.id}
@@ -121,6 +124,7 @@ function ActivityRow({
       </div>
       {dated && <span className="blask-act-due--col blask-num">{detail}</span>}
       <div className="blask-act-status">
+        {!editing && activity.kind === 'assignment' && <AssignmentRowStatus activity={activity} />}
         {editing && (
           <span className="flex items-center">
             <button

@@ -79,6 +79,7 @@ import {
 } from './data'
 import { createMockToken, readMockBearer } from './jwt'
 import { courseHandlers, mockCourseBanner } from './course'
+import { assignmentHandlers } from './assignments'
 import { mockGroupRules } from './rules'
 import { importUsersFromCsv } from './userImport'
 
@@ -866,6 +867,7 @@ export const handlers = [
   }),
 
   ...courseHandlers,
+  ...assignmentHandlers,
 ]
 
 /** The shop's student checks: a student token (401/403 otherwise) and membership (404). */

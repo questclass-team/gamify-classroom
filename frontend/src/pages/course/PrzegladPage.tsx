@@ -509,8 +509,11 @@ function Przeglad({ course, outlet }: { course: Course; outlet: CourseOutlet }) 
             ) : (
               <p>
                 „{removal?.activity.title}” zniknie z kursu
-                {removal?.activity.kind === 'file' ? ' razem z plikiem' : ''}. Tego nie da się
-                cofnąć.
+                {removal?.activity.kind === 'file' ? ' razem z plikiem' : ''}
+                {removal?.activity.kind === 'assignment'
+                  ? ' razem z oddanymi pracami i ocenami'
+                  : ''}
+                . Tego nie da się cofnąć.
               </p>
             )}
           </BlaskConfirmDialog>
