@@ -53,8 +53,9 @@ docker compose up --build --wait && infra/smoke-test.sh
 ## End-to-end tests
 
 [`e2e/`](../e2e) holds pytest scenarios that use the running stack through nginx, like the browser does: the
-teacher awards points and creates a bonus, the student sees the same balance and history, and teachers, students
-outside the group and the admin are kept out of a group by the real core. Each run imports the test accounts
+teacher awards points and creates a bonus, the student buys it and the teacher marks it redeemed, balance and
+history stay the same on both sides, and teachers, students outside the group and the admin are kept out of a group
+by the real core. Each run imports the test accounts
 (repeating the import changes nothing), creates its own group and archives it afterwards, so it can be repeated on
 the same database. CI runs it right after the smoke test.
 
