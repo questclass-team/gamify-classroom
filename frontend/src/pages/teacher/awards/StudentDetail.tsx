@@ -32,7 +32,8 @@ interface StudentDetailProps {
   /** Text of the last revocation for this student, shown above the badges. */
   revoked: string | null
   onRetry: () => void
-  onRevoke: (award: BadgeAward) => void
+  /** Without it badges cannot be revoked (an archived group). */
+  onRevoke?: (award: BadgeAward) => void
 }
 
 /** One student's balance, rank progress, active badges (with revoke) and award history. */
@@ -113,15 +114,17 @@ export function StudentDetail({
                           od {dateFormat.format(new Date(award.createdAt))}
                         </span>
                       </span>
-                      <button
-                        type="button"
-                        className="blask-btn blask-btn-sm blask-btn-quiet"
-                        aria-label={`Cofnij odznakę „${award.badge.name}”: ${student.displayName}`}
-                        onClick={() => onRevoke(award)}
-                      >
-                        <UndoIcon className="size-3.5" />
-                        Cofnij
-                      </button>
+                      {onRevoke !== undefined && (
+                        <button
+                          type="button"
+                          className="blask-btn blask-btn-sm blask-btn-quiet"
+                          aria-label={`Cofnij odznakę „${award.badge.name}”: ${student.displayName}`}
+                          onClick={() => onRevoke(award)}
+                        >
+                          <UndoIcon className="size-3.5" />
+                          Cofnij
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>
