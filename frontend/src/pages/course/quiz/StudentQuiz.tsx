@@ -21,6 +21,7 @@ import { useShell } from '../../../layout/shellContext'
 import { useScrollTo } from '../../../lib/lenis'
 import { longDateTime, meetingWhen, timeLabel } from '../courseDates'
 import { ClockIcon, QuizIcon } from '../courseIcons'
+import { putActivity, useCourseOutlet } from '../courseState'
 import { ScoreLine } from '../assignment/ScoreLine'
 import { GRADING_LABEL } from './quizForm'
 import { Navigator, QuizFacts, QuizPanel, ReviewDoc, type QuestionState } from './QuizParts'
@@ -60,6 +61,7 @@ function quizError(error: unknown): string {
 
 export function StudentQuiz({ activity }: { activity: CourseActivity }) {
   const { notify } = useShell()
+  const outlet = useCourseOutlet()
   const scrollTo = useScrollTo()
   const rootRef = useRef<HTMLDivElement>(null)
   const load = useCallback((signal: AbortSignal) => fetchMyQuiz(activity.id, signal), [activity.id])
@@ -109,6 +111,17 @@ export function StudentQuiz({ activity }: { activity: CourseActivity }) {
           onSubmitted={(next) => {
             update(() => next)
             const done = next.attempts.find((item) => item.id === view.sheet.attempt.id)
+            // Przegląd shows the score in the quiz's row too.
+            outlet.update((course) =>
+              putActivity(course, {
+                ...activity,
+                myResult: {
+                  status: next.score === null ? 'none' : 'graded',
+                  points: next.score,
+                  gradedAt: done?.submittedAt ?? null,
+                },
+              }),
+            )
             notify(
               `Oddano podejście ${view.sheet.attempt.number}: ${formatPoints(done?.points ?? 0)} / ${formatPoints(next.maxPoints)} pkt.`,
             )
