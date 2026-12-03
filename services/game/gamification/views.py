@@ -1,10 +1,15 @@
 from uuid import UUID
 
+from django.http import HttpResponse
+from django.utils.http import content_disposition_header
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import APIException, NotFound, ValidationError
+from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.permissions import BasePermission, IsAuthenticated
+from rest_framework.renderers import JSONRenderer
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -13,10 +18,12 @@ from common.core_client import (
     CoreClient,
     CoreGroupNotFound,
     CoreUnavailable,
+    GroupDetails,
     RosterMember,
 )
 from common.permissions import IsStudent, IsTeacher, IsTeacherOrStudent
 
+from .exports import build_students_csv, export_filename
 from .models import GroupGameConfiguration
 from .serializers import (
     AwardBadgeSerializer,
@@ -146,6 +153,16 @@ def find_calling_student(request: Request, roster: list[RosterMember]) -> Roster
 def config_response(configuration: GroupGameConfiguration) -> Response:
     serializer = GroupGameConfigSerializer(configuration)
     return Response(serializer.data)
+
+
+def get_group_details(request: Request, group_id: UUID) -> GroupDetails:
+    authorization = request.headers.get("Authorization", "")
+    try:
+        return CoreClient().get_group_details(group_id, authorization)
+    except CoreGroupNotFound as exc:
+        raise NotFound("Group not found.") from exc
+    except CoreUnavailable as exc:
+        raise CoreServiceUnavailable from exc
 
 
 class GroupGameConfigView(APIView):
@@ -682,3 +699,53 @@ class PurchaseRedeemView(APIView):
         except PurchaseNotFoundError as exc:
             raise NotFound("Purchase not found.") from exc
         return Response(GroupPurchaseSerializer(purchase).data)
+
+
+class CSVDownloadNegotiation(DefaultContentNegotiation):
+    def select_renderer(self, request, renderers, format_suffix=None):
+        # The view returns an HttpResponse for CSV; DRF renders errors as JSON.
+        renderer = renderers[0]
+        return renderer, renderer.media_type
+
+
+class GroupStudentsExportView(APIView):
+    permission_classes = (IsAuthenticated, IsTeacher)
+    renderer_classes = (JSONRenderer,)
+    content_negotiation_class = CSVDownloadNegotiation
+    download_media_type = "application/octet-stream"
+
+    @extend_schema(
+        summary="Export group students as CSV",
+        description=(
+            "Downloads the students of an owned group in points-ranking order. "
+            "Available to the owning teacher for both active and archived groups."
+        ),
+        responses={
+            (200, "application/octet-stream"): OpenApiTypes.BINARY,
+            (200, "text/csv"): OpenApiTypes.BINARY,
+            401: None,
+            403: None,
+            404: None,
+            503: None,
+        },
+    )
+    def get(self, request: Request, group_id: UUID) -> HttpResponse:
+        group = get_group_details(request, group_id)
+        roster = get_group_roster(request, group_id) if group.students else []
+        content = build_students_csv(group_id=group_id, group=group, roster=roster)
+        filename = export_filename(group.name, "studenci")
+        # Swagger reads text responses through Response.text(), which discards the BOM.
+        media_type = (
+            request.get_preferred_type((self.download_media_type, "text/csv"))
+            or self.download_media_type
+        )
+
+        return HttpResponse(
+            content,
+            content_type="text/csv; charset=utf-8"
+            if media_type == "text/csv"
+            else media_type,
+            headers={
+                "Content-Disposition": content_disposition_header(True, filename),
+            },
+        )

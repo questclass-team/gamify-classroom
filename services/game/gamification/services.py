@@ -401,32 +401,37 @@ def get_student_group_state(
     }
 
 
-def get_group_ranking(
+class RankedStudent(TypedDict):
+    student_id: str
+    position: int
+    nickname: str | None
+    avatar: str | None
+    balance: int
+    rank: Rank | None
+    badge_count: int
+
+
+def build_ranking_entries(
     *,
     group_id: UUID,
     roster: list[RosterMember],
+    ranks: list[Rank],
     by: str,
-    viewer_id: str | None,
-) -> dict[str, object]:
-    """Rank every roster member; the number of queries does not depend on its size.
-
-    Entries carry only the nickname and avatar, never the student ID (NFR-03). ``viewer_id`` is
-    the calling student's ID, or ``None`` for a teacher.
-    """
-    configuration = get_group_game_config(group_id=group_id)
-    ranks = list(configuration.ranks.order_by("threshold", "id"))
+) -> list[RankedStudent]:
     balances = dict(
         StudentProgress.objects.filter(group_id=str(group_id)).values_list(
-            "student_id", "balance"
-        )
+            "student_id",
+            "balance",
+        ),
     )
     badge_counts = dict(
         BadgeAward.objects.filter(
-            badge__group_id=str(group_id), revoked_at__isnull=True
+            badge__group_id=str(group_id),
+            revoked_at__isnull=True,
         )
         .values("student_id")
         .annotate(count=Count("id"))
-        .values_list("student_id", "count")
+        .values_list("student_id", "count"),
     )
 
     rows = [
@@ -451,25 +456,52 @@ def get_group_ranking(
             row["nickname"] is None,
             (row["nickname"] or "").casefold(),
             row["student_id"],
-        )
+        ),
     )
 
-    entries = []
+    entries: list[RankedStudent] = []
     position = 0
     for index, row in enumerate(rows):
         if index == 0 or row[primary] != rows[index - 1][primary]:
             position = index + 1
         entries.append(
             {
+                "student_id": row["student_id"],
                 "position": position,
                 "nickname": row["nickname"],
                 "avatar": row["avatar"],
                 "balance": row["balance"],
                 "rank": _rank_for_balance(ranks, row["balance"]),
                 "badge_count": row["badge_count"],
-                "is_me": viewer_id is not None and row["student_id"] == viewer_id,
-            }
+            },
         )
+
+    return entries
+
+
+def get_group_ranking(
+    *,
+    group_id: UUID,
+    roster: list[RosterMember],
+    by: str,
+    viewer_id: str | None,
+) -> dict[str, object]:
+    configuration = get_group_game_config(group_id=group_id)
+    ranks = list(configuration.ranks.order_by("threshold", "id"))
+    ranked_students = build_ranking_entries(
+        group_id=group_id,
+        roster=roster,
+        ranks=ranks,
+        by=by,
+    )
+
+    entries = []
+    for student in ranked_students:
+        entry = {
+            field: value for field, value in student.items() if field != "student_id"
+        }
+        entry["is_me"] = student["student_id"] == viewer_id
+        entries.append(entry)
 
     return {
         "group_id": group_id,
