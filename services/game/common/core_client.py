@@ -21,6 +21,19 @@ class RosterMember:
     avatar: str | None
 
 
+@dataclass(frozen=True)
+class GroupStudent:
+    student_id: str
+    login: str
+    display_name: str
+
+
+@dataclass(frozen=True)
+class GroupDetails:
+    name: str
+    students: list[GroupStudent]
+
+
 class CoreClient:
     def _get_group(
         self,
@@ -131,3 +144,52 @@ class CoreClient:
             for student in students
         ):
             raise CoreGroupNotFound
+
+    def get_group_details(
+        self,
+        group_id: UUID,
+        authorization: str,
+    ) -> GroupDetails:
+        response = self._get_group(group_id=group_id, authorization=authorization)
+        try:
+            group = response.json()
+        except ValueError as exc:
+            raise CoreUnavailable from exc
+
+        if not isinstance(group, dict):
+            raise CoreUnavailable
+
+        name = group.get("name")
+        members = group.get("students")
+        if not isinstance(name, str) or not isinstance(members, list):
+            raise CoreUnavailable
+
+        students = []
+        for member in members:
+            if not isinstance(member, dict):
+                raise CoreUnavailable
+
+            student_id = member.get("id")
+            login = member.get("login")
+            display_name = member.get("displayName")
+            if (
+                not isinstance(student_id, str)
+                or not isinstance(login, str)
+                or not isinstance(display_name, str)
+            ):
+                raise CoreUnavailable
+
+            try:
+                student_id = str(UUID(student_id))
+            except ValueError as exc:
+                raise CoreUnavailable from exc
+
+            students.append(
+                GroupStudent(
+                    student_id=student_id,
+                    login=login,
+                    display_name=display_name,
+                ),
+            )
+
+        return GroupDetails(name=name, students=students)
