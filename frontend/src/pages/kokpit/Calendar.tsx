@@ -209,6 +209,11 @@ export function Calendar({
                 </Button>
               </div>
             )}
+            {loading === 'unavailable' && (
+              <p className="mt-3 text-sm text-blask-graphite">
+                Terminy z grup pojawią się w kalendarzu, gdy serwer zacznie obsługiwać Kokpit.
+              </p>
+            )}
             {monthEmpty && (
               <p className="mt-3 text-sm text-blask-graphite">
                 Brak wydarzeń w tym miesiącu{group === 'all' ? '' : ' w wybranej grupie'}.
