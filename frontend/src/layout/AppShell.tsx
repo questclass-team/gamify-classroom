@@ -25,9 +25,12 @@ import { AccountMenu } from './AccountMenu'
 import { ShellContext, useShell, type ShellValue } from './shellContext'
 import { StudentProfileContext, type StudentProfileValue } from './studentProfile'
 
-/** The app links of each role; a link stays lit on the pages below it. */
-const NAV: Record<Role, { to: string; label: string }[]> = {
-  admin: [{ to: '/admin', label: 'Import kont' }],
+/** The app links of each role; a link stays lit on the pages below it unless `end` is set. */
+const NAV: Record<Role, { to: string; label: string; end?: boolean }[]> = {
+  admin: [
+    { to: '/admin', label: 'Import kont', end: true },
+    { to: '/admin/role', label: 'Role' },
+  ],
   teacher: [{ to: '/teacher', label: 'Moje grupy' }],
   student: [{ to: '/student', label: 'Moje grupy' }],
 }
@@ -126,7 +129,7 @@ function ShellFrame({
     <ul className="flex items-center gap-1">
       {NAV[user.role].map((item) => (
         <li key={item.to} className="flex-none">
-          <NavLink to={item.to} className="blask-navlink">
+          <NavLink to={item.to} end={item.end} className="blask-navlink">
             {item.label}
           </NavLink>
         </li>
