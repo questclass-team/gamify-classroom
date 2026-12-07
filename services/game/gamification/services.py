@@ -334,7 +334,7 @@ RANKING_BY_BADGES = "badges"
 RANKING_CRITERIA = (RANKING_BY_POINTS, RANKING_BY_BADGES)
 
 
-def _rank_for_balance(ranks: list[Rank], balance: int) -> Rank | None:
+def rank_for_balance(ranks: list[Rank], balance: int) -> Rank | None:
     """Highest rank reached; ``ranks`` must be sorted by threshold ascending."""
     reached = [rank for rank in ranks if rank.threshold <= balance]
     return reached[-1] if reached else None
@@ -394,7 +394,7 @@ def get_student_group_state(
         "currency_name": configuration.currency_name,
         "currency_icon_url": _currency_icon_url(configuration),
         "balance": balance,
-        "rank": _rank_for_balance(ranks, balance),
+        "rank": rank_for_balance(ranks, balance),
         "next_rank": _next_rank_for_balance(ranks, balance),
         "badges": list_student_badges(group_id=group_id, student_id=student_id),
         "rewards": get_reward_history(group_id=group_id, student_id=student_id),
@@ -471,7 +471,7 @@ def build_ranking_entries(
                 "nickname": row["nickname"],
                 "avatar": row["avatar"],
                 "balance": row["balance"],
-                "rank": _rank_for_balance(ranks, row["balance"]),
+                "rank": rank_for_balance(ranks, row["balance"]),
                 "badge_count": row["badge_count"],
             },
         )

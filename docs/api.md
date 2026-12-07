@@ -632,6 +632,28 @@ interpreted as a spreadsheet formula is prefixed with an apostrophe.
 Errors are JSON: `401` for a missing or invalid JWT, `403` for a student or administrator,
 `404` for a missing or foreign group, and `503` if Core is unavailable or returns unexpected data.
 
+### Group grading CSV export
+
+`GET /api/game/groups/{groupId}/export/grading.csv` downloads the grading benefits of the students
+currently in the group. It has the same teacher-only access, error responses and encoding as
+`students.csv`, including for archived groups. The attachment is named
+`<group-slug>-zaliczenie-<YYYY-MM-DD>.csv`.
+
+```csv
+Login;Imię i nazwisko;Rodzaj;Nazwa;Na zaliczeniu;Realizacja bonusu
+akowalska;Anna Kowalska;Ranga;Giermek;Zwolnienie z kartkówki;
+akowalska;Anna Kowalska;Odznaka;Pomocna dłoń;Jedna aktywność;
+akowalska;Anna Kowalska;Bonus;Dodatkowa próba;Jedna poprawa;czeka
+```
+
+In Core's group-member order, each student gets one row for their current rank, one for each
+active badge and one for each bonus purchase. Badges and purchases are oldest first within their
+type. `Na zaliczeniu` is the current consequence from the group's rules and can be empty.
+A purchase keeps its original bonus name and is included even if the offer has since been archived.
+`Realizacja bonusu` contains `czeka` or the redemption date (`YYYY-MM-DD`, using the application's
+time zone). It is empty for ranks and badges. A student without any of these elements has no row;
+if there are no rows, the response contains only the header.
+
 ## Local API documentation
 
 After starting Docker Compose, open:

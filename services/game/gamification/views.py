@@ -23,7 +23,7 @@ from common.core_client import (
 )
 from common.permissions import IsStudent, IsTeacher, IsTeacherOrStudent
 
-from .exports import build_students_csv, export_filename
+from .exports import build_grading_csv, build_students_csv, export_filename
 from .models import GroupGameConfiguration
 from .serializers import (
     AwardBadgeSerializer,
@@ -708,11 +708,23 @@ class CSVDownloadNegotiation(DefaultContentNegotiation):
         return renderer, renderer.media_type
 
 
+def csv_download(request: Request, content: bytes, filename: str) -> HttpResponse:
+    # Swagger reads text responses through Response.text(), which discards the BOM.
+    binary_type = "application/octet-stream"
+    media_type = request.get_preferred_type((binary_type, "text/csv")) or binary_type
+    return HttpResponse(
+        content,
+        content_type="text/csv; charset=utf-8"
+        if media_type == "text/csv"
+        else media_type,
+        headers={"Content-Disposition": content_disposition_header(True, filename)},
+    )
+
+
 class GroupStudentsExportView(APIView):
     permission_classes = (IsAuthenticated, IsTeacher)
     renderer_classes = (JSONRenderer,)
     content_negotiation_class = CSVDownloadNegotiation
-    download_media_type = "application/octet-stream"
 
     @extend_schema(
         summary="Export group students as CSV",
@@ -734,18 +746,26 @@ class GroupStudentsExportView(APIView):
         roster = get_group_roster(request, group_id) if group.students else []
         content = build_students_csv(group_id=group_id, group=group, roster=roster)
         filename = export_filename(group.name, "studenci")
-        # Swagger reads text responses through Response.text(), which discards the BOM.
-        media_type = (
-            request.get_preferred_type((self.download_media_type, "text/csv"))
-            or self.download_media_type
-        )
+        return csv_download(request, content, filename)
 
-        return HttpResponse(
-            content,
-            content_type="text/csv; charset=utf-8"
-            if media_type == "text/csv"
-            else media_type,
-            headers={
-                "Content-Disposition": content_disposition_header(True, filename),
-            },
-        )
+
+class GroupGradingExportView(APIView):
+    permission_classes = (IsAuthenticated, IsTeacher)
+    renderer_classes = (JSONRenderer,)
+    content_negotiation_class = CSVDownloadNegotiation
+
+    @extend_schema(
+        summary="Export group grading benefits as CSV",
+        responses={
+            (200, "application/octet-stream"): OpenApiTypes.BINARY,
+            (200, "text/csv"): OpenApiTypes.BINARY,
+            401: None,
+            403: None,
+            404: None,
+            503: None,
+        },
+    )
+    def get(self, request: Request, group_id: UUID) -> HttpResponse:
+        group = get_group_details(request, group_id)
+        content = build_grading_csv(group_id=group_id, group=group)
+        return csv_download(request, content, export_filename(group.name, "zaliczenie"))
