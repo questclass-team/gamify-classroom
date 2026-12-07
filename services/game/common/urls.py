@@ -11,6 +11,7 @@ from gamification.views import (
     GroupPurchasesView,
     GroupRankingView,
     GroupRulesView,
+    GroupStudentsExportView,
     MyPurchasesView,
     PurchaseRedeemView,
     StudentBadgeAwardDetailView,
@@ -111,5 +112,10 @@ urlpatterns = [
         "groups/<uuid:group_id>/rules",
         GroupRulesView.as_view(),
         name="group-rules",
+    ),
+    path(
+        "groups/<uuid:group_id>/export/students.csv",
+        GroupStudentsExportView.as_view(),
+        name="group-students-export",
     ),
 ]

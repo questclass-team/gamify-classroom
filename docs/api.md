@@ -606,6 +606,32 @@ is empty. An empty note is returned as `""`; consequences are explanatory text, 
 Returns `200`, `401` without a valid JWT, `403` for an admin, `404` for a missing group or a caller outside the
 group, and `503` when Core is unavailable.
 
+### Group students CSV export
+
+`GET /api/game/groups/{groupId}/export/students.csv` downloads one row per student in the group,
+in points-ranking order. Only the teacher who owns the group can download the file, including for
+an archived group. Game uses Core for group ownership, the class list, logins, names and nicknames,
+and uses Game data for balances, ranks and active badge counts.
+
+The response is `200 OK` with a `Content-Disposition` attachment named
+`<group-slug>-studenci-<YYYY-MM-DD>.csv`, for example `algorytmy-studenci-2026-12-02.csv`.
+The default content type is `application/octet-stream` so that Swagger downloads the original bytes with the BOM.
+Clients can send `Accept: text/csv` to receive `text/csv; charset=utf-8`. Either way, the file is UTF-8 with a BOM
+and uses `;` as the separator:
+
+```csv
+Login;Imię i nazwisko;Nick;Saldo;Ranga;Liczba odznak;Miejsce w rankingu
+akowalska;Anna Kowalska;Cichy Lis;120;Giermek;2;1
+```
+
+Missing nicknames and ranks are empty cells. Students without recorded points have balance `0`
+and can still have a rank with threshold `0`. Revoked badges are excluded. Equal balances share
+a position (for example `1, 1, 3`). An empty group returns only the header. Text that could be
+interpreted as a spreadsheet formula is prefixed with an apostrophe.
+
+Errors are JSON: `401` for a missing or invalid JWT, `403` for a student or administrator,
+`404` for a missing or foreign group, and `503` if Core is unavailable or returns unexpected data.
+
 ## Local API documentation
 
 After starting Docker Compose, open:
