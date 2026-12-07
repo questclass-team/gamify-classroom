@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
+import { isNotAvailable } from '../../../api/client'
 import { apiErrorMessage } from '../../../api/errorMessage'
 import {
   fetchMyGrades,
@@ -12,7 +13,7 @@ import { useApiData } from '../../../api/useApiData'
 import { BlaskNotice } from '../../../components/blask/BlaskNotice'
 import { Button } from '../../../components/blask/Button'
 import { ChevronIcon } from '../../../components/blask/icons'
-import { LoadingState, Skeleton } from '../../../components/blask/States'
+import { EmptyState, LoadingState, Skeleton } from '../../../components/blask/States'
 import { plural } from '../../../format'
 import { meetingWhen, shortDate } from '../courseDates'
 import { KindTile } from '../CourseParts'
@@ -41,6 +42,12 @@ export function MyGradesPage() {
           <Skeleton className="h-12 w-full" />
         </div>
       </LoadingState>
+    )
+  if (state.status === 'error' && isNotAvailable(state.error))
+    return (
+      <EmptyState title="Oceny nie są jeszcze dostępne">
+        <p>Twoje oceny pojawią się tutaj, gdy serwer zacznie obsługiwać dziennik ocen.</p>
+      </EmptyState>
     )
   if (state.status === 'error')
     return (

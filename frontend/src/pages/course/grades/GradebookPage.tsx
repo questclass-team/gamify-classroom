@@ -7,6 +7,7 @@ import {
   type KeyboardEvent,
 } from 'react'
 import { Link } from 'react-router'
+import { isNotAvailable } from '../../../api/client'
 import { apiErrorMessage } from '../../../api/errorMessage'
 import {
   downloadGradesCsv,
@@ -19,7 +20,7 @@ import { useApiData } from '../../../api/useApiData'
 import { BlaskNotice } from '../../../components/blask/BlaskNotice'
 import { Button } from '../../../components/blask/Button'
 import { SelectField, TextField } from '../../../components/blask/Field'
-import { LoadingState, Skeleton } from '../../../components/blask/States'
+import { EmptyState, LoadingState, Skeleton } from '../../../components/blask/States'
 import { plural } from '../../../format'
 import { useShell } from '../../../layout/shellContext'
 import { isoDay } from '../courseDates'
@@ -64,6 +65,12 @@ export function GradebookPage() {
           <Skeleton className="h-10 w-full" />
         </div>
       </LoadingState>
+    )
+  if (state.status === 'error' && isNotAvailable(state.error))
+    return (
+      <EmptyState title="Dziennik ocen nie jest jeszcze dostępny">
+        <p>Oceny pojawią się tutaj, gdy serwer zacznie obsługiwać dziennik ocen.</p>
+      </EmptyState>
     )
   if (state.status === 'error')
     return (
