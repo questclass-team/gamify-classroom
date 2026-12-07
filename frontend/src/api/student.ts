@@ -1,4 +1,5 @@
 import { apiRequest } from './client'
+import { withBanner } from './groups'
 import type {
   AvatarKey,
   GroupRanking,
@@ -29,8 +30,9 @@ export function saveAvatar(avatar: AvatarKey | null): Promise<StudentProfile> {
   })
 }
 
-export function fetchMyGroups(signal?: AbortSignal): Promise<MyGroup[]> {
-  return apiRequest<MyGroup[]>('/api/core/me/groups', { signal })
+export async function fetchMyGroups(signal?: AbortSignal): Promise<MyGroup[]> {
+  const groups = await apiRequest<MyGroup[]>('/api/core/me/groups', { signal })
+  return groups.map(withBanner)
 }
 
 // ---- game: the student's state in a group and the group ranking ----

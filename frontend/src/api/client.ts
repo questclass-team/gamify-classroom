@@ -14,6 +14,16 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * True when the server does not offer the endpoint yet: 404, 405 or 501 on the first load of a part
+ * whose backend has not shipped (the course before SCRUM-42, …). The page then says the part is not
+ * available yet instead of showing an error. Use it only where the parent (the group) is known to
+ * exist, so a 404 cannot mean a missing group.
+ */
+export function isNotAvailable(error: unknown): boolean {
+  return error instanceof ApiError && [404, 405, 501].includes(error.status)
+}
+
 let unauthorizedHandler: (() => void) | null = null
 
 /** Called when an authenticated request gets 401 and the session cannot be refreshed. */
@@ -37,13 +47,25 @@ interface RequestOptions {
  * HttpOnly refresh cookie) and is repeated; only when that fails is the user logged out.
  */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await request(path, options, 'application/json')
+  if (response.status === 204) return undefined as T
+  return (await response.json()) as T
+}
+
+/** Like `apiRequest`, for a file the API streams (Bearer included): the body as a Blob. */
+export async function apiBlob(path: string, options: RequestOptions = {}): Promise<Blob> {
+  const response = await request(path, options, '*/*')
+  return response.blob()
+}
+
+async function request(path: string, options: RequestOptions, accept: string): Promise<Response> {
   const { auth = true } = options
 
-  let response = await send(path, options, auth ? readToken() : null)
+  let response = await send(path, options, auth ? readToken() : null, accept)
 
   if (response.status === 401 && auth) {
     const session = await refreshSession()
-    if (session !== null) response = await send(path, options, session.accessToken)
+    if (session !== null) response = await send(path, options, session.accessToken, accept)
   }
 
   if (!response.ok) {
@@ -55,9 +77,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       problem?.detail ?? problem?.title ?? `HTTP ${response.status}`,
     )
   }
-
-  if (response.status === 204) return undefined as T
-  return (await response.json()) as T
+  return response
 }
 
 let refreshInFlight: Promise<RefreshResponse | null> | null = null
@@ -94,9 +114,10 @@ async function send(
   path: string,
   options: RequestOptions,
   token: string | null,
+  accept: string,
 ): Promise<Response> {
   const { method = 'GET', json, formData, signal } = options
-  const headers = new Headers({ Accept: 'application/json' })
+  const headers = new Headers({ Accept: accept })
   if (json !== undefined) headers.set('Content-Type', 'application/json')
   if (token !== null) headers.set('Authorization', `Bearer ${token}`)
 

@@ -9,12 +9,12 @@ import { BlaskNotice } from '../../components/blask/BlaskNotice'
 import { Button } from '../../components/blask/Button'
 import { Dialog } from '../../components/blask/Dialog'
 import { TextField } from '../../components/blask/Field'
-import { GroupCover } from '../../components/blask/GroupCover'
 import { ChevronIcon, PlusIcon } from '../../components/blask/icons'
 import { PageHeader } from '../../components/blask/PageHeader'
 import { EmptyState, LoadingState, Skeleton } from '../../components/blask/States'
 import { dateFormat, plural } from '../../format'
 import { useShell } from '../../layout/shellContext'
+import { CourseBanner } from '../course/banner/CourseBanner'
 import { groupNameError, groupSaveError } from './groupName'
 
 const CARD_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,18.75rem),1fr))] gap-5'
@@ -208,8 +208,10 @@ function GroupCard({ group, headingLevel = 2 }: { group: GroupSummary; headingLe
   const Heading = headingLevel === 3 ? 'h3' : 'h2'
   return (
     <article className="blask-panel blask-group-card relative flex w-full flex-col">
-      <GroupCover
+      <CourseBanner
+        banner={group.banner}
         seed={group.id}
+        aspect={2.5}
         className={`aspect-[5/2] w-full [clip-path:inset(0_round_15px_15px_0_0)] ${archived ? 'opacity-60 grayscale' : ''}`}
       />
       <div className="flex flex-1 flex-col gap-2 p-5">
