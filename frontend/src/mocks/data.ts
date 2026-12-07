@@ -6,6 +6,8 @@ export interface MockGroup {
   teacherId: string
   members: { studentId: string; addedAt: string }[]
   createdAt: string
+  /** Set once by POST /groups/{id}/archive; the group is read-only from then on. */
+  archivedAt: string | null
 }
 
 /** Fake LDAP password accepted for every mock account. */
@@ -64,7 +66,7 @@ export const mockAvatars = new Map<string, AvatarKey | null>([
 /** Valid in LDAP but never imported: login must be rejected with 403. */
 export const mockLdapOnlyLogins = ['nowy']
 
-/** Groups of `nauczyciel` plus one of another teacher, which `nauczyciel` must never see. */
+/** Groups of `nauczyciel` (g-4 archived) plus one of another teacher, which `nauczyciel` must never see. */
 export const mockGroups: MockGroup[] = [
   {
     id: 'g-1',
@@ -80,6 +82,7 @@ export const mockGroups: MockGroup[] = [
       { studentId: 'u-student8', addedAt: '2026-10-13T09:30:00Z' },
     ],
     createdAt: '2026-10-06T08:00:00Z',
+    archivedAt: null,
   },
   {
     id: 'g-2',
@@ -87,6 +90,7 @@ export const mockGroups: MockGroup[] = [
     teacherId: 'u-teacher',
     members: [{ studentId: 'u-student3', addedAt: '2026-10-08T10:35:00Z' }],
     createdAt: '2026-10-08T10:30:00Z',
+    archivedAt: null,
   },
   {
     id: 'g-3',
@@ -98,6 +102,19 @@ export const mockGroups: MockGroup[] = [
       { studentId: 'u-student7', addedAt: '2026-10-07T12:12:00Z' },
     ],
     createdAt: '2026-10-07T12:00:00Z',
+    archivedAt: null,
+  },
+  {
+    id: 'g-4',
+    name: 'Algorytmy i struktury danych – lato 2026',
+    teacherId: 'u-teacher',
+    members: [
+      { studentId: 'u-student', addedAt: '2026-02-23T08:05:00Z' },
+      { studentId: 'u-student2', addedAt: '2026-02-23T08:06:00Z' },
+      { studentId: 'u-student4', addedAt: '2026-02-23T08:07:00Z' },
+    ],
+    createdAt: '2026-02-23T08:00:00Z',
+    archivedAt: '2026-07-03T14:00:00Z',
   },
 ]
 
@@ -212,6 +229,38 @@ export const mockRewards: MockReward[] = [
     reason,
     awardedBy: 'u-teacher2',
     createdAt: `${at}T13:20:00Z`,
+  })),
+  // The archived g-4 keeps its history: still readable, nothing new can be added in the UI.
+  ...[
+    {
+      id: 17,
+      studentId: 'u-student',
+      points: 60,
+      reason: 'Kolokwium: drzewa BST',
+      at: '2026-04-14',
+    },
+    {
+      id: 18,
+      studentId: 'u-student2',
+      points: 45,
+      reason: 'Kolokwium: drzewa BST',
+      at: '2026-04-14',
+    },
+    {
+      id: 19,
+      studentId: 'u-student',
+      points: 30,
+      reason: 'Projekt: kopiec binarny',
+      at: '2026-06-02',
+    },
+  ].map(({ id, studentId, points, reason, at }) => ({
+    id,
+    groupId: 'g-4',
+    studentId,
+    points,
+    reason,
+    awardedBy: 'u-teacher',
+    createdAt: `${at}T10:00:00Z`,
   })),
 ]
 
@@ -363,6 +412,15 @@ export const mockBonuses: MockBonus[] = [
     '2026-11-05T12:00:00Z',
   ),
   bonus(9, 'g-3', 'Konsultacja projektu poza dyżurem', '', 0, null, '2026-11-05T12:01:00Z'),
+  bonus(
+    10,
+    'g-4',
+    'Dodatkowy termin projektu',
+    'Tydzień więcej na oddanie projektu.',
+    40,
+    1,
+    '2026-03-02T10:00:00Z',
+  ),
 ]
 
 export interface MockPurchase {
@@ -418,6 +476,16 @@ export const mockPurchases: MockPurchase[] = [
     price: 40,
     purchasedAt: '2026-11-18T11:05:00Z',
     redeemedAt: '2026-11-19T10:30:00Z',
+  },
+  {
+    id: 5,
+    groupId: 'g-4',
+    studentId: 'u-student',
+    bonusId: 10,
+    bonusName: 'Dodatkowy termin projektu',
+    price: 40,
+    purchasedAt: '2026-05-20T09:00:00Z',
+    redeemedAt: '2026-06-02T10:05:00Z',
   },
 ]
 

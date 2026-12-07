@@ -78,13 +78,18 @@ export interface UserImportReport {
 
 export const GROUP_NAME_MAX_LENGTH = 100
 
-/** Item of GET /api/core/groups: only groups owned by the calling teacher. */
+/**
+ * Item of GET /api/core/groups: only groups owned by the calling teacher, active ones by default,
+ * only archived ones with `?archived=true`.
+ */
 export interface GroupSummary {
   id: string
   name: string
   studentCount: number
   /** ISO 8601 timestamp. */
   createdAt: string
+  /** ISO 8601 timestamp of archiving; null while the group is active. */
+  archivedAt: string | null
 }
 
 /**
@@ -108,13 +113,15 @@ export interface GroupStudent extends StudentSummary {
 }
 
 /**
- * GET /api/core/groups/{groupId} -> GroupDetail.
+ * GET /api/core/groups/{groupId} -> GroupDetail, archived groups too.
  * 404 when the group does not exist or belongs to another teacher.
  */
 export interface GroupDetail {
   id: string
   name: string
   createdAt: string
+  /** ISO 8601 timestamp of archiving; null while the group is active (read-only once set). */
+  archivedAt: string | null
   students: GroupStudent[]
 }
 
@@ -127,6 +134,7 @@ export const STUDENT_SEARCH_MIN_LENGTH = 2
  * 404 when the group is not the caller's or the account is not an imported student.
  *
  * DELETE /api/core/groups/{groupId}/students/{studentId} -> 204 (also when not a member).
+ * Both answer 409 Groups.Archived for an archived group.
  */
 export interface AddGroupStudentRequest {
   studentId: string
@@ -203,8 +211,8 @@ export interface RosterEntry {
 }
 
 /**
- * Item of GET /api/core/me/groups: the groups the caller is a member of, in Polish alphabetical
- * order; [] when none.
+ * Item of GET /api/core/me/groups: the groups the caller is a member of, archived ones too, in
+ * Polish alphabetical order; [] when none.
  */
 export interface MyGroup {
   id: string
@@ -213,6 +221,8 @@ export interface MyGroup {
   teacherName: string
   /** ISO 8601 timestamp of joining the group. */
   joinedAt: string
+  /** ISO 8601 timestamp of archiving; null while the group is active. */
+  archivedAt: string | null
 }
 
 // ---- game service: points (story currency) and ranks per group ----

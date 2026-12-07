@@ -13,12 +13,17 @@ import { useShell } from '../../layout/shellContext'
 import { useGroup } from './groupContext'
 import { StudentPicker } from './StudentPicker'
 
+const ARCHIVED_ROSTER =
+  'Ta grupa została zarchiwizowana: jej listy studentów nie można już zmienić. Odśwież stronę.'
 const ADD_ERRORS = {
   404: 'Nie można dodać tego studenta: konto nie istnieje albo grupa nie jest Twoja.',
+  409: ARCHIVED_ROSTER,
 }
+const REMOVE_ERRORS = { 409: ARCHIVED_ROSTER }
 
 export function GroupStudentsPage() {
   const { group, updateGroup } = useGroup()
+  const archived = group.archivedAt !== null
   const { notify } = useShell()
   const [addError, setAddError] = useState<string | null>(null)
   const [addingId, setAddingId] = useState<string | null>(null)
@@ -86,23 +91,28 @@ export function GroupStudentsPage() {
       refocusIndex.current = students.findIndex((member) => member.id === student.id)
       setPendingRemoval(null)
     } catch (error) {
-      setRemoveError(apiErrorMessage(error))
+      setRemoveError(apiErrorMessage(error, REMOVE_ERRORS))
     } finally {
       setRemoving(false)
     }
   }
 
   return (
-    <div ref={pageRef} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-      <Panel
-        title="Dodaj studenta"
-        className="lg:sticky lg:top-[calc(var(--blask-head-h)+1.5rem)] lg:order-last"
-      >
-        <div className="flex flex-col gap-4">
-          <StudentPicker memberIds={memberIds} addingId={addingId} onAdd={handleAdd} />
-          {addError !== null && <BlaskNotice tone="error">{addError}</BlaskNotice>}
-        </div>
-      </Panel>
+    <div
+      ref={pageRef}
+      className={`grid items-start gap-6 ${archived ? '' : 'lg:grid-cols-[minmax(0,1fr)_24rem]'}`}
+    >
+      {!archived && (
+        <Panel
+          title="Dodaj studenta"
+          className="lg:sticky lg:top-[calc(var(--blask-head-h)+1.5rem)] lg:order-last"
+        >
+          <div className="flex flex-col gap-4">
+            <StudentPicker memberIds={memberIds} addingId={addingId} onAdd={handleAdd} />
+            {addError !== null && <BlaskNotice tone="error">{addError}</BlaskNotice>}
+          </div>
+        </Panel>
+      )}
 
       <Panel
         title="Studenci"
@@ -111,10 +121,17 @@ export function GroupStudentsPage() {
         className="min-w-0"
       >
         {students.length === 0 ? (
-          <EmptyState title="W tej grupie nie ma jeszcze studentów" headingLevel={3} bare>
+          <EmptyState
+            title={
+              archived ? 'Ta grupa nie miała studentów' : 'W tej grupie nie ma jeszcze studentów'
+            }
+            headingLevel={3}
+            bare
+          >
             <p>
-              Wyszukaj studenta po loginie albo nazwisku w panelu „Dodaj studenta” i dodaj go do
-              grupy. Konta zakłada administrator przez import.
+              {archived
+                ? 'Grupa jest zarchiwizowana, więc nie można już do niej nikogo dodać.'
+                : 'Wyszukaj studenta po loginie albo nazwisku w panelu „Dodaj studenta” i dodaj go do grupy. Konta zakłada administrator przez import.'}
             </p>
           </EmptyState>
         ) : (
@@ -124,9 +141,11 @@ export function GroupStudentsPage() {
                 <th scope="col">Imię i nazwisko</th>
                 <th scope="col">Login</th>
                 <th scope="col">Dodano</th>
-                <th scope="col">
-                  <span className="sr-only">Akcje</span>
-                </th>
+                {!archived && (
+                  <th scope="col">
+                    <span className="sr-only">Akcje</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -139,17 +158,19 @@ export function GroupStudentsPage() {
                   <td data-label="Dodano" className="whitespace-nowrap text-blask-graphite">
                     {dateFormat.format(new Date(student.addedAt))}
                   </td>
-                  <td data-actions>
-                    <Button
-                      variant="quiet"
-                      size="sm"
-                      data-remove-student
-                      aria-label={`Usuń ${student.displayName} z grupy`}
-                      onClick={() => askRemove(student)}
-                    >
-                      Usuń
-                    </Button>
-                  </td>
+                  {!archived && (
+                    <td data-actions>
+                      <Button
+                        variant="quiet"
+                        size="sm"
+                        data-remove-student
+                        aria-label={`Usuń ${student.displayName} z grupy`}
+                        onClick={() => askRemove(student)}
+                      >
+                        Usuń
+                      </Button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

@@ -77,6 +77,7 @@ import {
   type MockBonus,
   type MockPurchase,
 } from './data'
+import { GROUP_ARCHIVED_CODE, type UpdateGroupRequest } from '../api/groups'
 import { createMockToken, readMockBearer } from './jwt'
 import { mockGroupRules } from './rules'
 import { importUsersFromCsv } from './userImport'
@@ -175,8 +176,13 @@ export const handlers = [
     await delay(300)
     const teacher = authorize(request, 'teacher')
     if (teacher instanceof Response) return teacher
+    const archivedParam = new URL(request.url).searchParams.get('archived')
+    if (archivedParam !== null && archivedParam !== 'true' && archivedParam !== 'false') {
+      return problem(400, 'Bad Request', "The 'archived' parameter must be true or false.")
+    }
+    const archived = archivedParam === 'true'
     const own = mockGroups
-      .filter((group) => group.teacherId === teacher.id)
+      .filter((group) => group.teacherId === teacher.id && (group.archivedAt !== null) === archived)
       .sort((a, b) => a.name.localeCompare(b.name, 'pl'))
     return HttpResponse.json(own.map(toGroupSummary))
   }),
@@ -195,6 +201,7 @@ export const handlers = [
       teacherId: teacher.id,
       members: [],
       createdAt: new Date().toISOString(),
+      archivedAt: null,
     }
     mockGroups.push(group)
     return HttpResponse.json(toGroupSummary(group), { status: 201 })
@@ -204,6 +211,35 @@ export const handlers = [
     await delay(250)
     const group = ownGroup(request, params.groupId)
     return group instanceof Response ? group : HttpResponse.json(toGroupDetail(group))
+  }),
+
+  http.patch('/api/core/groups/:groupId', async ({ request, params }) => {
+    await delay(300)
+    const group = ownGroup(request, params.groupId)
+    if (group instanceof Response) return group
+    const body = (await request.json()) as Partial<UpdateGroupRequest>
+    const name = typeof body.name === 'string' ? body.name.trim() : ''
+    if (name === '' || name.length > GROUP_NAME_MAX_LENGTH) {
+      return HttpResponse.json<ProblemDetails>(
+        {
+          title: 'Validation Failed',
+          status: 400,
+          errors: { Name: [`The name must have 1 to ${GROUP_NAME_MAX_LENGTH} characters.`] },
+        },
+        { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+      )
+    }
+    if (group.archivedAt !== null) return archivedProblem()
+    group.name = name
+    return HttpResponse.json(toGroupDetail(group))
+  }),
+
+  http.post('/api/core/groups/:groupId/archive', async ({ request, params }) => {
+    await delay(300)
+    const group = ownGroup(request, params.groupId)
+    if (group instanceof Response) return group
+    group.archivedAt ??= new Date().toISOString()
+    return HttpResponse.json(toGroupDetail(group))
   }),
 
   http.get('/api/core/students', async ({ request }) => {
@@ -304,6 +340,7 @@ export const handlers = [
             name: group.name,
             teacherName: teacher?.displayName ?? '',
             joinedAt: member.addedAt,
+            archivedAt: group.archivedAt,
           } satisfies MyGroup,
         ]
       })
@@ -340,6 +377,7 @@ export const handlers = [
     const group = ownGroup(request, params.groupId)
     if (group instanceof Response) return group
     const { studentId } = (await request.json()) as AddGroupStudentRequest
+    if (group.archivedAt !== null) return archivedProblem()
     const student = mockUsers.find((user) => user.id === studentId && user.role === 'student')
     if (student === undefined) return problem(404, 'Not Found', 'Student not found.')
     let member = group.members.find((candidate) => candidate.studentId === studentId)
@@ -355,6 +393,7 @@ export const handlers = [
     await delay(300)
     const group = ownGroup(request, params.groupId)
     if (group instanceof Response) return group
+    if (group.archivedAt !== null) return archivedProblem()
     group.members = group.members.filter((member) => member.studentId !== params.studentId)
     return new HttpResponse(null, { status: 204 })
   }),
@@ -1067,6 +1106,15 @@ function toBadgeAward(award: MockBadgeAward): BadgeAward {
 }
 
 /** Group owned by the calling teacher, or 404 so foreign groups are indistinguishable from missing. */
+/** Core's 409 for a rename or roster change of an archived group. */
+function archivedProblem() {
+  return problem(
+    409,
+    GROUP_ARCHIVED_CODE,
+    'The group is archived: its name and students can no longer be changed.',
+  )
+}
+
 function ownGroup(request: Request, groupId: unknown): MockGroup | Response {
   const teacher = authorize(request, 'teacher')
   if (teacher instanceof Response) return teacher
@@ -1102,6 +1150,7 @@ function toGroupDetail(group: MockGroup): GroupDetail {
     id: group.id,
     name: group.name,
     createdAt: group.createdAt,
+    archivedAt: group.archivedAt,
     students: group.members.map(toGroupStudent),
   }
 }
@@ -1112,5 +1161,6 @@ function toGroupSummary(group: MockGroup): GroupSummary {
     name: group.name,
     studentCount: group.members.length,
     createdAt: group.createdAt,
+    archivedAt: group.archivedAt,
   }
 }

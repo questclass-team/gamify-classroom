@@ -75,15 +75,25 @@ export function ShopPage() {
     if (state.error instanceof ApiError && state.error.status === 404) return <GroupNotFound />
     return <LoadError title="Nie udało się wczytać sklepu." error={state.error} onRetry={reload} />
   }
-  return <Shop groupId={group.id} data={state.data} onChange={update} />
+  return (
+    <Shop
+      groupId={group.id}
+      archived={group.archivedAt !== null}
+      data={state.data}
+      onChange={update}
+    />
+  )
 }
 
 function Shop({
   groupId,
+  archived,
   data,
   onChange,
 }: {
   groupId: string
+  /** An archived group: the offer is shown, but nothing can be bought (game would still sell). */
+  archived: boolean
   data: ShopData
   onChange: (change: (data: ShopData) => ShopData) => void
 }) {
@@ -185,8 +195,9 @@ function Shop({
             </p>
           </div>
           <p className="max-w-[52ch] text-[0.9375rem] text-blask-graphite">
-            Za {currency.name} kupujesz bonusy od prowadzącego. Kupiony bonus czeka na liście Moje
-            zakupy, aż prowadzący zrealizuje go na zajęciach.
+            {archived
+              ? 'Grupa jest zarchiwizowana, więc sklep jest zamknięty. Poniżej zostają oferta i Twoje zakupy.'
+              : `Za ${currency.name} kupujesz bonusy od prowadzącego. Kupiony bonus czeka na liście Moje zakupy, aż prowadzący zrealizuje go na zajęciach.`}
           </p>
         </div>
       </section>
@@ -220,7 +231,7 @@ function Shop({
                 balance={state.balance}
                 purchases={purchases}
                 currency={currency}
-                onBuy={() => startPurchase(bonus)}
+                onBuy={archived ? undefined : () => startPurchase(bonus)}
               />
             ))}
           </ul>
@@ -310,7 +321,8 @@ function BonusCard({
   balance: number
   purchases: readonly Purchase[]
   currency: Currency
-  onBuy: () => void
+  /** Without it the bonus cannot be bought (an archived group). */
+  onBuy?: () => void
 }) {
   const titleId = useId()
   const limitId = useId()
@@ -354,17 +366,19 @@ function BonusCard({
             </p>
           )}
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-start"
-          disabled={block !== null}
-          aria-describedby={block?.kind === 'balance' ? `${limitId} ${reasonId}` : limitId}
-          onClick={onBuy}
-        >
-          {bonus.price === 0 ? 'Odbierz' : 'Kup'}
-          <span className="sr-only"> {bonus.name}</span>
-        </Button>
+        {onBuy !== undefined && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            disabled={block !== null}
+            aria-describedby={block?.kind === 'balance' ? `${limitId} ${reasonId}` : limitId}
+            onClick={onBuy}
+          >
+            {bonus.price === 0 ? 'Odbierz' : 'Kup'}
+            <span className="sr-only"> {bonus.name}</span>
+          </Button>
+        )}
       </article>
     </li>
   )

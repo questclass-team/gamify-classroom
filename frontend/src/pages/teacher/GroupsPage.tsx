@@ -1,29 +1,29 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { apiErrorMessage } from '../../api/errorMessage'
-import { createGroup, fetchGroups } from '../../api/groups'
+import { createGroup, fetchArchivedGroups, fetchGroups } from '../../api/groups'
 import { GROUP_NAME_MAX_LENGTH, type GroupSummary } from '../../api/types'
 import { useApiData, type LoadState } from '../../api/useApiData'
+import { ArchivedChip } from '../../components/blask/ArchivedChip'
 import { BlaskNotice } from '../../components/blask/BlaskNotice'
 import { Button } from '../../components/blask/Button'
 import { Dialog } from '../../components/blask/Dialog'
 import { TextField } from '../../components/blask/Field'
 import { GroupCover } from '../../components/blask/GroupCover'
-import { PlusIcon } from '../../components/blask/icons'
+import { ChevronIcon, PlusIcon } from '../../components/blask/icons'
 import { PageHeader } from '../../components/blask/PageHeader'
 import { EmptyState, LoadingState, Skeleton } from '../../components/blask/States'
 import { dateFormat, plural } from '../../format'
 import { useShell } from '../../layout/shellContext'
-
-const CREATE_ERRORS = {
-  400: `Nazwa grupy jest wymagana i może mieć najwyżej ${GROUP_NAME_MAX_LENGTH} znaków.`,
-}
+import { groupNameError, groupSaveError } from './groupName'
 
 const CARD_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,18.75rem),1fr))] gap-5'
 
 export function GroupsPage() {
   const { state, reload, update } = useApiData(fetchGroups)
+  const archived = useApiData(fetchArchivedGroups)
   const [creating, setCreating] = useState(false)
+  const hasArchived = archived.state.status === 'ready' && archived.state.data.length > 0
 
   const groups = state.status === 'ready' ? state.data : null
   const description =
@@ -46,7 +46,14 @@ export function GroupsPage() {
         }
       />
 
-      <GroupsList state={state} onRetry={reload} onCreate={() => setCreating(true)} />
+      <GroupsList
+        state={state}
+        hasArchived={hasArchived}
+        onRetry={reload}
+        onCreate={() => setCreating(true)}
+      />
+
+      <ArchivedGroups state={archived.state} onRetry={archived.reload} />
 
       <NewGroupDialog
         open={creating}
@@ -63,10 +70,13 @@ export function GroupsPage() {
 
 function GroupsList({
   state,
+  hasArchived,
   onRetry,
   onCreate,
 }: {
   state: LoadState<GroupSummary[]>
+  /** Archived groups exist: the empty state then speaks of active groups. */
+  hasArchived: boolean
   onRetry: () => void
   onCreate: () => void
 }) {
@@ -98,11 +108,11 @@ function GroupsList({
   if (state.data.length === 0) {
     return (
       <EmptyState
-        title="Nie masz jeszcze grup"
+        title={hasArchived ? 'Nie masz aktywnych grup' : 'Nie masz jeszcze grup'}
         icon={<PlusIcon className="size-5" />}
         action={
           <Button variant="primary" aria-haspopup="dialog" onClick={onCreate}>
-            Utwórz pierwszą grupę
+            {hasArchived ? 'Utwórz grupę' : 'Utwórz pierwszą grupę'}
           </Button>
         }
       >
@@ -123,26 +133,100 @@ function GroupsList({
   )
 }
 
-/** A group as a card: its cover, its name (the link to the group) and plain facts under it. */
-function GroupCard({ group }: { group: GroupSummary }) {
+/**
+ * The teacher's archived groups (GET /groups?archived=true), secondary to the active ones: a
+ * collapsed section under them, shown only when there is something in it (or it failed to load).
+ */
+function ArchivedGroups({
+  state,
+  onRetry,
+}: {
+  state: LoadState<GroupSummary[]>
+  onRetry: () => void
+}) {
+  const [open, setOpen] = useState(false)
+
+  if (state.status === 'loading') return null
+  if (state.status === 'error') {
+    return (
+      <BlaskNotice tone="error" title="Nie udało się wczytać zarchiwizowanych grup.">
+        <p className="text-sm">{apiErrorMessage(state.error)}</p>
+        <Button variant="quiet" size="sm" className="self-start" onClick={onRetry}>
+          Spróbuj ponownie
+        </Button>
+      </BlaskNotice>
+    )
+  }
+  if (state.data.length === 0) return null
+
+  return (
+    <section
+      aria-labelledby="archived-groups-title"
+      className="flex flex-col gap-5 border-t border-[var(--blask-divider)] pt-6"
+    >
+      <div className="flex flex-col gap-1">
+        <h2 id="archived-groups-title" className="blask-section-title">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="archived-groups-list"
+            className="-ml-2 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-blask-ink hover:bg-blask-mist"
+            onClick={() => setOpen((current) => !current)}
+          >
+            Zarchiwizowane
+            <span className="blask-num text-[0.9375rem] font-normal text-blask-graphite">
+              {state.data.length}
+            </span>
+            <ChevronIcon
+              className={`size-4 text-blask-graphite transition-transform duration-300 ${open ? 'rotate-180' : ''}`}
+            />
+          </button>
+        </h2>
+        <p className="text-sm text-blask-graphite">
+          Zakończone kursy: tylko do odczytu, z pełną listą studentów i historią nagród.
+        </p>
+      </div>
+      {open && (
+        <ul id="archived-groups-list" className={CARD_GRID} aria-label="Zarchiwizowane grupy">
+          {state.data.map((group) => (
+            <li key={group.id} className="flex">
+              <GroupCard group={group} headingLevel={3} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/**
+ * A group as a card: its cover, its name (the link to the group) and plain facts under it. An
+ * archived group gets a faded cover, the Zarchiwizowana chip and its archiving date.
+ */
+function GroupCard({ group, headingLevel = 2 }: { group: GroupSummary; headingLevel?: 2 | 3 }) {
+  const archived = group.archivedAt !== null
+  const Heading = headingLevel === 3 ? 'h3' : 'h2'
   return (
     <article className="blask-panel blask-group-card relative flex w-full flex-col">
       <GroupCover
         seed={group.id}
-        className="aspect-[5/2] w-full [clip-path:inset(0_round_15px_15px_0_0)]"
+        className={`aspect-[5/2] w-full [clip-path:inset(0_round_15px_15px_0_0)] ${archived ? 'opacity-60 grayscale' : ''}`}
       />
       <div className="flex flex-1 flex-col gap-2 p-5">
-        <h2 className="text-[1.0625rem] leading-snug font-semibold text-blask-ink">
+        {archived && <ArchivedChip className="self-start" />}
+        <Heading className="text-[1.0625rem] leading-snug font-semibold text-blask-ink">
           <Link to={`/teacher/groups/${group.id}`} className="blask-group-open">
             {group.name}
           </Link>
-        </h2>
+        </Heading>
         <p className="text-sm text-blask-graphite">
           <span className="blask-num font-semibold text-blask-ink">{group.studentCount}</span>{' '}
           {plural(group.studentCount, 'student', 'studentów', 'studentów')} w grupie
         </p>
         <p className="mt-auto pt-2 text-sm text-blask-graphite">
-          Utworzona {dateFormat.format(new Date(group.createdAt))}
+          {group.archivedAt === null
+            ? `Utworzona ${dateFormat.format(new Date(group.createdAt))}`
+            : `Zarchiwizowana ${dateFormat.format(new Date(group.archivedAt))}`}
         </p>
       </div>
     </article>
@@ -172,12 +256,13 @@ function NewGroupDialog({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (saving) return
-    const trimmed = name.trim()
-    if (trimmed === '') {
-      setError('Podaj nazwę grupy.')
+    const invalid = groupNameError(name)
+    if (invalid !== null) {
+      setError(invalid)
       event.currentTarget.querySelector<HTMLInputElement>('input')?.focus()
       return
     }
+    const trimmed = name.trim()
     setError(null)
     setSaving(true)
     try {
@@ -186,7 +271,7 @@ function NewGroupDialog({
       notify(`Utworzono grupę „${group.name}”.`)
       close()
     } catch (caught) {
-      setError(apiErrorMessage(caught, CREATE_ERRORS))
+      setError(groupSaveError(caught))
     } finally {
       setSaving(false)
     }
@@ -222,7 +307,7 @@ function NewGroupDialog({
         data-autofocus
         onChange={(event) => {
           setName(event.target.value)
-          if (error !== null && event.target.value.trim() !== '') setError(null)
+          if (error !== null && groupNameError(event.target.value) === null) setError(null)
         }}
       />
     </Dialog>
