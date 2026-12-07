@@ -16,18 +16,32 @@ export interface UpdateGroupRequest {
   name: string
 }
 
+/**
+ * Core adds `banner` to group list items with the course API (SCRUM-42); until then the field is
+ * missing, so it is read as null and the card shows the generated cover.
+ */
+export function withBanner<T extends { banner?: GroupSummary['banner'] }>(
+  group: T,
+): T & { banner: GroupSummary['banner'] } {
+  return { ...group, banner: group.banner ?? null }
+}
+
 /** The caller's active groups. */
-export function fetchGroups(signal?: AbortSignal): Promise<GroupSummary[]> {
-  return apiRequest<GroupSummary[]>('/api/core/groups', { signal })
+export async function fetchGroups(signal?: AbortSignal): Promise<GroupSummary[]> {
+  const groups = await apiRequest<GroupSummary[]>('/api/core/groups', { signal })
+  return groups.map(withBanner)
 }
 
 /** The caller's archived groups, in the same Polish alphabetical order. */
-export function fetchArchivedGroups(signal?: AbortSignal): Promise<GroupSummary[]> {
-  return apiRequest<GroupSummary[]>('/api/core/groups?archived=true', { signal })
+export async function fetchArchivedGroups(signal?: AbortSignal): Promise<GroupSummary[]> {
+  const groups = await apiRequest<GroupSummary[]>('/api/core/groups?archived=true', { signal })
+  return groups.map(withBanner)
 }
 
-export function createGroup(request: CreateGroupRequest): Promise<GroupSummary> {
-  return apiRequest<GroupSummary>('/api/core/groups', { method: 'POST', json: request })
+export async function createGroup(request: CreateGroupRequest): Promise<GroupSummary> {
+  return withBanner(
+    await apiRequest<GroupSummary>('/api/core/groups', { method: 'POST', json: request }),
+  )
 }
 
 export function fetchGroup(groupId: string, signal?: AbortSignal): Promise<GroupDetail> {

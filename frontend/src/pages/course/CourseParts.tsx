@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
+import { isNotAvailable } from '../../api/client'
 import type { ActivityKind, Course } from '../../api/course'
 import { apiErrorMessage } from '../../api/errorMessage'
 import { BlaskNotice } from '../../components/blask/BlaskNotice'
 import { Button, LinkButton } from '../../components/blask/Button'
-import { LoadingState, Skeleton } from '../../components/blask/States'
+import { EmptyState, LoadingState, Skeleton } from '../../components/blask/States'
 import { SearchXIcon } from './courseIcons'
 import { KIND_ICON, KIND_LABEL } from './courseKinds'
 import type { CourseOutlet } from './courseState'
@@ -49,6 +50,15 @@ export function CourseGate({
         </div>
         <div className="blask-panel h-40" />
       </LoadingState>
+    )
+  if (state.status === 'error' && isNotAvailable(state.error))
+    return (
+      <EmptyState title="Kurs nie jest jeszcze dostępny">
+        <p>
+          Strona kursu pojawi się, gdy serwer zacznie ją obsługiwać. Pozostałe zakładki grupy
+          działają jak dotąd.
+        </p>
+      </EmptyState>
     )
   if (state.status === 'error')
     return (
