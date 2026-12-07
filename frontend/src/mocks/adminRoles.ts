@@ -5,9 +5,9 @@ export type MockRoleChange =
   | { ok: true; account: CurrentUser }
   | { ok: false; status: 400 | 404 | 409; title: string; detail: string }
 
-/** A group counts as active until it is archived (groups without `archivedAt` never were). */
-function isActive(group: MockGroup & { archivedAt?: string | null }): boolean {
-  return group.archivedAt == null
+/** A group counts as active until it is archived. */
+function isActive(group: MockGroup): boolean {
+  return group.archivedAt === null
 }
 
 /**

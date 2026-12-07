@@ -112,13 +112,14 @@ describe('changeMockUserRole (mirrors Core)', () => {
       { id: 's', login: 'member', displayName: 'S', role: 'student' },
       { id: 's2', login: 'loner', displayName: 'S2', role: 'student' },
     ]
-    const groups: (MockGroup & { archivedAt?: string | null })[] = [
+    const groups: MockGroup[] = [
       {
         id: 'g1',
         name: 'G1',
         teacherId: 't',
         members: [{ studentId: 's', addedAt: '' }],
         createdAt: '',
+        archivedAt: null,
       },
       {
         id: 'g2',
