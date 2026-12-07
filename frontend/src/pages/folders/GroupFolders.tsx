@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ApiError } from '../../api/client'
+import { ApiError, isNotAvailable } from '../../api/client'
 import { apiErrorMessage } from '../../api/errorMessage'
 import {
   FOLDER_COLORS,
@@ -486,6 +486,8 @@ export function GroupFolders<G extends FolderGroup>({
         ))}
       </div>
     )
+  else if (folderMode && state.status === 'error' && isNotAvailable(state.error))
+    folderContent = emptyNote('Foldery będą dostępne, gdy serwer zacznie je obsługiwać.')
   else if (folderMode && state.status === 'error')
     folderContent = (
       <BlaskNotice tone="error" title="Nie udało się wczytać Twoich folderów.">

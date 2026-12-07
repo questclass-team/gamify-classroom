@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { isNotAvailable } from '../../api/client'
 import { fetchAgenda, type AgendaItem } from '../../api/kokpit'
 import { mergeAgenda, monthRange } from './agenda'
 
 type MonthState =
-  { status: 'loading' } | { status: 'error' } | { status: 'ready'; items: AgendaItem[] }
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'unavailable' }
+  | { status: 'ready'; items: AgendaItem[] }
 
-export type AgendaStatus = 'loading' | 'error' | 'ready'
+/** `unavailable`: Core does not serve GET /me/agenda yet (before SCRUM-50), so nothing to retry. */
+export type AgendaStatus = 'loading' | 'error' | 'unavailable' | 'ready'
 
 /**
  * The agenda, loaded a month at a time (GET /me/agenda per month) and kept for the page's life,
@@ -36,10 +41,14 @@ export function useAgenda() {
       const { from, to } = monthRange(key)
       fetchAgenda(from, to, signal).then(
         (items) => setMonths((current) => ({ ...current, [key]: { status: 'ready', items } })),
-        () => {
+        (error: unknown) => {
           if (signal.aborted) return
-          requested.current.delete(key)
-          setMonths((current) => ({ ...current, [key]: { status: 'error' } }))
+          const unavailable = isNotAvailable(error)
+          if (!unavailable) requested.current.delete(key)
+          setMonths((current) => ({
+            ...current,
+            [key]: { status: unavailable ? 'unavailable' : 'error' },
+          }))
         },
       )
     }
@@ -56,6 +65,7 @@ export function useAgenda() {
   const status = useCallback(
     (keys: readonly string[]): AgendaStatus => {
       const states = keys.map((key) => months[key]?.status ?? 'loading')
+      if (states.includes('unavailable')) return 'unavailable'
       if (states.includes('error')) return 'error'
       return states.every((state) => state === 'ready') ? 'ready' : 'loading'
     },
