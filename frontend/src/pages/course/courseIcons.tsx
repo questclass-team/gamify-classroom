@@ -257,3 +257,42 @@ export function ClockIcon(props: IconProps) {
     </Icon>
   )
 }
+
+/** Moodle's forum (Ogłoszenia): a speech bubble with lines of text. */
+export function ForumIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      <path d="M8 8h8M8 12h5" />
+    </Icon>
+  )
+}
+
+/** The ⋮ of an actions menu. */
+export function MoreIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="5" r="1" />
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="12" cy="19" r="1" />
+    </Icon>
+  )
+}
+
+/** The course index (Spis treści kursu): a list with a tree. */
+export function IndexIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 5h4M3 12h4M3 19h4M11 5h10M14 12h7M14 19h7M11 5v14" />
+    </Icon>
+  )
+}
+
+/** A chevron pointing back or forward (drawer edges, activity navigation). */
+export function ChevronSideIcon({ side, className }: IconProps & { side: 'left' | 'right' }) {
+  return (
+    <Icon className={className}>
+      <path d={side === 'left' ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'} />
+    </Icon>
+  )
+}

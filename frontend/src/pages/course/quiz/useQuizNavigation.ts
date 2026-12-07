@@ -26,8 +26,8 @@ export function useActiveQuestion(rootRef: RefObject<HTMLElement | null>, ids: s
 }
 
 /**
- * Scrolls a question under the header (and under the navigator strip on narrow screens), then
- * moves the focus to its heading so reading continues there.
+ * Scrolls a question under the sticky header (and under the folded navigation toggle, which
+ * sticks there on phones), then moves the focus to its heading so reading continues there.
  */
 export function useJumpToQuestion(rootRef: RefObject<HTMLElement | null>) {
   const scrollTo = useScrollTo()
@@ -36,13 +36,13 @@ export function useJumpToQuestion(rootRef: RefObject<HTMLElement | null>) {
     if (root === null) return
     const element = root.querySelector<HTMLElement>(`[data-question="${id}"]`)
     if (element === null) return
-    // The sticky header's height (it grows on phones) and, there, the navigator strip under it.
     const header = parseFloat(
       getComputedStyle(document.documentElement).getPropertyValue('--blask-head-h'),
     )
-    const nav = root.querySelector<HTMLElement>('.blask-quiz-nav')
-    const strip =
-      nav !== null && getComputedStyle(nav).flexDirection === 'row' ? nav.offsetHeight + 8 : 0
+    // One column (phones): the folded toggle sticks above the questions and covers their top.
+    const toggle = root.querySelector<HTMLElement>('.blask-quiz-nav-toggle')
+    const oneColumn = getComputedStyle(root).gridTemplateColumns.split(' ').length === 1
+    const strip = toggle !== null && oneColumn ? toggle.offsetHeight + 8 : 0
     scrollTo(element, -((Number.isNaN(header) ? 64 : header) + 16 + strip))
     document.getElementById(`blask-q-${id}`)?.focus({ preventScroll: true })
   }

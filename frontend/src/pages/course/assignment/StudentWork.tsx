@@ -1,4 +1,13 @@
-import { useCallback, useId, useRef, useState, type DragEvent, type FormEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type DragEvent,
+  type FormEvent,
+} from 'react'
+import { Link } from 'react-router'
 import {
   SUBMISSION_FILES_MAX,
   SUBMISSION_TEXT_MAX_LENGTH,
@@ -15,25 +24,24 @@ import { apiErrorMessage } from '../../../api/errorMessage'
 import { useApiData } from '../../../api/useApiData'
 import { BlaskConfirmDialog } from '../../../components/blask/BlaskConfirmDialog'
 import { BlaskNotice } from '../../../components/blask/BlaskNotice'
-import { Button, LinkButton } from '../../../components/blask/Button'
+import { Button } from '../../../components/blask/Button'
 import { TextArea } from '../../../components/blask/Field'
-import { CloseIcon, PenIcon } from '../../../components/blask/icons'
+import { CloseIcon } from '../../../components/blask/icons'
 import { LoadingState, Skeleton } from '../../../components/blask/States'
 import { longDateTime } from '../courseDates'
 import { formatSize, hasErrors, type Errors } from '../courseForm'
-import { DownloadIcon, FileUpIcon, PaperclipIcon, TrashIcon } from '../courseIcons'
-import { ActPanel } from '../CourseParts'
+import { FileUpIcon, PaperclipIcon } from '../courseIcons'
 import { putActivity, useCourseOutlet } from '../courseState'
-import { saveBlob } from '../saveBlob'
+import { MoodleBox, MoodleSummary, type MoodleRow } from '../moodle/MoodleParts'
 import {
-  STATUS_LABEL,
   checkSubmission,
+  gradeText,
   submitWindow,
-  timeLeft,
+  submittedText,
+  timeRemaining,
   type SubmissionField,
 } from './assignmentRules'
-import { StatusChip } from './AssignmentStatus'
-import { ScoreLine } from './ScoreLine'
+import { FileLinks } from './FileLinks'
 
 const FILE_ACCEPT = ACTIVITY_FILE_EXTENSIONS.map((extension) => `.${extension}`).join(',')
 
@@ -43,7 +51,11 @@ const WORK_ERRORS = {
   409: 'Tej pracy nie można już zmienić: termin minął albo jest już oceniona. Odśwież stronę.',
 }
 
-/** The student's side of an assignment: their hand-in, its status and, once graded, the grade. */
+/**
+ * The student's side of an assignment, as Moodle's "Status przesłanego zadania": the summary
+ * table, "Dodaj zadanie" / "Edytuj zadanie" opening the form in place, and once graded the
+ * "Informacja zwrotna" table.
+ */
 export function StudentWork({ course, activity }: { course: Course; activity: CourseActivity }) {
   const load = useCallback(
     (signal: AbortSignal) => fetchMySubmission(course.groupId, activity.id, signal),
@@ -53,12 +65,9 @@ export function StudentWork({ course, activity }: { course: Course; activity: Co
 
   if (state.status === 'loading')
     return (
-      <LoadingState label="Ładowanie Twojej pracy…">
-        <div className="blask-panel grid gap-3 p-6">
-          <Skeleton className="h-6 w-40" />
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-24 w-full" />
-        </div>
+      <LoadingState label="Ładowanie Twojej pracy…" className="grid gap-3">
+        <Skeleton className="h-8 w-72 max-w-full" />
+        <Skeleton className="h-40 w-full" />
       </LoadingState>
     )
   if (state.status === 'error')
@@ -93,6 +102,7 @@ function Work({
 }) {
   const outlet = useCourseOutlet()
   const statusRef = useRef<HTMLDivElement>(null)
+  const actionsRef = useRef<HTMLDivElement>(null)
   const [now, setNow] = useState(() => Date.now())
   const [editing, setEditing] = useState(false)
   const [flash, setFlash] = useState('')
@@ -102,12 +112,11 @@ function Work({
     error: null as string | null,
   })
 
-  const dueAt = activity.dueAt ?? ''
   const handed = submission.submittedAt !== null
+  const graded = submission.grade !== null
   const can = submitWindow(activity, submission.status, now)
-  const left = timeLeft(dueAt, now)
 
-  /** The new state here and in the course (Przegląd shows the status too); the card glows. */
+  /** The new state here and in the course (Kurs shows the status too); focus goes to the table. */
   function changed(next: Submission, message: string) {
     onChange(next)
     outlet.update((current) =>
@@ -123,14 +132,12 @@ function Work({
     setEditing(false)
     setNow(Date.now())
     setFlash(message)
-    requestAnimationFrame(() => {
-      const card = statusRef.current
-      if (card === null) return
-      card.dataset.flash = 'false'
-      void card.offsetWidth
-      card.dataset.flash = 'true'
-      card.focus({ preventScroll: true })
-    })
+    requestAnimationFrame(() => statusRef.current?.focus())
+  }
+
+  function cancelEditing() {
+    setEditing(false)
+    requestAnimationFrame(() => actionsRef.current?.querySelector('button')?.focus())
   }
 
   async function confirmWithdraw() {
@@ -140,228 +147,203 @@ function Work({
       setWithdraw({ open: false, busy: false, error: null })
       changed(
         { ...submission, status: 'none', submittedAt: null, late: false, text: '', files: [] },
-        'Oddanie wycofane.',
+        'Przesłane zadanie zostało usunięte.',
       )
     } catch (caught) {
       setWithdraw({ open: true, busy: false, error: apiErrorMessage(caught, WORK_ERRORS) })
     }
   }
 
-  let closedText: string | null = null
+  const remaining =
+    activity.dueAt === null ? null : timeRemaining(activity.dueAt, submission.submittedAt, now)
+  const rows: MoodleRow[] = [
+    {
+      label: 'Status przesłanego zadania',
+      value: (
+        <span
+          className="blask-asg-cell"
+          data-tone={handed ? (submission.late ? 'late' : 'ok') : undefined}
+        >
+          {submittedText(submission)}
+        </span>
+      ),
+    },
+    {
+      label: 'Stan oceniania',
+      value: (
+        <span className="blask-asg-cell" data-tone={graded ? 'ok' : undefined}>
+          {graded ? 'Ocenione' : 'Nie ocenione'}
+        </span>
+      ),
+    },
+  ]
+  if (remaining !== null)
+    rows.push({
+      label: 'Pozostały czas',
+      value: (
+        <span className="blask-asg-cell" data-tone={remaining.late && !graded ? 'late' : undefined}>
+          {remaining.text}
+        </span>
+      ),
+    })
+  rows.push({
+    label: 'Ostatnio modyfikowane',
+    value: handed ? longDateTime(submission.submittedAt!) : '–',
+  })
+  if (submission.files.length > 0)
+    rows.push({
+      label: 'Przesłane pliki',
+      value: (
+        <FileLinks
+          files={submission.files}
+          fetchFile={(file) => downloadMyFile(course.groupId, activity.id, file.id)}
+        />
+      ),
+    })
+  if (submission.text !== '')
+    rows.push({ label: 'Tekst', value: <p className="blask-asg-text">{submission.text}</p> })
+
+  let note: string | null = null
   if (!can.open)
-    closedText =
+    note =
       can.reason === 'graded'
-        ? 'Praca jest oceniona, więc nie można jej już zmienić.'
+        ? 'Zadanie jest ocenione, więc nie można go już zmienić.'
         : handed
-          ? 'Termin minął; oddanej pracy nie można już zmienić.'
-          : `Termin minął ${longDateTime(dueAt)}; oddawanie jest zamknięte.`
+          ? 'Termin minął; przesłanego zadania nie można już zmienić.'
+          : 'Termin minął; oddawanie zadań jest zamknięte.'
+  else if (can.late)
+    note = handed
+      ? 'Termin minął: zmienione zadanie zostanie oznaczone jako przesłane po terminie.'
+      : 'Termin minął: zadanie zostanie oznaczone jako przesłane po terminie.'
+  else if (handed) note = 'Możesz jeszcze wprowadzać zmiany w przesłanym zadaniu.'
 
   return (
     <>
-      <section aria-labelledby="blask-assign-status" className="blask-panel">
-        <div className="blask-panel-head flex-wrap gap-y-2">
-          <h3 id="blask-assign-status" className="blask-act-panel__title">
-            Twoja praca
-          </h3>
-          <StatusChip status={submission.status} />
-        </div>
-        <div className="blask-act-panel__body">
-          <div ref={statusRef} tabIndex={-1} className="blask-submit-status">
-            <dl className="blask-facts">
-              <div>
-                <dt>Stan</dt>
-                <dd className="font-semibold">{STATUS_LABEL[submission.status]}</dd>
-              </div>
-              <div>
-                <dt>Termin</dt>
-                <dd>
-                  {longDateTime(dueAt)}
-                  {submission.status === 'none' && (
-                    <span
-                      className="blask-left"
-                      data-soon={left.soon || undefined}
-                      data-past={left.past || undefined}
-                    >
-                      {left.text}
-                    </span>
-                  )}
-                </dd>
-              </div>
-              {submission.submittedAt !== null && (
-                <div>
-                  <dt>Oddano</dt>
-                  <dd>
-                    {longDateTime(submission.submittedAt)}
-                    {submission.late && (
-                      <span className="blask-left" data-past>
-                        po terminie
-                      </span>
-                    )}
-                  </dd>
-                </div>
-              )}
-            </dl>
-            <p role="status" className="blask-submit-flash empty:hidden">
+      <section aria-labelledby="blask-asg-status-title" className="blask-asg-part">
+        <h2 id="blask-asg-status-title" className="blask-mdl-h2">
+          Status przesłanego zadania
+        </h2>
+        {editing ? (
+          <SubmissionForm
+            groupId={course.groupId}
+            activityId={activity.id}
+            current={handed ? submission : null}
+            late={can.open && can.late}
+            onCancel={cancelEditing}
+            onSaved={(next) =>
+              changed(
+                next,
+                `${handed ? 'Zapisano zmiany' : 'Przesłano zadanie'}: ${longDateTime(next.submittedAt!)}${next.late ? ', po terminie' : ''}.`,
+              )
+            }
+          />
+        ) : (
+          <>
+            <div ref={statusRef} tabIndex={-1} className="blask-asg-status">
+              <MoodleSummary rows={rows} />
+            </div>
+            <p role="status" className="blask-asg-flash empty:hidden">
               {flash}
             </p>
-          </div>
-
-          <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4">
-            {handed && !editing && (
-              <Handed groupId={course.groupId} activityId={activity.id} submission={submission} />
-            )}
-            {handed && !editing && can.open && (
-              <div className="flex flex-wrap items-center gap-3">
+            {can.open && (
+              <div ref={actionsRef} className="blask-asg-actions">
                 <Button
-                  variant="outline"
-                  size="sm"
+                  variant="primary"
                   onClick={() => {
                     setFlash('')
                     setEditing(true)
                   }}
                 >
-                  <PenIcon />
-                  Zmień oddaną pracę
+                  {handed ? 'Edytuj zadanie' : 'Dodaj zadanie'}
                 </Button>
-                <Button
-                  variant="quiet"
-                  size="sm"
-                  aria-haspopup="dialog"
-                  onClick={() => setWithdraw({ open: true, busy: false, error: null })}
-                >
-                  <TrashIcon />
-                  Wycofaj oddanie
-                </Button>
-                <span className="text-sm text-blask-graphite">
-                  {can.late
-                    ? 'Termin minął: zmieniona praca będzie oznaczona jako oddana po terminie.'
-                    : `Zmiany możliwe do ${longDateTime(dueAt)}.`}
-                </span>
+                {handed && (
+                  <Button
+                    variant="outline"
+                    aria-haspopup="dialog"
+                    onClick={() => setWithdraw({ open: true, busy: false, error: null })}
+                  >
+                    Usuń przesłane zadanie
+                  </Button>
+                )}
               </div>
             )}
-            {can.open && (editing || !handed) && (
-              <SubmissionForm
-                groupId={course.groupId}
-                activityId={activity.id}
-                current={editing ? submission : null}
-                late={can.late}
-                onCancel={editing ? () => setEditing(false) : undefined}
-                onSaved={(next) =>
-                  changed(
-                    next,
-                    `${editing ? 'Zapisano zmiany' : 'Oddano pracę'}: ${longDateTime(next.submittedAt!)}${next.late ? ', po terminie' : ''}.`,
-                  )
-                }
-              />
-            )}
-            {closedText !== null && (
-              <p className="text-[0.9375rem] text-blask-graphite">{closedText}</p>
-            )}
-          </div>
-        </div>
+            {note !== null && <p className="blask-asg-note">{note}</p>}
+          </>
+        )}
       </section>
 
       {submission.grade !== null && (
-        <ActPanel id="blask-assign-grade" title="Ocena i komentarz">
-          <ScoreLine points={submission.grade.points} max={activity.maxPoints ?? 0}>
-            {submission.grade.feedback !== '' && (
-              <blockquote className="blask-feedback">{submission.grade.feedback}</blockquote>
-            )}
-            <p className="mt-3 text-sm text-blask-graphite">
-              Ocenił(a) {submission.grade.gradedBy}, {longDateTime(submission.grade.gradedAt)}
-            </p>
-          </ScoreLine>
-          {submission.grade.rewardedPoints > 0 && (
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              <p className="text-[0.9375rem]">
-                <span className="font-semibold">
-                  +<span className="blask-num">{submission.grade.rewardedPoints}</span>
-                </span>{' '}
-                w QuestClass: punkty za tę ocenę są w Twojej Kronice.
-              </p>
-              <LinkButton variant="quiet" size="sm" to={`${outlet.base}/stan`}>
-                Mój stan
-              </LinkButton>
-            </div>
-          )}
-        </ActPanel>
+        <section aria-labelledby="blask-asg-feedback-title" className="blask-asg-part">
+          <h2 id="blask-asg-feedback-title" className="blask-mdl-h2">
+            Informacja zwrotna
+          </h2>
+          <MoodleSummary
+            rows={[
+              {
+                label: 'Ocena',
+                value: (
+                  <span className="blask-num">
+                    {gradeText(submission.grade.points, activity.maxPoints ?? 0)}
+                  </span>
+                ),
+              },
+              { label: 'Ocenione dnia', value: longDateTime(submission.grade.gradedAt) },
+              { label: 'Ocenione przez', value: submission.grade.gradedBy },
+              ...(submission.grade.feedback !== ''
+                ? [
+                    {
+                      label: 'Komentarz',
+                      value: (
+                        <MoodleBox tone="feedback" className="blask-asg-comment">
+                          {submission.grade.feedback}
+                        </MoodleBox>
+                      ),
+                    },
+                  ]
+                : []),
+              ...(submission.grade.rewardedPoints > 0
+                ? [
+                    {
+                      label: 'QuestClass',
+                      value: (
+                        <>
+                          +<span className="blask-num">{submission.grade.rewardedPoints}</span> pkt:
+                          punkty za tę ocenę są w Twojej Kronice.{' '}
+                          <Link to={`${outlet.base}/stan`} className="blask-mdl-link">
+                            Mój stan
+                          </Link>
+                        </>
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        </section>
       )}
 
       <BlaskConfirmDialog
         open={withdraw.open}
-        title="Wycofać oddaną pracę?"
-        confirmLabel="Wycofaj oddanie"
-        busyLabel="Wycofywanie…"
+        title="Usunąć przesłane zadanie?"
+        confirmLabel="Usuń przesłane zadanie"
+        busyLabel="Usuwanie…"
         busy={withdraw.busy}
         error={withdraw.error}
         onConfirm={() => void confirmWithdraw()}
         onClose={() => setWithdraw((current) => ({ ...current, open: false }))}
       >
         <p>
-          Pliki i tekst znikną, a zadanie wróci do stanu „Nie oddano”. Do terminu możesz oddać pracę
-          jeszcze raz.
+          Pliki i tekst znikną, a zadanie wróci do stanu „Nie przesłano jeszcze żadnej pracy”. Do
+          terminu możesz przesłać je jeszcze raz.
         </p>
       </BlaskConfirmDialog>
     </>
   )
 }
 
-/** The work as handed in: its files (downloadable) and its text. */
-function Handed({
-  groupId,
-  activityId,
-  submission,
-}: {
-  groupId: string
-  activityId: string
-  submission: Submission
-}) {
-  const [busyId, setBusyId] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  async function download(file: SubmissionFile) {
-    setBusyId(file.id)
-    setError(null)
-    try {
-      saveBlob(await downloadMyFile(groupId, activityId, file.id), file.name)
-    } catch (caught) {
-      setError(apiErrorMessage(caught, { 404: 'Tego pliku już nie ma.' }))
-    } finally {
-      setBusyId(null)
-    }
-  }
-
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-      {submission.files.length > 0 && (
-        <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5" aria-label="Oddane pliki">
-          {submission.files.map((file) => (
-            <li key={file.id} className="blask-file-row">
-              <PaperclipIcon />
-              <span className="min-w-0 flex-1 truncate">{file.name}</span>
-              <span className="blask-num text-sm text-blask-graphite">{formatSize(file.size)}</span>
-              <Button
-                variant="quiet"
-                size="sm"
-                busy={busyId === file.id}
-                onClick={() => void download(file)}
-              >
-                <DownloadIcon />
-                <span className="sr-only">Pobierz {file.name}</span>
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {submission.text !== '' && <p className="blask-handed-text">{submission.text}</p>}
-      {error !== null && <BlaskNotice tone="error">{error}</BlaskNotice>}
-    </div>
-  )
-}
-
 /**
- * Handing in or replacing the work: files (picked or dropped; earlier ones can stay) and a text
- * answer, checked with the contract's rules before they go.
+ * Adding or editing the submission in place, as Moodle's form: "Przesyłanie plików" (picked or
+ * dropped; earlier files can stay) and "Tekst online", checked with the contract's rules.
  */
 function SubmissionForm({
   groupId,
@@ -376,10 +358,11 @@ function SubmissionForm({
   /** The hand-in being replaced; null for the first one. */
   current: Submission | null
   late: boolean
-  onCancel?: () => void
+  onCancel: () => void
   onSaved: (submission: Submission) => void
 }) {
   const id = useId()
+  const headRef = useRef<HTMLHeadingElement>(null)
   const [kept, setKept] = useState<SubmissionFile[]>(current?.files ?? [])
   const [added, setAdded] = useState<File[]>([])
   const [text, setText] = useState(current?.text ?? '')
@@ -387,6 +370,11 @@ function SubmissionForm({
   const [errors, setErrors] = useState<Errors<SubmissionField>>({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // The form replaces the button that opened it; focus follows.
+  useEffect(() => {
+    headRef.current?.focus()
+  }, [])
 
   function add(list: FileList | null) {
     if (list === null || list.length === 0) return
@@ -437,78 +425,94 @@ function SubmissionForm({
   return (
     <form
       noValidate
-      aria-label={current === null ? 'Oddawanie pracy' : 'Zmiana oddanej pracy'}
-      className="grid gap-4"
+      aria-labelledby={`${id}-title`}
+      className="blask-asg-form"
       onSubmit={(event) => void submit(event)}
     >
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
-        <p id={`${id}-files`} className="blask-label">
-          Pliki
+      <h3 id={`${id}-title`} ref={headRef} tabIndex={-1} className="blask-asg-h3">
+        {current === null ? 'Dodaj zadanie' : 'Edytuj zadanie'}
+      </h3>
+      {late && (
+        <MoodleBox tone="info" className="text-[0.9375rem]">
+          Termin minął: zadanie zostanie oznaczone jako przesłane po terminie.
+        </MoodleBox>
+      )}
+
+      <div className="blask-asg-field">
+        <p id={`${id}-files`} className="blask-asg-label">
+          Przesyłanie plików
         </p>
-        <label
-          className="blask-drop"
-          data-over={over || undefined}
-          onDragOver={(event: DragEvent) => {
-            event.preventDefault()
-            setOver(true)
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={(event: DragEvent) => {
-            event.preventDefault()
-            setOver(false)
-            add(event.dataTransfer.files)
-          }}
-        >
-          <input
-            type="file"
-            multiple
-            accept={FILE_ACCEPT}
-            className="sr-only"
-            aria-labelledby={`${id}-files ${id}-pick`}
-            aria-describedby={`${id}-hint`}
-            aria-invalid={errors.files !== undefined || undefined}
-            onChange={(event) => {
-              add(event.target.files)
-              event.target.value = ''
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+          <p id={`${id}-hint`} className="text-sm text-blask-graphite">
+            Maksymalna liczba plików: {SUBMISSION_FILES_MAX}, do 20 MB każdy. PDF, dokumenty,
+            arkusze, prezentacje, TXT, CSV, ZIP albo obrazy.
+          </p>
+          <div
+            className="blask-asg-picker"
+            data-over={over || undefined}
+            onDragOver={(event: DragEvent) => {
+              event.preventDefault()
+              setOver(true)
             }}
-          />
-          <FileUpIcon className="size-5 text-blask-cobalt" />
-          <span id={`${id}-pick`} className="font-semibold">
-            Wybierz pliki
-          </span>
-          <span className="text-blask-graphite"> albo upuść je tutaj</span>
-          <span id={`${id}-hint`} className="blask-drop__hint">
-            PDF, dokumenty, arkusze, prezentacje, TXT, CSV, ZIP albo obrazy, do 20 MB każdy,
-            najwyżej {SUBMISSION_FILES_MAX}
-          </span>
-        </label>
-        {files.length > 0 && (
-          <ul className="mt-1 grid grid-cols-[minmax(0,1fr)] gap-1.5" aria-label="Pliki do oddania">
-            {files.map((file) => (
-              <li key={file.key} className="blask-file-row">
-                <PaperclipIcon />
-                <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                <span className="blask-num text-sm text-blask-graphite">
-                  {formatSize(file.size)}
-                </span>
-                <button
-                  type="button"
-                  className="blask-icon-btn size-9"
-                  aria-label={`Usuń ${file.name}`}
-                  onClick={file.drop}
-                >
-                  <CloseIcon className="size-4" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {errors.files !== undefined && <p className="blask-field-error">{errors.files}</p>}
+            onDragLeave={() => setOver(false)}
+            onDrop={(event: DragEvent) => {
+              event.preventDefault()
+              setOver(false)
+              add(event.dataTransfer.files)
+            }}
+          >
+            {files.length > 0 && (
+              <ul className="blask-asg-picked" aria-label="Pliki do przesłania">
+                {files.map((file) => (
+                  <li key={file.key}>
+                    <PaperclipIcon className="size-4 flex-none text-blask-graphite" />
+                    <span className="min-w-0 flex-1 truncate">{file.name}</span>
+                    <span className="blask-num text-sm text-blask-graphite">
+                      {formatSize(file.size)}
+                    </span>
+                    <button
+                      type="button"
+                      className="blask-icon-btn size-8"
+                      aria-label={`Usuń ${file.name}`}
+                      onClick={file.drop}
+                    >
+                      <CloseIcon className="size-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <label className="blask-asg-drop">
+              <input
+                type="file"
+                multiple
+                accept={FILE_ACCEPT}
+                className="sr-only"
+                aria-labelledby={`${id}-files ${id}-pick`}
+                aria-describedby={`${id}-hint`}
+                aria-invalid={errors.files !== undefined || undefined}
+                onChange={(event) => {
+                  add(event.target.files)
+                  event.target.value = ''
+                }}
+              />
+              <FileUpIcon className="size-5 text-blask-cobalt" />
+              <span id={`${id}-pick`} className="font-semibold text-blask-cobalt">
+                Wybierz pliki
+              </span>
+              <span className="text-blask-graphite">
+                albo przeciągnij i upuść je tutaj, aby je dodać.
+              </span>
+            </label>
+          </div>
+          {errors.files !== undefined && <p className="blask-field-error">{errors.files}</p>}
+        </div>
       </div>
 
       <TextArea
-        label="Odpowiedź tekstowa (opcjonalnie)"
-        rows={6}
+        label="Tekst online"
+        rows={8}
+        className="blask-asg-field"
         value={text}
         counter={{ length: text.trim().length, max: SUBMISSION_TEXT_MAX_LENGTH }}
         error={errors.text ?? null}
@@ -524,20 +528,13 @@ function SubmissionForm({
       )}
       {error !== null && <BlaskNotice tone="error">{error}</BlaskNotice>}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="primary" busy={saving} busyLabel="Wysyłanie…">
-          {current !== null ? 'Zapisz zmiany' : late ? 'Oddaj po terminie' : 'Oddaj pracę'}
+      <div className="blask-asg-actions">
+        <Button type="submit" variant="primary" busy={saving} busyLabel="Zapisywanie…">
+          Zapisz zmiany
         </Button>
-        {onCancel !== undefined && (
-          <Button variant="quiet" disabled={saving} onClick={onCancel}>
-            Anuluj
-          </Button>
-        )}
-        {late && current === null && (
-          <span className="text-sm text-blask-graphite">
-            Termin minął; praca będzie oznaczona jako oddana po terminie.
-          </span>
-        )}
+        <Button variant="outline" disabled={saving} onClick={onCancel}>
+          Anuluj
+        </Button>
       </div>
     </form>
   )

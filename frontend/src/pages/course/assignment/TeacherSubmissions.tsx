@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import {
   FEEDBACK_MAX_LENGTH,
   downloadSubmissionFile,
   fetchSubmissions,
   gradeSubmission,
-  type SubmissionFile,
   type SubmissionRow,
 } from '../../../api/assignments'
 import type { Course, CourseActivity } from '../../../api/course'
@@ -15,34 +14,34 @@ import { useApiData } from '../../../api/useApiData'
 import { BlaskNotice } from '../../../components/blask/BlaskNotice'
 import { Button } from '../../../components/blask/Button'
 import { Dialog } from '../../../components/blask/Dialog'
-import { TextArea, TextField } from '../../../components/blask/Field'
-import { ChevronIcon } from '../../../components/blask/icons'
+import { SelectField, TextArea, TextField } from '../../../components/blask/Field'
 import { LoadingState, Skeleton } from '../../../components/blask/States'
-import { plural } from '../../../format'
 import { useShell } from '../../../layout/shellContext'
-import { longDateTime, meetingWhen } from '../courseDates'
-import { formatSize, hasErrors, type Errors } from '../courseForm'
-import { DownloadIcon, PaperclipIcon } from '../courseIcons'
+import { longDateTime } from '../courseDates'
+import { hasErrors, type Errors } from '../courseForm'
 import { putActivity, useCourseOutlet } from '../courseState'
 import type { OpenWorkState } from '../grades/openWork'
-import { saveBlob } from '../saveBlob'
+import { MoodleSummary, type MoodleRow } from '../moodle/MoodleParts'
 import {
   checkGrade,
-  lateBy,
+  gradeText,
   parsePoints,
+  rowDate,
+  spanText,
   tally,
+  submittedText,
+  timeRemaining,
   type GradeField,
-  type SubmissionTally,
 } from './assignmentRules'
-import { StatusChip } from './AssignmentStatus'
+import { FileLinks } from './FileLinks'
 
 type Filter = 'all' | 'pending' | 'graded' | 'missing'
 
-const FILTERS: readonly { id: Filter; label: string }[] = [
-  { id: 'all', label: 'Wszyscy' },
-  { id: 'pending', label: 'Do oceny' },
-  { id: 'graded', label: 'Ocenione' },
-  { id: 'missing', label: 'Bez oddania' },
+const FILTERS: readonly [Filter, string][] = [
+  ['all', 'Wszystkie'],
+  ['pending', 'Wymaga oceny'],
+  ['graded', 'Ocenione'],
+  ['missing', 'Nieprzesłane'],
 ]
 
 /** Waiting for a grade first (oldest hand-in first), then missing work, then graded. */
@@ -65,16 +64,9 @@ function matches(row: SubmissionRow, filter: Filter, query: string): boolean {
   return true
 }
 
-const FILTER_COUNT: Record<Filter, keyof SubmissionTally> = {
-  all: 'students',
-  pending: 'pending',
-  graded: 'graded',
-  missing: 'missing',
-}
-
 /**
- * The teacher's side of an assignment (the lab's TeacherSubmissions): how many handed in and are
- * graded, every student's status, and a dialog to read the work, download its files and grade it.
+ * The teacher's side of an assignment in the Moodle look: "Podsumowanie ocen", the grading
+ * table of every student and the grading dialog (read the work, download its files, grade it).
  */
 export function TeacherSubmissions({
   course,
@@ -91,18 +83,15 @@ export function TeacherSubmissions({
 
   if (state.status === 'loading')
     return (
-      <LoadingState label="Ładowanie oddanych prac…">
-        <div className="blask-panel grid gap-3 p-6">
-          <Skeleton className="h-6 w-48" />
-          <Skeleton className="h-3 w-full" />
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
-        </div>
+      <LoadingState label="Ładowanie przesłanych zadań…" className="grid gap-3">
+        <Skeleton className="h-8 w-64 max-w-full" />
+        <Skeleton className="h-48 w-full" />
+        <Skeleton className="h-32 w-full" />
       </LoadingState>
     )
   if (state.status === 'error')
     return (
-      <BlaskNotice tone="error" title="Nie udało się wczytać oddanych prac.">
+      <BlaskNotice tone="error" title="Nie udało się wczytać przesłanych zadań.">
         <p className="text-sm">{apiErrorMessage(state.error)}</p>
         <Button variant="quiet" size="sm" className="self-start" onClick={reload}>
           Spróbuj ponownie
@@ -134,6 +123,8 @@ function Submissions({
 }) {
   const outlet = useCourseOutlet()
   const { notify } = useShell()
+  const tableRef = useRef<HTMLElement>(null)
+  const [now] = useState(() => Date.now())
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
   const location = useLocation()
@@ -168,152 +159,144 @@ function Submissions({
   const openRow = (studentId: string) =>
     setDialog((current) => ({ open: true, studentId, key: current.key + 1 }))
 
-  return (
-    <section aria-labelledby="blask-subs-title" className="blask-subs blask-panel">
-      <div className="blask-panel-head flex-wrap gap-y-2">
-        <h3 id="blask-subs-title" className="blask-act-panel__title">
-          Oddane prace
-        </h3>
-        {oldestPending !== undefined && (
-          <Button
-            variant="primary"
-            size="sm"
-            aria-haspopup="dialog"
-            onClick={() => openRow(oldestPending.studentId)}
-          >
-            Oceń najstarszą pracę
-          </Button>
-        )}
-      </div>
-
-      <div className="grid gap-2 px-4 pt-4 sm:px-6">
-        <p className="text-sm">
-          Oddało <span className="blask-num font-semibold">{counts.submitted}</span> z{' '}
-          <span className="blask-num">{counts.students}</span>{' '}
-          {plural(counts.students, 'studenta', 'studentów', 'studentów')}
+  let left = '–'
+  if (activity.dueAt !== null) {
+    const ms = Date.parse(activity.dueAt) - now
+    left = ms >= 0 ? spanText(ms) : `Termin minął ${spanText(ms)} temu`
+  }
+  const summary: MoodleRow[] = [
+    { label: 'Ukryte przed studentami', value: activity.hidden ? 'Tak' : 'Nie' },
+    { label: 'Uczestnicy', value: <span className="blask-num">{counts.students}</span> },
+    {
+      label: 'Przesłane',
+      value: (
+        <>
+          <span className="blask-num">{counts.submitted}</span>
           {counts.late > 0 && (
-            <>
+            <span className="text-blask-graphite">
               {' '}
-              (<span className="blask-num">{counts.late}</span> po terminie)
-            </>
+              (po terminie: <span className="blask-num">{counts.late}</span>)
+            </span>
           )}
-          , ocenione: <span className="blask-num font-semibold">{counts.graded}</span>
-          {counts.pending > 0 && (
-            <>
-              , czeka na ocenę: <span className="blask-num font-semibold">{counts.pending}</span>
-            </>
+        </>
+      ),
+    },
+    { label: 'Wymaga oceny', value: <span className="blask-num">{counts.pending}</span> },
+    {
+      label: 'Termin oddania',
+      value: activity.dueAt === null ? '–' : longDateTime(activity.dueAt),
+    },
+    { label: 'Pozostały czas', value: left },
+  ]
+  if (average !== null)
+    summary.push({
+      label: 'Średnia ocen',
+      value: <span className="blask-num">{gradeText(Math.round(average * 100) / 100, max)}</span>,
+    })
+
+  return (
+    <>
+      <section aria-labelledby="blask-asg-summary-title" className="blask-asg-part">
+        <h2 id="blask-asg-summary-title" className="blask-mdl-h2">
+          Podsumowanie ocen
+        </h2>
+        <MoodleSummary rows={summary} />
+        <div className="blask-asg-actions blask-asg-actions--center">
+          <Button
+            variant="outline"
+            onClick={() => {
+              const table = tableRef.current
+              if (table === null) return
+              table.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              table.focus({ preventScroll: true })
+            }}
+          >
+            Wyświetl wszystkie przesłane zadania
+          </Button>
+          {oldestPending !== undefined && (
+            <Button
+              variant="primary"
+              aria-haspopup="dialog"
+              onClick={() => openRow(oldestPending.studentId)}
+            >
+              Oceń
+            </Button>
           )}
-          .
-        </p>
-        <span
-          role="progressbar"
-          aria-label="Oddane prace"
-          aria-valuemin={0}
-          aria-valuemax={counts.students}
-          aria-valuenow={counts.submitted}
-          className="blask-bar"
-          style={
-            {
-              '--blask-bar': `${counts.students > 0 ? (counts.submitted / counts.students) * 100 : 0}%`,
-            } as CSSProperties
-          }
-        >
-          <span className="blask-bar__fill" />
-        </span>
-        {average !== null && (
-          <p className="text-sm text-blask-graphite">
-            Średnia z ocenionych:{' '}
-            <span className="blask-num font-semibold text-blask-ink">
-              {(Math.round(average * 10) / 10).toLocaleString('pl-PL')}
-            </span>{' '}
-            / {max} pkt
+        </div>
+      </section>
+
+      <section
+        ref={tableRef}
+        tabIndex={-1}
+        aria-labelledby="blask-asg-table-title"
+        className="blask-asg-part blask-asg-grading"
+      >
+        <h2 id="blask-asg-table-title" className="blask-mdl-h2">
+          Przesłane zadania
+        </h2>
+        <div className="blask-asg-toolbar">
+          <SelectField
+            label="Filtr"
+            className="blask-asg-toolbar__filter"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value as Filter)}
+          >
+            {FILTERS.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </SelectField>
+          <TextField
+            label="Szukaj"
+            type="search"
+            placeholder="Imię, nazwisko lub login"
+            autoComplete="off"
+            className="blask-asg-toolbar__search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+
+        {shown.length > 0 ? (
+          <div className="blask-asg-table-wrap">
+            <table className="blask-asg-table" aria-labelledby="blask-asg-table-title">
+              <thead>
+                <tr>
+                  <th scope="col">Imię i nazwisko</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Ocena</th>
+                  <th scope="col">Ostatnio modyfikowane</th>
+                  <th scope="col">Pliki</th>
+                  <th scope="col">Komentarz</th>
+                  <th scope="col">
+                    <span className="sr-only">Akcje</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((row) => (
+                  <GradingRow
+                    key={row.studentId}
+                    course={course}
+                    activity={activity}
+                    row={row}
+                    onGrade={() => openRow(row.studentId)}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="blask-asg-empty">
+            {query.trim() !== ''
+              ? `Nikt nie pasuje do „${query.trim()}”.`
+              : rows.length === 0
+                ? 'W grupie nie ma jeszcze studentów.'
+                : 'Brak zadań w tym filtrze.'}
           </p>
         )}
-      </div>
-
-      <div className="flex flex-wrap items-end gap-3 px-4 py-4 sm:px-6">
-        <div role="radiogroup" aria-label="Pokaż" className="flex flex-1 flex-wrap gap-1">
-          {FILTERS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="radio"
-              aria-checked={filter === item.id}
-              onClick={() => setFilter(item.id)}
-              className="blask-pill"
-            >
-              {item.label}
-              <span className="blask-num text-sm">{counts[FILTER_COUNT[item.id]]}</span>
-            </button>
-          ))}
-        </div>
-        <TextField
-          label="Szukaj studenta"
-          labelHidden
-          type="search"
-          placeholder="Szukaj studenta"
-          autoComplete="off"
-          className="w-full sm:w-64"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
-
-      {shown.length > 0 ? (
-        <ul className="border-t border-blask-line">
-          {shown.map((row) => (
-            <li key={row.studentId} className="border-t border-blask-line first:border-t-0">
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                className="blask-sub-row"
-                onClick={() => openRow(row.studentId)}
-              >
-                <span className="min-w-0">
-                  <span className="block truncate font-semibold">{row.studentName}</span>
-                  <span className="blask-sub-row__sub truncate text-sm text-blask-graphite">
-                    {row.submittedAt !== null
-                      ? `${row.late ? 'po terminie, ' : ''}oddane ${meetingWhen(row.submittedAt, null)}`
-                      : 'nic nie oddano'}
-                  </span>
-                </span>
-                <span className="blask-sub-row__chip">
-                  <StatusChip status={row.status} />
-                </span>
-                <span className="blask-sub-row__when text-sm text-blask-graphite">
-                  {row.submittedAt !== null ? meetingWhen(row.submittedAt, null) : '–'}
-                  {row.late && row.submittedAt !== null && activity.dueAt !== null && (
-                    <span className="block text-xs font-semibold text-blask-raspberry">
-                      {lateBy(row.submittedAt, activity.dueAt)}
-                    </span>
-                  )}
-                </span>
-                <span className="blask-num flex items-center justify-end gap-2 text-right">
-                  {row.grade !== null ? (
-                    <span>
-                      <span className="font-semibold">{row.grade.points}</span>
-                      <span className="text-blask-graphite"> / {max}</span>
-                    </span>
-                  ) : (
-                    <span className="text-sm text-blask-graphite">
-                      {rank(row) === 0 ? 'do oceny' : '–'}
-                    </span>
-                  )}
-                  <ChevronIcon className="size-4 -rotate-90 text-blask-graphite" />
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="border-t border-blask-line px-5 py-10 text-center text-blask-graphite">
-          {query.trim() !== ''
-            ? `Nikt nie pasuje do „${query.trim()}”.`
-            : rows.length === 0
-              ? 'W grupie nie ma jeszcze studentów.'
-              : 'Nikogo w tym widoku.'}
-        </p>
-      )}
+      </section>
 
       {open !== undefined && (
         <GradeDialog
@@ -341,11 +324,82 @@ function Submissions({
           }}
         />
       )}
-    </section>
+    </>
   )
 }
 
-/** One student's work and the grade form, in the kit's dialog. */
+/** One student in the grading table; the cells carry their column name for the phone layout. */
+function GradingRow({
+  course,
+  activity,
+  row,
+  onGrade,
+}: {
+  course: Course
+  activity: CourseActivity
+  row: SubmissionRow
+  onGrade: () => void
+}) {
+  const late =
+    row.submittedAt !== null && row.late && activity.dueAt !== null
+      ? timeRemaining(activity.dueAt, row.submittedAt, 0).text
+      : null
+  return (
+    <tr>
+      <th scope="row">
+        <span className="block font-semibold text-blask-ink">{row.studentName}</span>
+        <span className="block text-xs font-normal text-blask-graphite">{row.studentLogin}</span>
+      </th>
+      <td data-label="Status">
+        <span
+          className="blask-asg-cell"
+          data-tone={row.submittedAt === null ? undefined : row.late ? 'late' : 'ok'}
+        >
+          {row.submittedAt === null ? 'Nie przesłano' : submittedText(row)}
+        </span>
+        {row.status === 'graded' && (
+          <span className="blask-asg-cell" data-tone="ok">
+            Ocenione
+          </span>
+        )}
+        {late !== null && <span className="block text-xs text-blask-raspberry">{late}</span>}
+      </td>
+      <td data-label="Ocena" className="blask-num whitespace-nowrap">
+        {row.grade === null ? '–' : gradeText(row.grade.points, activity.maxPoints ?? 0)}
+      </td>
+      <td data-label="Ostatnio modyfikowane">
+        {row.submittedAt === null ? '–' : rowDate(row.submittedAt)}
+      </td>
+      <td data-label="Pliki">
+        {row.files.length === 0 ? (
+          '–'
+        ) : (
+          <FileLinks
+            files={row.files}
+            fetchFile={(file) =>
+              downloadSubmissionFile(course.groupId, activity.id, row.studentId, file.id)
+            }
+          />
+        )}
+      </td>
+      <td data-label="Komentarz">
+        {row.grade === null || row.grade.feedback === '' ? (
+          '–'
+        ) : (
+          <span className="blask-asg-clip">{row.grade.feedback}</span>
+        )}
+      </td>
+      <td className="blask-asg-table__action">
+        <Button variant="primary" size="sm" aria-haspopup="dialog" onClick={onGrade}>
+          Oceń
+          <span className="sr-only">: {row.studentName}</span>
+        </Button>
+      </td>
+    </tr>
+  )
+}
+
+/** One student's work and the grade form, in the kit's dialog, worded like Moodle's. */
 function GradeDialog({
   open,
   course,
@@ -367,24 +421,8 @@ function GradeDialog({
   const [errors, setErrors] = useState<Errors<GradeField>>({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [busyFile, setBusyFile] = useState<string | null>(null)
   const quick =
     max <= 10 ? Array.from({ length: max + 1 }, (_, i) => i) : [0, Math.round(max / 2), max]
-
-  async function download(file: SubmissionFile) {
-    setBusyFile(file.id)
-    setError(null)
-    try {
-      saveBlob(
-        await downloadSubmissionFile(course.groupId, activity.id, row.studentId, file.id),
-        file.name,
-      )
-    } catch (caught) {
-      setError(apiErrorMessage(caught, { 404: 'Tego pliku już nie ma.' }))
-    } finally {
-      setBusyFile(null)
-    }
-  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -415,6 +453,47 @@ function GradeDialog({
     }
   }
 
+  const work: MoodleRow[] = [
+    {
+      label: 'Status',
+      value: (
+        <span
+          className="blask-asg-cell"
+          data-tone={row.submittedAt === null ? undefined : row.late ? 'late' : 'ok'}
+        >
+          {submittedText(row)}
+        </span>
+      ),
+    },
+  ]
+  if (row.submittedAt !== null) {
+    work.push({ label: 'Ostatnio modyfikowane', value: longDateTime(row.submittedAt) })
+    if (row.late && activity.dueAt !== null)
+      work.push({
+        label: 'Pozostały czas',
+        value: (
+          <span className="blask-asg-cell" data-tone="late">
+            {timeRemaining(activity.dueAt, row.submittedAt, 0).text}
+          </span>
+        ),
+      })
+  } else if (activity.dueAt !== null)
+    work.push({ label: 'Termin oddania', value: longDateTime(activity.dueAt) })
+  if (row.files.length > 0)
+    work.push({
+      label: 'Przesłane pliki',
+      value: (
+        <FileLinks
+          files={row.files}
+          fetchFile={(file) =>
+            downloadSubmissionFile(course.groupId, activity.id, row.studentId, file.id)
+          }
+        />
+      ),
+    })
+  if (row.text !== '')
+    work.push({ label: 'Tekst online', value: <p className="blask-asg-text">{row.text}</p> })
+
   return (
     <Dialog
       open={open}
@@ -426,90 +505,48 @@ function GradeDialog({
       description={activity.title}
       footer={
         <>
-          <Button variant="quiet" disabled={saving} onClick={onClose}>
+          <Button variant="outline" disabled={saving} onClick={onClose}>
             Anuluj
           </Button>
           <Button type="submit" variant="primary" busy={saving} busyLabel="Zapisywanie…">
-            {row.grade === null ? 'Zapisz ocenę' : 'Zapisz zmiany'}
+            Zapisz zmiany
           </Button>
         </>
       }
     >
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-        <section aria-labelledby="blask-sub-work" className="grid grid-cols-[minmax(0,1fr)] gap-3">
-          <h3 id="blask-sub-work" className="blask-label">
-            Praca
+      <div className="blask-asg-dialog">
+        <section aria-labelledby="blask-asg-work" className="grid grid-cols-[minmax(0,1fr)] gap-2">
+          <h3 id="blask-asg-work" className="blask-asg-h3">
+            Przesłane zadanie
           </h3>
-          {row.submittedAt !== null ? (
-            <>
-              <p className="flex flex-wrap items-center gap-2 text-sm">
-                Oddane {longDateTime(row.submittedAt)}
-                {row.late && activity.dueAt !== null && (
-                  <span className="blask-chip blask-chip-overdue">
-                    {lateBy(row.submittedAt, activity.dueAt)}
-                  </span>
-                )}
-              </p>
-              {row.files.length > 0 && (
-                <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5" aria-label="Pliki studenta">
-                  {row.files.map((file) => (
-                    <li key={file.id} className="blask-file-row">
-                      <PaperclipIcon />
-                      <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                      <span className="blask-num text-sm text-blask-graphite">
-                        {formatSize(file.size)}
-                      </span>
-                      <Button
-                        variant="quiet"
-                        size="sm"
-                        busy={busyFile === file.id}
-                        onClick={() => void download(file)}
-                      >
-                        <DownloadIcon />
-                        Pobierz
-                        <span className="sr-only">: {file.name}</span>
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {row.text !== '' && (
-                <figure className="grid gap-1">
-                  <figcaption className="text-xs text-blask-graphite">Tekst od studenta</figcaption>
-                  <blockquote className="blask-handed-text">{row.text}</blockquote>
-                </figure>
-              )}
-            </>
-          ) : (
+          <MoodleSummary rows={work} />
+          {row.submittedAt === null && (
             <p className="text-sm text-blask-graphite">
-              Nic nie oddano
-              {activity.dueAt !== null && `; termin: ${longDateTime(activity.dueAt)}`}. Ocenę możesz
-              wystawić i bez oddanej pracy.
+              Ocenę możesz wystawić i bez przesłanego zadania.
             </p>
           )}
         </section>
 
-        <section
-          aria-labelledby="blask-sub-grade"
-          className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-blask-line pt-5"
-        >
-          <h3 id="blask-sub-grade" className="blask-label">
+        <section aria-labelledby="blask-asg-grade" className="blask-asg-dialog__grade">
+          <h3 id="blask-asg-grade" className="blask-asg-h3">
             Ocena
           </h3>
           {row.grade !== null && (
             <p className="text-sm text-blask-graphite">
-              Teraz{' '}
-              <span className="blask-num font-semibold text-blask-ink">{row.grade.points}</span>/
-              {max} pkt, wystawił(a) {row.grade.gradedBy}, {longDateTime(row.grade.gradedAt)}.
+              Bieżąca ocena w dzienniku ocen:{' '}
+              <span className="blask-num font-semibold text-blask-ink">
+                {gradeText(row.grade.points, max)}
+              </span>{' '}
+              ({row.grade.gradedBy}, {longDateTime(row.grade.gradedAt)})
             </p>
           )}
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
             <TextField
-              label={`Punkty (0–${max})`}
+              label={`Ocena (z ${max})`}
               inputMode="numeric"
               autoComplete="off"
               data-autofocus
-              className="w-32"
+              className="w-36"
               value={points}
               error={errors.points ?? null}
               onChange={(event) => {
@@ -517,17 +554,13 @@ function GradeDialog({
                 setErrors((current) => ({ ...current, points: undefined }))
               }}
             />
-            <div
-              role="group"
-              aria-label="Szybki wybór punktów"
-              className="flex flex-wrap gap-1 pb-1"
-            >
+            <div role="group" aria-label="Szybki wybór oceny" className="blask-asg-quick">
               {quick.map((value) => (
                 <button
                   key={value}
                   type="button"
                   aria-pressed={parsePoints(points) === value}
-                  className="blask-pill blask-num"
+                  className="blask-num"
                   onClick={() => {
                     setPoints(String(value))
                     setErrors((current) => ({ ...current, points: undefined }))
@@ -539,8 +572,8 @@ function GradeDialog({
             </div>
           </div>
           <TextArea
-            label="Komentarz dla studenta (opcjonalnie)"
-            rows={4}
+            label="Komentarz zwrotny"
+            rows={5}
             value={feedback}
             counter={{ length: feedback.trim().length, max: FEEDBACK_MAX_LENGTH }}
             error={errors.feedback ?? null}

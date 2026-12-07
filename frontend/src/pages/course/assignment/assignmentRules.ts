@@ -58,31 +58,64 @@ export function submitWindow(
     : { open: false, reason: 'closed' }
 }
 
-/** "jeszcze 40 min", "jeszcze 5 h", "jeszcze 3 dni", "po terminie"; `soon` under a day. */
-export function timeLeft(
-  dueAt: string,
-  now: number,
-): { text: string; soon: boolean; past: boolean } {
-  const ms = Date.parse(dueAt) - now
-  if (ms < 0) return { text: 'po terminie', soon: false, past: true }
-  const minutes = Math.floor(ms / 60_000)
-  if (minutes < 60) return { text: `jeszcze ${Math.max(1, minutes)} min`, soon: true, past: false }
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return { text: `jeszcze ${hours} h`, soon: true, past: false }
-  const days = Math.floor(hours / 24)
-  return {
-    text: `jeszcze ${days} ${plural(days, 'dzień', 'dni', 'dni')}`,
-    soon: false,
-    past: false,
-  }
+// ---- Moodle's wording of time and grades ----
+
+/** Moodle's "Status przesłanego zadania" of a hand-in (a grade does not change it). */
+export function submittedText(submission: Pick<Submission, 'submittedAt' | 'late'>): string {
+  if (submission.submittedAt === null) return 'Nie przesłano jeszcze żadnej pracy'
+  return submission.late ? 'Przesłane po terminie' : 'Przesłane do oceny'
 }
 
-/** "po terminie o 5 h", "po terminie o 2 dni". */
-export function lateBy(submittedAt: string, dueAt: string): string {
-  const hours = (Date.parse(submittedAt) - Date.parse(dueAt)) / 3_600_000
-  if (hours < 24) return `po terminie o ${Math.max(1, Math.round(hours))} h`
-  const days = Math.round(hours / 24)
-  return `po terminie o ${days} ${plural(days, 'dzień', 'dni', 'dni')}`
+/** "2 dni 3 godz.", "5 godz. 10 min", "40 min": the two largest units of a span, as Moodle says it. */
+export function spanText(ms: number): string {
+  const minutes = Math.max(1, Math.floor(Math.abs(ms) / 60_000))
+  const days = Math.floor(minutes / 1440)
+  const hours = Math.floor((minutes % 1440) / 60)
+  const rest = minutes % 60
+  if (days > 0)
+    return `${days} ${plural(days, 'dzień', 'dni', 'dni')}${hours > 0 ? ` ${hours} godz.` : ''}`
+  if (hours > 0) return `${hours} godz.${rest > 0 ? ` ${rest} min` : ''}`
+  return `${rest} min`
+}
+
+/**
+ * The "Pozostały czas" row: the time left before the deadline, how early or late the work came
+ * ("Zadanie oddane 5 godz. przed terminem"), or how long ago the deadline passed. `late` marks
+ * the two that read as overdue.
+ */
+export function timeRemaining(
+  dueAt: string,
+  submittedAt: string | null,
+  now: number,
+): { text: string; late: boolean } {
+  const due = Date.parse(dueAt)
+  if (submittedAt !== null) {
+    const early = due - Date.parse(submittedAt)
+    return early >= 0
+      ? { text: `Zadanie oddane ${spanText(early)} przed terminem`, late: false }
+      : { text: `Zadanie oddane ${spanText(early)} po terminie`, late: true }
+  }
+  const left = due - now
+  return left >= 0
+    ? { text: spanText(left), late: false }
+    : { text: `Termin minął ${spanText(left)} temu`, late: true }
+}
+
+/** "8,00 / 10,00": a grade the way Moodle prints it. */
+export function gradeText(points: number, max: number): string {
+  const two = (value: number) =>
+    value.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return `${two(points)} / ${two(max)}`
+}
+
+const WEEKDAYS = ['niedz', 'pon', 'wt', 'śr', 'czw', 'pt', 'sob']
+const MONTHS = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru']
+
+/** "pt, 27 lis 2026, 23:59": the deadline in a course row, in the browser's time zone. */
+export function rowDate(iso: string): string {
+  const date = new Date(iso)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${WEEKDAYS[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}, ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
 // ---- handing in ----

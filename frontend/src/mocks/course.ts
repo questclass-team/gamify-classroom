@@ -167,7 +167,8 @@ function toCourse(caller: Access): Course {
       ).map((activity) => shown(caller, activity)),
     })),
     announcements: course.announcements.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    canEdit: owner,
+    // Core's rule: an archived group is read-only, so even its teacher gets no editing.
+    canEdit: owner && group.archivedAt === null,
   }
 }
 

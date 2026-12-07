@@ -5,6 +5,7 @@ import type {
   QuizGrading,
   QuizReveal,
 } from '../../../api/quizzes'
+import { plural } from '../../../format'
 
 /**
  * The quiz rules of the proposed contract (api/quizzes.ts) as pure functions: scoring, which
@@ -20,6 +21,11 @@ export function roundPoints(points: number): number {
 /** "2", "2,5", "3,33". */
 export function formatPoints(points: number): string {
   return points.toLocaleString('pl-PL', { maximumFractionDigits: 2 })
+}
+
+/** "6,00", "2,50": Moodle's grades always show two decimals. */
+export function formatGrade(points: number): string {
+  return points.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 export interface ScoredQuestion {
@@ -154,12 +160,16 @@ export function rewardDelta(score: number | null, alreadySent: number): number {
   return Math.max(0, Math.round(score) - alreadySent)
 }
 
-/** "40 min 21 s". */
+/** Moodle's "1 godzina 7 min.", "11 min. 30 sek.", "45 sek.". */
 export function formatDuration(seconds: number): string {
-  const minutes = Math.floor(seconds / 60)
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
   const rest = seconds % 60
-  if (minutes === 0) return `${rest} s`
-  return rest > 0 ? `${minutes} min ${rest} s` : `${minutes} min`
+  const parts: string[] = []
+  if (hours > 0) parts.push(`${hours} ${plural(hours, 'godzina', 'godziny', 'godzin')}`)
+  if (minutes > 0) parts.push(`${minutes} min.`)
+  if (hours === 0 && (rest > 0 || minutes === 0)) parts.push(`${rest} sek.`)
+  return parts.join(' ')
 }
 
 /** Seconds between two instants, never negative. */

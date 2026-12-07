@@ -1,35 +1,37 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Link, useParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
 import {
+  deleteActivity,
   downloadActivityFile,
+  updateActivity,
   type Course,
   type CourseActivity,
   type CourseSection,
 } from '../../api/course'
 import { apiErrorMessage } from '../../api/errorMessage'
+import { BlaskConfirmDialog } from '../../components/blask/BlaskConfirmDialog'
 import { BlaskNotice } from '../../components/blask/BlaskNotice'
 import { Button } from '../../components/blask/Button'
-import { groupTone } from '../../components/blask/groupTone'
-import { EyeOffIcon, PenIcon } from '../../components/blask/icons'
+import { EyeIcon, EyeOffIcon, PenIcon } from '../../components/blask/icons'
 import { useShell } from '../../layout/shellContext'
-import { useScrollTo } from '../../lib/lenis'
 import { formatSize } from './courseForm'
-import { dateTile, longDateTime, meetingWhen, timeLabel } from './courseDates'
-import {
-  CalendarPlusIcon,
-  DownloadIcon,
-  ExternalIcon,
-  LinkIcon,
-  MapPinIcon,
-  VideoIcon,
-} from './courseIcons'
-import { KIND_LABEL } from './courseKinds'
-import { ActPanel, CourseGate, KindTile, Missing } from './CourseParts'
+import { longDateTime } from './courseDates'
+import { CalendarPlusIcon, ChevronSideIcon, TrashIcon } from './courseIcons'
+import { KIND_ICON } from './courseKinds'
+import { CourseGate, Missing } from './CourseParts'
 import { saveBlob } from './saveBlob'
-import { findActivity, putActivity, useCourseOutlet, type CourseOutlet } from './courseState'
+import {
+  activityHref,
+  dropActivity,
+  findActivity,
+  putActivity,
+  useCourseOutlet,
+  type CourseOutlet,
+} from './courseState'
 import { ActivityDialog } from './PrzegladEdit'
-import { AssignmentFacts, AssignmentView } from './assignment/AssignmentView'
-import { QuizSideFacts } from './quiz/QuizParts'
+import { MoodleBox, MoodleCrumbs, MoodleDates, MoodleTitle } from './moodle/MoodleParts'
+import { MoodleMenu } from './moodle/MoodleMenu'
+import { AssignmentView } from './assignment/AssignmentView'
 import { StudentQuiz } from './quiz/StudentQuiz'
 import { TeacherQuiz } from './quiz/TeacherQuiz'
 
@@ -42,10 +44,10 @@ export function ActivityPage() {
       {(course) => {
         const found = findActivity(course, activityId)
         return found === null ? (
-          <Missing title="Nie ma takiej aktywności" to={outlet.base} label="Przegląd kursu">
+          <Missing title="Nie ma takiej aktywności" to={outlet.base} label="Powrót do kursu">
             <p>
               Ta aktywność mogła zostać usunięta albo ukryta przez prowadzącego. Wszystko, co jest w
-              kursie, znajdziesz w przeglądzie.
+              kursie, znajdziesz na stronie kursu.
             </p>
           </Missing>
         ) : (
@@ -64,15 +66,21 @@ export function ActivityPage() {
 
 // ---- kinds ----
 
+/** The activity's description, above what the kind shows. */
+function Intro({ text }: { text: string }) {
+  return text === '' ? null : <p className="blask-mdl-intro">{text}</p>
+}
+
 /** Plain text in paragraphs: a blank line starts a new one, single breaks stay. */
-function PageView({ body }: { body: string }) {
-  const paragraphs = body.split(/\n\s*\n/).filter((part) => part.trim() !== '')
+function PageView({ activity }: { activity: CourseActivity }) {
+  const paragraphs = (activity.body ?? '').split(/\n\s*\n/).filter((part) => part.trim() !== '')
   return (
-    <article className="blask-panel blask-page-doc">
+    <>
+      <Intro text={activity.summary} />
       {paragraphs.length === 0 ? (
         <p className="text-blask-graphite">Ta strona jest jeszcze pusta.</p>
       ) : (
-        <div className="blask-doc">
+        <div className="blask-doc blask-mdl-doc">
           {paragraphs.map((paragraph, index) => (
             <p key={index} className="whitespace-pre-line">
               {paragraph.trim()}
@@ -80,38 +88,29 @@ function PageView({ body }: { body: string }) {
           ))}
         </div>
       )}
-    </article>
+      <p className="blask-mdl-modified">Ostatnia modyfikacja: {longDateTime(activity.updatedAt)}</p>
+    </>
   )
 }
 
 function LinkView({ activity }: { activity: CourseActivity }) {
-  const url = activity.url ?? ''
-  let site = url
-  try {
-    site = new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    // A link saved before validation: show it as it is.
-  }
   return (
-    <a href={url} target="_blank" rel="noreferrer noopener" className="blask-panel blask-link-card">
-      <span className="blask-link-card__icon" aria-hidden="true">
-        <LinkIcon className="size-5" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-blask-graphite">{site}</span>
-        <span className="mt-0.5 block text-lg leading-snug font-semibold">{activity.title}</span>
-        {activity.summary !== '' && (
-          <span className="mt-2 block max-w-[65ch] text-[0.9375rem] text-blask-graphite">
-            {activity.summary}
-          </span>
-        )}
-        <span className="blask-link-card__open">
-          Otwórz stronę
-          <ExternalIcon />
+    <>
+      <Intro text={activity.summary} />
+      <MoodleBox tone="info" className="blask-mdl-open">
+        Kliknij{' '}
+        <a
+          href={activity.url ?? ''}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="blask-mdl-link"
+        >
+          {activity.title}
           <span className="sr-only"> (w nowej karcie)</span>
-        </span>
-      </span>
-    </a>
+        </a>
+        , aby otworzyć zasób.
+      </MoodleBox>
+    </>
   )
 }
 
@@ -119,10 +118,10 @@ function FileView({ groupId, activity }: { groupId: string; activity: CourseActi
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const file = activity.file
-  if (file === null) return null
+  if (file === null) return <Intro text={activity.summary} />
 
   async function download() {
-    if (file === null) return
+    if (file === null || busy) return
     setBusy(true)
     setError(null)
     try {
@@ -134,36 +133,37 @@ function FileView({ groupId, activity }: { groupId: string; activity: CourseActi
     }
   }
 
+  const extension = file.name.includes('.') ? file.name.split('.').pop()!.toUpperCase() : null
   return (
-    <ActPanel id="blask-file" title="Plik">
-      <dl className="blask-facts">
-        <div>
-          <dt>Nazwa</dt>
-          <dd className="break-all">{file.name}</dd>
-        </div>
-        <div>
-          <dt>Rozmiar</dt>
-          <dd className="blask-num">{formatSize(file.size)}</dd>
-        </div>
-        <div>
-          <dt>Dodano</dt>
-          <dd>{longDateTime(activity.updatedAt)}</dd>
-        </div>
-      </dl>
-      <div className="mt-5 flex flex-col items-start gap-3">
-        <Button
-          variant="primary"
-          busy={busy}
-          busyLabel="Pobieranie…"
+    <>
+      <Intro text={activity.summary} />
+      <MoodleBox tone="info" className="blask-mdl-open">
+        Kliknij{' '}
+        <button
+          type="button"
+          aria-busy={busy || undefined}
           onClick={() => void download()}
+          className="blask-mdl-link blask-mdl-linkbtn"
         >
-          <DownloadIcon />
-          Pobierz plik
-          <span className="sr-only">: {file.name}</span>
-        </Button>
-        {error !== null && <BlaskNotice tone="error">{error}</BlaskNotice>}
-      </div>
-    </ActPanel>
+          {file.name}
+        </button>
+        , aby pobrać plik.
+        {busy && (
+          <span role="status" className="ml-2 font-normal text-blask-graphite">
+            Pobieranie…
+          </span>
+        )}
+      </MoodleBox>
+      <p className="blask-mdl-modified">
+        {formatSize(file.size)}
+        {extension !== null && ` · ${extension}`} · Dodano {longDateTime(activity.updatedAt)}
+      </p>
+      {error !== null && (
+        <BlaskNotice tone="error" className="mt-3">
+          {error}
+        </BlaskNotice>
+      )}
+    </>
   )
 }
 
@@ -179,11 +179,10 @@ function icsText(text: string) {
 
 function MeetingView({ course, activity }: { course: Course; activity: CourseActivity }) {
   const [now] = useState(() => Date.now())
-  if (activity.startsAt === null) return null
+  if (activity.startsAt === null) return <Intro text={activity.summary} />
   const start = activity.startsAt
   const end = activity.endsAt
   const past = Date.parse(end ?? start) < now
-  const sameDay = end !== null && new Date(end).toDateString() === new Date(start).toDateString()
 
   function addToCalendar() {
     const finish = end ?? new Date(Date.parse(start) + 90 * 60_000).toISOString()
@@ -210,55 +209,46 @@ function MeetingView({ course, activity }: { course: Course; activity: CourseAct
   }
 
   return (
-    <ActPanel
-      id="blask-meeting"
-      title={past ? 'Spotkanie odbyło się' : 'Kiedy i gdzie'}
-      action={
-        past ? undefined : (
-          <Button variant="outline" size="sm" onClick={addToCalendar}>
-            <CalendarPlusIcon />
-            Dodaj do kalendarza
-          </Button>
-        )
-      }
-    >
-      <ul className="blask-meet-facts">
-        <li>
+    <>
+      <MoodleBox>
+        <MoodleDates
+          items={[
+            { label: 'Początek', value: longDateTime(start) },
+            ...(end !== null ? [{ label: 'Koniec', value: longDateTime(end) }] : []),
+            ...(activity.place ? [{ label: 'Miejsce', value: activity.place }] : []),
+            ...(activity.url !== null
+              ? [
+                  {
+                    label: 'Pokój online',
+                    value: (
+                      <a
+                        href={activity.url}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="blask-mdl-link"
+                      >
+                        Dołącz do spotkania
+                        <span className="sr-only"> (w nowej karcie)</span>
+                      </a>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+        {activity.summary !== '' && (
+          <p className="blask-mdl-box__text whitespace-pre-line">{activity.summary}</p>
+        )}
+      </MoodleBox>
+      {past ? (
+        <p className="blask-mdl-modified">To spotkanie już się odbyło.</p>
+      ) : (
+        <Button variant="outline" size="sm" className="mt-4" onClick={addToCalendar}>
           <CalendarPlusIcon />
-          <span>
-            <span className="sr-only">Kiedy: </span>
-            {longDateTime(start)}
-            {end !== null && (sameDay ? `–${timeLabel(end)}` : ` – ${longDateTime(end)}`)}
-          </span>
-        </li>
-        {activity.place && (
-          <li>
-            <MapPinIcon />
-            <span>
-              <span className="sr-only">Gdzie: </span>
-              {activity.place}
-            </span>
-          </li>
-        )}
-        {activity.url !== null && !past && (
-          <li>
-            <VideoIcon />
-            <a
-              href={activity.url}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="blask-doc-link"
-            >
-              Dołącz online
-              <span className="sr-only"> (w nowej karcie)</span>
-            </a>
-          </li>
-        )}
-      </ul>
-      {activity.summary !== '' && (
-        <p className="mt-5 max-w-[70ch] text-[0.9375rem] whitespace-pre-line">{activity.summary}</p>
+          Dodaj do kalendarza (.ics)
+        </Button>
       )}
-    </ActPanel>
+    </>
   )
 }
 
@@ -266,13 +256,14 @@ function MeetingView({ course, activity }: { course: Course; activity: CourseAct
 function ActivityBody({ course, activity }: { course: Course; activity: CourseActivity }) {
   switch (activity.kind) {
     case 'page':
-      return <PageView body={activity.body ?? ''} />
+      return <PageView activity={activity} />
     case 'link':
       return <LinkView activity={activity} />
     case 'file':
       return <FileView groupId={course.groupId} activity={activity} />
     case 'meeting':
       return <MeetingView course={course} activity={activity} />
+    // Assignments and quizzes show their description in their own top box.
     case 'assignment':
       return <AssignmentView course={course} activity={activity} />
     case 'quiz':
@@ -287,9 +278,10 @@ function ActivityBody({ course, activity }: { course: Course; activity: CourseAc
 // ---- the page ----
 
 /**
- * An activity inside the course (ported from the lab's activity page): the path back, the kind
- * and the title, the summary, what the kind needs, and on wide screens a side column with the
- * details. The teacher can edit it here too.
+ * An activity inside the course, as a Moodle activity page: the breadcrumb (group / section /
+ * activity), the kind's outline icon and the title, what the kind needs, and at the bottom the
+ * previous and next activity in course order. The teacher's ⋮ Edytuj menu sits at the top right
+ * (settings, hide or show, delete).
  */
 function Activity({
   course,
@@ -303,15 +295,14 @@ function Activity({
   activity: CourseActivity
 }) {
   const { notify } = useShell()
-  const scrollTo = useScrollTo()
-  const rootRef = useRef<HTMLElement>(null)
+  const navigate = useNavigate()
   const [dialog, setDialog] = useState({ open: false, key: 0 })
-
-  // The group's tabs share one scroll position: an activity opened from far down starts at its top.
-  useEffect(() => {
-    const root = rootRef.current
-    if (root !== null && root.getBoundingClientRect().top < 0) scrollTo(root, -96)
-  }, [scrollTo])
+  const [removing, setRemoving] = useState(false)
+  const [removeBusy, setRemoveBusy] = useState(false)
+  const [removeError, setRemoveError] = useState<string | null>(null)
+  const [hiding, setHiding] = useState(false)
+  const { base } = outlet
+  const Icon = KIND_ICON[activity.kind]
 
   useEffect(() => {
     const previous = document.title
@@ -321,141 +312,171 @@ function Activity({
     }
   }, [activity.title, course.name])
 
-  // Links and pages describe themselves in their body; files and meetings get the summary above.
-  const summary =
-    activity.summary !== '' && activity.kind !== 'link' && activity.kind !== 'meeting'
-      ? activity.summary
-      : null
-  const added = longDateTime(activity.createdAt)
+  const order = course.sections.flatMap((item) => item.activities)
+  const at = order.findIndex((item) => item.id === activity.id)
+  const previous = order[at - 1]
+  const next = order[at + 1]
+
+  function toggleHidden() {
+    if (hiding) return
+    setHiding(true)
+    updateActivity(course.groupId, activity.id, { hidden: !activity.hidden })
+      .then((saved) => {
+        outlet.update((current) => putActivity(current, saved))
+        notify(
+          `${saved.title}: ${saved.hidden ? 'ukryte przed studentami' : 'widoczne dla studentów'}.`,
+        )
+      })
+      .catch((error: unknown) =>
+        notify(`Nie udało się zmienić widoczności. ${apiErrorMessage(error)}`),
+      )
+      .finally(() => setHiding(false))
+  }
+
+  async function remove() {
+    setRemoveBusy(true)
+    setRemoveError(null)
+    try {
+      await deleteActivity(course.groupId, activity.id)
+      navigate(`${base}#sekcja-${section.id}`)
+      outlet.update((current) => dropActivity(current, activity.id))
+      notify(`Usunięto „${activity.title}”.`)
+    } catch (error) {
+      setRemoveError(apiErrorMessage(error, { 404: 'Tego już nie ma w kursie. Odśwież stronę.' }))
+      setRemoveBusy(false)
+    }
+  }
 
   return (
-    <section
-      ref={rootRef}
-      aria-labelledby="blask-act-title"
-      className="blask-act"
-      style={{ '--blask-tone': groupTone(course.groupId).mid } as CSSProperties}
-    >
+    <section aria-labelledby="blask-act-title" className="blask-act">
       <div className="blask-act-main">
-        <header>
-          <nav aria-label="Ścieżka w kursie" className="blask-crumbs">
-            <ol>
-              <li>
-                <Link to={outlet.base}>Przegląd</Link>
-              </li>
-              <li>
-                <Link to={`${outlet.base}#sekcja-${section.id}`}>{section.title}</Link>
-              </li>
-              <li>
-                <span aria-current="page">{activity.title}</span>
-              </li>
-            </ol>
-          </nav>
-          <div className="blask-act-title-row">
-            <KindTile kind={activity.kind} />
-            <h2 id="blask-act-title" className="blask-act-title">
-              {activity.title}
-            </h2>
-          </div>
-          <div className="blask-act-meta">
-            <span className="blask-chip blask-chip-line">{KIND_LABEL[activity.kind]}</span>
-            {activity.kind === 'meeting' && activity.startsAt !== null && (
-              <span className="blask-chip blask-chip-light blask-num">
-                {meetingWhen(activity.startsAt, activity.endsAt)}
-              </span>
-            )}
-            {activity.dueAt !== null && (
-              <span className="blask-chip blask-chip-light blask-num">
-                Termin: {meetingWhen(activity.dueAt, null)}
-              </span>
-            )}
-            {activity.hidden && (
-              <span className="blask-chip blask-chip-line">
-                <EyeOffIcon className="size-3.5" />
-                Ukryte przed studentami
-              </span>
-            )}
-            {course.canEdit && (
-              <Button
-                variant="quiet"
-                size="sm"
-                aria-haspopup="dialog"
-                onClick={() => setDialog((current) => ({ open: true, key: current.key + 1 }))}
-              >
-                <PenIcon />
-                Edytuj
-              </Button>
-            )}
-          </div>
-          {summary !== null && <p className="blask-act-summary whitespace-pre-line">{summary}</p>}
-        </header>
+        <MoodleCrumbs
+          items={[
+            { label: course.name, to: base },
+            { label: section.title, to: `${base}#sekcja-${section.id}` },
+            { label: activity.title },
+          ]}
+        />
+        <MoodleTitle
+          id="blask-act-title"
+          icon={<Icon className="size-full" />}
+          actions={
+            course.canEdit ? (
+              <MoodleMenu
+                label={`Edytuj: ${activity.title}`}
+                text="Edytuj"
+                items={[
+                  {
+                    label: 'Edytuj ustawienia',
+                    icon: <PenIcon />,
+                    dialog: true,
+                    onSelect: () => setDialog((current) => ({ open: true, key: current.key + 1 })),
+                  },
+                  {
+                    label: activity.hidden ? 'Pokaż studentom' : 'Ukryj przed studentami',
+                    icon: activity.hidden ? <EyeIcon /> : <EyeOffIcon />,
+                    onSelect: toggleHidden,
+                  },
+                  {
+                    label: 'Usuń',
+                    icon: <TrashIcon />,
+                    dialog: true,
+                    danger: true,
+                    onSelect: () => {
+                      setRemoveError(null)
+                      setRemoving(true)
+                    },
+                  },
+                ]}
+              />
+            ) : undefined
+          }
+        >
+          {activity.title}
+        </MoodleTitle>
+        {activity.hidden && (
+          <p className="mb-4">
+            <span className="blask-mdl-badge">
+              <EyeOffIcon className="size-3" />
+              Ukryte przed studentami
+            </span>
+          </p>
+        )}
 
-        <div className="blask-act-body">
+        <div className="blask-mdl-act-body">
           <ActivityBody course={course} activity={activity} />
         </div>
+
+        {(previous !== undefined || next !== undefined) && (
+          <nav aria-label="Poprzednia i następna aktywność" className="blask-mdl-actnav">
+            {previous !== undefined ? (
+              <Link
+                to={activityHref(base, previous.id)}
+                rel="prev"
+                className="blask-mdl-actnav__link"
+              >
+                <ChevronSideIcon side="left" className="size-4" />
+                <span>
+                  <span className="sr-only">Poprzednia aktywność: </span>
+                  {previous.title}
+                </span>
+              </Link>
+            ) : (
+              <span />
+            )}
+            {next !== undefined && (
+              <Link
+                to={activityHref(base, next.id)}
+                rel="next"
+                className="blask-mdl-actnav__link blask-mdl-actnav__link--next"
+              >
+                <span>
+                  <span className="sr-only">Następna aktywność: </span>
+                  {next.title}
+                </span>
+                <ChevronSideIcon side="right" className="size-4" />
+              </Link>
+            )}
+          </nav>
+        )}
       </div>
 
-      <aside aria-label="Szczegóły aktywności" className="blask-act-side">
-        <ActPanel id="blask-act-details" title="Szczegóły">
-          <dl className="blask-facts blask-facts--stack">
-            <div>
-              <dt>Rodzaj</dt>
-              <dd>{KIND_LABEL[activity.kind]}</dd>
-            </div>
-            <div>
-              <dt>Sekcja</dt>
-              <dd>{section.title}</dd>
-            </div>
-            {activity.kind === 'meeting' && activity.startsAt !== null && (
-              <div>
-                <dt>Termin</dt>
-                <dd className="flex items-center gap-2">
-                  <span aria-hidden="true" className="blask-date-tile">
-                    <span className="blask-num text-[1rem] leading-none font-bold">
-                      {dateTile(activity.startsAt)[0]}
-                    </span>
-                    <span className="text-[0.6875rem] leading-none">
-                      {dateTile(activity.startsAt)[1]}
-                    </span>
-                  </span>
-                  {meetingWhen(activity.startsAt, activity.endsAt)}
-                </dd>
-              </div>
-            )}
-            {activity.kind === 'assignment' && <AssignmentFacts activity={activity} />}
-            {activity.kind === 'quiz' && <QuizSideFacts activity={activity} />}
-            {course.canEdit && (
-              <div>
-                <dt>Widoczność</dt>
-                <dd>{activity.hidden ? 'Ukryte przed studentami' : 'Widoczne dla studentów'}</dd>
-              </div>
-            )}
-            <div>
-              <dt>Dodano</dt>
-              <dd>{added}</dd>
-            </div>
-            {activity.updatedAt !== activity.createdAt && (
-              <div>
-                <dt>Zmieniono</dt>
-                <dd>{longDateTime(activity.updatedAt)}</dd>
-              </div>
-            )}
-          </dl>
-        </ActPanel>
-      </aside>
-
       {course.canEdit && (
-        <ActivityDialog
-          key={dialog.key}
-          open={dialog.open}
-          groupId={course.groupId}
-          target={{ kind: 'edit', activity }}
-          sections={course.sections}
-          onClose={() => setDialog((current) => ({ ...current, open: false }))}
-          onSaved={(saved) => {
-            outlet.update((current) => putActivity(current, saved))
-            notify(`Zapisano „${saved.title}”.`)
-          }}
-        />
+        <>
+          <ActivityDialog
+            key={dialog.key}
+            open={dialog.open}
+            groupId={course.groupId}
+            target={{ kind: 'edit', activity }}
+            sections={course.sections}
+            onClose={() => setDialog((current) => ({ ...current, open: false }))}
+            onSaved={(saved) => {
+              outlet.update((current) => putActivity(current, saved))
+              notify(`Zapisano „${saved.title}”.`)
+            }}
+          />
+          <BlaskConfirmDialog
+            open={removing}
+            title="Usunąć aktywność?"
+            confirmLabel="Usuń aktywność"
+            busyLabel="Usuwanie…"
+            busy={removeBusy}
+            error={removeError}
+            onConfirm={() => void remove()}
+            onClose={() => setRemoving(false)}
+          >
+            <p>
+              „{activity.title}” zniknie z kursu
+              {activity.kind === 'file' ? ' razem z plikiem' : ''}
+              {activity.kind === 'assignment'
+                ? ' razem z oddanymi pracami i ocenami'
+                : activity.kind === 'quiz'
+                  ? ' razem z podejściami studentów'
+                  : ''}
+              . Tego nie da się cofnąć.
+            </p>
+          </BlaskConfirmDialog>
+        </>
       )}
     </section>
   )

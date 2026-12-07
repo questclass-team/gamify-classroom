@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import type { Course, CourseBreak } from '../../api/course'
-import { Button } from '../../components/blask/Button'
 import { EmptyState } from '../../components/blask/States'
 import { useScrollTo } from '../../lib/lenis'
 import { CalendarIcon } from './courseIcons'
+import { KIND_ICON } from './courseKinds'
 import { dayLabel, isoDay, rangeLabel } from './courseDates'
 import { CourseGate } from './CourseParts'
 import { activityHref, useCourseOutlet } from './courseState'
-import { coursePlan, planTime, planWhen, type CoursePlan, type PlanEntry } from './schedule'
+import { coursePlan, planWhen, type CoursePlan, type PlanEntry } from './schedule'
 
 /** `…/groups/:groupId/harmonogram`: the term week by week with its meetings, deadlines and breaks. */
 export function HarmonogramPage() {
@@ -20,65 +20,56 @@ export function HarmonogramPage() {
   )
 }
 
-/** Lane hues across Blask's cobalt → iris arc (from the lab), one per section. */
-const LANE_HUES = [238, 266, 190, 214, 292, 252]
-
-function laneStyle(hue: number | undefined): CSSProperties {
-  return { '--lane-h': hue ?? 230 } as CSSProperties
-}
-
 function breakText(item: CourseBreak) {
   return `${item.label || 'Przerwa'}: ${rangeLabel(item.startsOn, item.endsOn)}`
 }
 
+/** Meetings and deadlines of a week: the kind's icon, the title link, when, and the section. */
 function Entries({
   entries,
   base,
-  hues,
+  sections,
 }: {
   entries: PlanEntry[]
   base: string
-  hues: Map<string, number>
+  sections: Map<string, string>
 }) {
   return (
     <ul className="blask-plan-entries">
-      {entries.map(({ activity, sectionId }) => (
-        <li
-          key={activity.id}
-          className="blask-plan-entry"
-          data-lane="true"
-          style={laneStyle(hues.get(sectionId))}
-        >
-          <span aria-hidden="true" className="blask-plan-entry__dot" />
-          <Link to={activityHref(base, activity.id)} className="blask-plan-entry__link">
-            <span className="blask-plan-entry__label">{activity.title}</span>
-            <span className="blask-plan-entry__time blask-num">{planWhen(activity)}</span>
-          </Link>
-        </li>
-      ))}
+      {entries.map(({ activity, sectionId }) => {
+        const Icon = KIND_ICON[activity.kind]
+        return (
+          <li key={activity.id} className="blask-plan-entry">
+            <Icon className="blask-plan-entry__icon" />
+            <span className="min-w-0">
+              <Link to={activityHref(base, activity.id)} className="blask-mdl-link font-medium">
+                {activity.title}
+              </Link>
+              <span className="blask-plan-entry__time">
+                {planWhen(activity)}
+                {sections.has(sectionId) && ` · ${sections.get(sectionId)}`}
+              </span>
+            </span>
+          </li>
+        )
+      })}
     </ul>
   )
 }
 
 /**
- * Harmonogram (ported from the lab): weeks are rows with their dates and meetings, a week fully
- * in a break is a striped row without a number, this week is lit and brought into view. Phones
- * and narrow containers get one card per week. Each meeting's dot has its section's colour.
+ * Harmonogram in the page card, as a calm Moodle table of weeks: the number and dates, then the
+ * week's meetings and deadlines; a week fully in a break is a grey row without a number, this
+ * week is tinted and brought into view. Phones get one plain block per week.
  */
 function Harmonogram({ course, base }: { course: Course; base: string }) {
   const rootRef = useRef<HTMLElement>(null)
   const scrollTo = useScrollTo()
   const [today] = useState(() => isoDay(new Date()))
   const plan = useMemo(() => coursePlan(course, today), [course, today])
-  const hues = useMemo(
-    () =>
-      new Map(
-        course.sections.map((section, index) => [section.id, LANE_HUES[index % LANE_HUES.length]!]),
-      ),
+  const sections = useMemo(
+    () => new Map(course.sections.map((section) => [section.id, section.title])),
     [course.sections],
-  )
-  const lanes = course.sections.filter((section) =>
-    section.activities.some((activity) => planTime(activity) !== null),
   )
 
   const currentRow = () =>
@@ -104,7 +95,7 @@ function Harmonogram({ course, base }: { course: Course; base: string }) {
       <EmptyState title="Harmonogram jest pusty" icon={<CalendarIcon className="size-5" />}>
         <p>
           {course.canEdit
-            ? 'Ustaw daty semestru i przerwy w Szczegółach kursu (Przegląd, Tryb edycji) albo dodaj spotkania, a ułożą się tu w tygodnie.'
+            ? 'Ustaw daty semestru i przerwy w Szczegółach kursu (Kurs, Tryb edycji) albo dodaj spotkania, a ułożą się tu w tygodnie.'
             : 'Prowadzący nie ustawił jeszcze dat semestru ani spotkań.'}
         </p>
       </EmptyState>
@@ -123,17 +114,10 @@ function Harmonogram({ course, base }: { course: Course; base: string }) {
         : 'Teraz przerwa'
 
   return (
-    <section
-      ref={rootRef}
-      aria-labelledby="blask-plan-title"
-      className="blask-plan-root grid gap-5"
-    >
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <section ref={rootRef} aria-labelledby="blask-plan-title" className="blask-plan-root">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
-          <h2
-            id="blask-plan-title"
-            className="blask-display text-[clamp(1.5rem,2.4vw,2rem)] leading-tight tracking-[-0.02em]"
-          >
+          <h2 id="blask-plan-title" className="blask-mdl-h2">
             Harmonogram
           </h2>
           <p className="mt-1 text-blask-graphite">
@@ -151,9 +135,9 @@ function Harmonogram({ course, base }: { course: Course; base: string }) {
           )}
         </div>
         {plan.current >= 0 && (
-          <Button
-            variant="outline"
-            size="sm"
+          <button
+            type="button"
+            className="blask-mdl-textbtn"
             onClick={() => {
               const row = currentRow()
               if (row !== undefined) scrollTo(row, -window.innerHeight / 3)
@@ -161,37 +145,26 @@ function Harmonogram({ course, base }: { course: Course; base: string }) {
           >
             <CalendarIcon />
             Pokaż ten tydzień
-          </Button>
+          </button>
         )}
       </div>
 
-      {lanes.length > 0 && (
-        <ul className="blask-plan-legend__lanes text-sm" aria-label="Sekcje kursu">
-          {lanes.map((section) => (
-            <li key={section.id} style={laneStyle(hues.get(section.id))}>
-              <span aria-hidden="true" className="blask-plan-legend__swatch" />
-              <span className="font-medium">{section.title}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="blask-plan-wide blask-panel overflow-hidden">
-        <PlanTable plan={plan} base={base} hues={hues} />
+      <div className="blask-plan-wide">
+        <PlanTable plan={plan} base={base} sections={sections} />
       </div>
       <div className="blask-plan-narrow">
-        <WeekCards plan={plan} base={base} hues={hues} />
+        <WeekCards plan={plan} base={base} sections={sections} />
       </div>
 
       {plan.outside.length > 0 && (
-        <section aria-labelledby="blask-plan-outside" className="blask-panel p-5 sm:p-6">
-          <h3 id="blask-plan-outside" className="blask-panel-title">
+        <section aria-labelledby="blask-plan-outside" className="mt-2">
+          <h3 id="blask-plan-outside" className="blask-mdl-h3">
             Poza semestrem
           </h3>
           <p className="mt-1 mb-3 text-sm text-blask-graphite">
             Te spotkania i terminy wypadają przed początkiem albo po końcu semestru.
           </p>
-          <Entries entries={plan.outside} base={base} hues={hues} />
+          <Entries entries={plan.outside} base={base} sections={sections} />
         </section>
       )}
     </section>
@@ -201,23 +174,24 @@ function Harmonogram({ course, base }: { course: Course; base: string }) {
 function PlanTable({
   plan,
   base,
-  hues,
+  sections,
 }: {
   plan: CoursePlan
   base: string
-  hues: Map<string, number>
+  sections: Map<string, string>
 }) {
   return (
     <table className="blask-plan">
       <caption className="sr-only">Harmonogram tygodni: daty, spotkania, terminy i przerwy</caption>
       <thead>
         <tr>
-          <th scope="col" className="blask-plan-th blask-plan-th--week">
+          <th scope="col" className="blask-plan-th--week">
             Tydzień
           </th>
-          <th scope="col" className="blask-plan-th">
-            Spotkania i terminy
+          <th scope="col" className="blask-plan-th--date">
+            Daty
           </th>
+          <th scope="col">Spotkania i terminy</th>
         </tr>
       </thead>
       <tbody>
@@ -228,40 +202,36 @@ function PlanTable({
           if (row.type === 'break')
             return (
               <tr key={row.start} className="blask-plan-break" data-current={current || undefined}>
+                <td aria-label="Przerwa" />
                 <td className="blask-num">{rangeLabel(row.start, row.end)}</td>
                 <td>
-                  {row.label}
-                  {current && <span className="blask-plan-week__now ml-3">Ten tydzień</span>}
+                  <span className="blask-plan-break__label">{row.label}</span>
+                  {current && <span className="blask-plan-now">Ten tydzień</span>}
                   {row.entries.length > 0 && (
-                    <div className="mt-2 font-normal">
-                      <Entries entries={row.entries} base={base} hues={hues} />
+                    <div className="mt-2">
+                      <Entries entries={row.entries} base={base} sections={sections} />
                     </div>
                   )}
                 </td>
               </tr>
             )
           return (
-            <tr
-              key={row.start}
-              data-current={current || undefined}
-              data-past={past}
-              className="blask-plan-row"
-            >
-              <th scope="row" className="blask-plan-week">
-                <span className="blask-plan-week__n blask-num">{row.n}</span>
-                <span className="blask-plan-week__date blask-num">
-                  {rangeLabel(row.start, row.end)}
-                </span>
-                {current && <span className="blask-plan-week__now">Ten tydzień</span>}
+            <tr key={row.start} data-current={current || undefined} data-past={past}>
+              <th scope="row" className="blask-num">
+                {row.n}
               </th>
-              <td className="blask-plan-cell">
+              <td className="blask-num whitespace-nowrap">
+                {rangeLabel(row.start, row.end)}
+                {current && <span className="blask-plan-now">Ten tydzień</span>}
+              </td>
+              <td>
                 {row.breaks.map((item) => (
-                  <p key={item.startsOn} className="blask-plan-merged__label">
+                  <p key={item.startsOn} className="blask-plan-break__label">
                     {breakText(item)}
                   </p>
                 ))}
                 {row.entries.length > 0 ? (
-                  <Entries entries={row.entries} base={base} hues={hues} />
+                  <Entries entries={row.entries} base={base} sections={sections} />
                 ) : (
                   <span className="text-blask-graphite">Bez spotkań i terminów</span>
                 )}
@@ -274,15 +244,15 @@ function PlanTable({
   )
 }
 
-/** Phones: one card per week, breaks as a line between them. */
+/** Phones: one plain block per week, breaks as a grey line between them. */
 function WeekCards({
   plan,
   base,
-  hues,
+  sections,
 }: {
   plan: CoursePlan
   base: string
-  hues: Map<string, number>
+  sections: Map<string, string>
 }) {
   return (
     <ol className="blask-plan-cards">
@@ -290,14 +260,18 @@ function WeekCards({
         const current = index === plan.current
         if (row.type === 'break')
           return (
-            <li key={row.start} data-current={current || undefined}>
-              <p className="blask-plan-card__break">
+            <li
+              key={row.start}
+              data-current={current || undefined}
+              className="blask-plan-card blask-plan-card--break"
+            >
+              <p className="blask-plan-break__label">
                 {row.label}, <span className="blask-num">{rangeLabel(row.start, row.end)}</span>
-                {current && ' (teraz)'}
+                {current && <span className="blask-plan-now">Teraz</span>}
               </p>
               {row.entries.length > 0 && (
-                <div className="blask-plan-card__body">
-                  <Entries entries={row.entries} base={base} hues={hues} />
+                <div className="mt-2">
+                  <Entries entries={row.entries} base={base} sections={sections} />
                 </div>
               )}
             </li>
@@ -311,29 +285,27 @@ function WeekCards({
             }
             className="blask-plan-card"
           >
-            <div className="blask-plan-card__body">
-              <h3 className="blask-plan-card__title">
-                <span className="blask-num">Tydzień {row.n}</span>
-                <span className="blask-plan-card__date blask-num">
-                  {rangeLabel(row.start, row.end)}
-                </span>
-                {current && <span className="blask-plan-week__now">Ten tydzień</span>}
-              </h3>
-              {row.breaks.map((item) => (
-                <p key={item.startsOn} className="blask-plan-merged__label mt-2">
-                  {breakText(item)}
-                </p>
-              ))}
-              {row.entries.length > 0 ? (
-                <div className="mt-3">
-                  <Entries entries={row.entries} base={base} hues={hues} />
-                </div>
-              ) : (
-                <p className="mt-2 text-sm text-blask-graphite">
-                  Bez spotkań i terminów w tym tygodniu.
-                </p>
-              )}
-            </div>
+            <h3 className="blask-plan-card__title">
+              <span className="blask-num">Tydzień {row.n}</span>
+              <span className="blask-plan-card__date blask-num">
+                {rangeLabel(row.start, row.end)}
+              </span>
+              {current && <span className="blask-plan-now">Ten tydzień</span>}
+            </h3>
+            {row.breaks.map((item) => (
+              <p key={item.startsOn} className="blask-plan-break__label mt-1">
+                {breakText(item)}
+              </p>
+            ))}
+            {row.entries.length > 0 ? (
+              <div className="mt-2">
+                <Entries entries={row.entries} base={base} sections={sections} />
+              </div>
+            ) : (
+              <p className="mt-1 text-sm text-blask-graphite">
+                Bez spotkań i terminów w tym tygodniu.
+              </p>
+            )}
           </li>
         )
       })}

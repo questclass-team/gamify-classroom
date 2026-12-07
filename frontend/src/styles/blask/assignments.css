@@ -1,251 +1,453 @@
 /*
- * Assignments on the activity page (src/pages/course/assignment, SCRUM-45): the student's hand-in
- * (time left, drop zone, file rows, the status card that glows after a hand-in), the grade on a
- * line of light, and the teacher's list of submissions with its progress bar. Ported from the
- * lab's course/activity.css and course/grades.css.
+ * Assignments in the Moodle look (src/pages/course/assignment, SCRUM-41 over SCRUM-45): the dates
+ * and instructions box, the "Status przesłanego zadania" table with Moodle's tinted status cells,
+ * the in-place submission form, the teacher's grading table and dialog, and the small lines under
+ * an assignment on the Kurs page. The boxes and summary tables themselves are in moodle.css.
  */
 @layer components {
-  /* ---- Time left until the deadline ---------------------------------------------------------- */
-  .blask-left {
-    display: inline-flex;
-    margin-left: 0.5rem;
-    padding: 0.0625rem 0.5rem;
-    border-radius: 999px;
-    background: var(--color-blask-mist);
-    color: var(--color-blask-cobalt-deep);
-    font-size: 0.8125rem;
+  .blask-asg {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.25rem;
+    font-family: var(--font-blask-ui);
+  }
+
+  .blask-asg-part {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.875rem;
+    outline: none;
+  }
+
+  /* ---- Dates and instructions ---------------------------------------------------------------- */
+  .blask-asg-rule {
+    margin: 1rem 0;
+    border: 0;
+    border-top: 1px solid var(--blask-divider);
+  }
+
+  .blask-asg-summary {
+    margin-bottom: 0.875rem;
     font-weight: 600;
-    white-space: nowrap;
+    white-space: pre-line;
   }
 
-  .blask-left[data-soon] {
-    background: #2b3bff;
-    color: #fbfaff;
-    box-shadow: 0 0 12px -2px rgb(43 59 255 / 0.5);
+  .blask-asg-brief {
+    max-width: 75ch;
+    font-size: 0.9375rem;
+    line-height: 1.6;
   }
 
-  [data-theme='dark'] .blask-left[data-soon] {
-    background: #8e9bff;
-    color: #060a2b;
+  .blask-asg-brief p {
+    white-space: pre-line;
   }
 
-  .blask-left[data-past] {
+  .blask-asg-brief p + p {
+    margin-top: 0.875rem;
+  }
+
+  /* ---- Status cells: Moodle tints a handed-in or graded cell, and an overdue one ------------- */
+  .blask-mdl-summary td:has(> .blask-asg-cell[data-tone='ok']) {
+    background: var(--color-blask-peri-soft);
+  }
+
+  .blask-mdl-summary td:has(> .blask-asg-cell[data-tone='late']) {
     background: color-mix(in srgb, var(--color-blask-raspberry) 10%, transparent);
     color: var(--color-blask-raspberry);
   }
 
-  /* ---- Handing in ---------------------------------------------------------------------------- */
-  .blask-drop {
+  .blask-asg-status {
+    border-radius: 0.375rem;
+    outline: none;
+  }
+
+  .blask-asg-status:focus-visible {
+    outline: 2px solid var(--color-blask-cobalt);
+    outline-offset: 3px;
+  }
+
+  .blask-asg-flash {
+    color: var(--color-blask-cobalt-deep);
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  .blask-asg-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+  }
+
+  .blask-asg-actions--center {
+    justify-content: center;
+  }
+
+  .blask-asg-note {
+    color: var(--color-blask-graphite);
+    font-size: 0.9375rem;
+  }
+
+  .blask-asg-text {
+    max-width: 70ch;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  /* In the student's own table the text stays short; the form shows all of it. */
+  .blask-asg-status .blask-asg-text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+  }
+
+  .blask-mdl-box.blask-asg-comment {
+    padding: 0.5rem 0.75rem;
+    white-space: pre-line;
+  }
+
+  /* Files as links: clip, cobalt name, size. */
+  .blask-asg-files {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .blask-asg-files li {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+  }
+
+  .blask-asg-file {
+    min-width: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  .blask-asg-file[aria-busy] {
+    cursor: progress;
+  }
+
+  .blask-asg-file + span {
+    flex: none;
+    font-size: 0.8125rem;
+  }
+
+  /* ---- The submission form ------------------------------------------------------------------- */
+  .blask-asg-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    padding: 1.25rem;
+    border: 1px solid var(--blask-panel-border);
+    border-radius: 0.375rem;
+    background: var(--blask-panel);
+  }
+
+  .blask-asg-h3 {
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--color-blask-ink);
+    outline: none;
+  }
+
+  .blask-asg-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.375rem;
+  }
+
+  .blask-asg-label {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--color-blask-ink);
+  }
+
+  /* Moodle's file picker: the chosen files over a dashed drop area. */
+  .blask-asg-picker {
+    overflow: hidden;
+    border: 1px solid var(--blask-divider);
+    border-radius: 0.375rem;
+    background: var(--color-blask-paper);
+    transition: background-color 160ms var(--blask-ease);
+  }
+
+  .blask-asg-picker[data-over] {
+    background: var(--color-blask-mist);
+  }
+
+  .blask-asg-picked li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.25rem 0.375rem 0.25rem 0.75rem;
+    border-bottom: 1px solid var(--blask-divider);
+    font-size: 0.9375rem;
+  }
+
+  .blask-asg-drop {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 0.25rem 0.5rem;
     min-height: 6rem;
-    padding: 1.25rem;
-    border: 1.5px dashed #8e9bff;
-    border-radius: 16px;
-    background: var(--color-blask-paper);
+    margin: 0.625rem;
+    padding: 1rem;
+    border: 2px dashed var(--color-blask-haze);
+    border-radius: 0.375rem;
     cursor: pointer;
     font-size: 0.9375rem;
     text-align: center;
-    transition:
-      background-color 160ms ease-out,
-      border-color 160ms ease-out;
+    transition: border-color 160ms var(--blask-ease);
   }
 
-  .blask-drop:hover,
-  .blask-drop[data-over] {
+  .blask-asg-drop:hover,
+  .blask-asg-picker[data-over] .blask-asg-drop {
     border-color: var(--color-blask-cobalt);
-    background: var(--color-blask-mist);
   }
 
-  .blask-drop:active {
-    background: var(--color-blask-haze);
+  .blask-asg-drop:hover > span:first-of-type {
+    text-decoration: underline;
   }
 
-  .blask-drop:has(:focus-visible) {
+  .blask-asg-drop:has(:focus-visible) {
     outline: 2px solid var(--color-blask-cobalt);
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
 
-  .blask-drop__hint {
-    flex-basis: 100%;
-    color: var(--color-blask-graphite);
-    font-size: 0.8125rem;
-  }
-
-  .blask-file-row {
+  /* ---- The teacher's grading table ----------------------------------------------------------- */
+  .blask-asg-toolbar {
     display: flex;
-    align-items: center;
-    gap: 0.625rem;
-    min-height: 2.75rem;
-    padding: 0.25rem 0.375rem 0.25rem 0.75rem;
-    border: 1px solid var(--color-blask-line);
-    border-radius: 12px;
-    font-size: 0.9375rem;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.75rem;
   }
 
-  .blask-file-row > svg {
-    color: var(--color-blask-cobalt);
+  .blask-asg-toolbar__filter {
+    width: 13rem;
   }
 
-  .blask-handed-text {
-    max-width: 70ch;
-    padding: 0.75rem 1rem;
-    border-radius: 12px;
-    background: var(--color-blask-paper);
-    font-size: 0.9375rem;
-    white-space: pre-line;
-    overflow-wrap: anywhere;
+  .blask-asg-toolbar__search {
+    width: 18rem;
   }
 
-  .blask-submit-status {
-    border-radius: 14px;
-    outline: none;
-  }
-
-  .blask-submit-flash {
-    margin-top: 1rem;
-    color: var(--color-blask-cobalt-deep);
-    font-weight: 600;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .blask-submit-status[data-flash='true'] {
-      animation: blask-submit-glow 1400ms var(--blask-ease) both;
+  @media (max-width: 30rem) {
+    .blask-asg-toolbar__filter,
+    .blask-asg-toolbar__search {
+      width: 100%;
     }
   }
 
-  @keyframes blask-submit-glow {
-    0% {
-      box-shadow: 0 0 0 0 rgb(43 59 255 / 0);
-    }
-    25% {
-      box-shadow: 0 0 0 6px rgb(142 155 255 / 0.35);
-    }
-    100% {
-      box-shadow: 0 0 0 14px rgb(142 155 255 / 0);
-    }
+  .blask-asg-table-wrap {
+    container: blask-asg-table / inline-size;
+    overflow-x: auto;
+    border: 1px solid var(--blask-panel-border);
+    border-radius: 0.375rem;
+    background: var(--blask-panel);
   }
 
-  /* ---- The grade on a line of light ---------------------------------------------------------- */
-  .blask-score__figure {
-    margin-top: 0.25rem;
-    font-family: var(--font-blask-display);
-    font-size: clamp(2.25rem, 5cqi, 3rem);
-    font-weight: 600;
-    line-height: 1;
-    letter-spacing: -0.03em;
-    color: var(--color-blask-ink);
-  }
-
-  .blask-score__max {
-    font-size: 0.45em;
-    letter-spacing: 0;
-    color: var(--color-blask-graphite);
-  }
-
-  .blask-score__line {
-    position: relative;
-    max-width: 28rem;
-    height: 1rem;
-    margin-top: 0.75rem;
-  }
-
-  .blask-feedback {
-    max-width: 70ch;
-    margin-top: 1rem;
-    padding: 0.75rem 1rem;
-    border-radius: 14px;
-    background: var(--color-blask-mist);
-    color: var(--color-blask-ink);
-    font-size: 0.9375rem;
-    white-space: pre-line;
-  }
-
-  /* ---- The teacher's submissions ------------------------------------------------------------- */
-  .blask-subs {
-    container-type: inline-size;
-  }
-
-  .blask-bar {
-    position: relative;
-    display: block;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--color-blask-mist);
-    overflow: hidden;
-  }
-
-  .blask-bar__fill {
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: var(--blask-bar, 0%);
-    border-radius: inherit;
-    background: linear-gradient(90deg, #afc0ff, #8e9bff 35%, #2b3bff);
-    box-shadow: 0 0 8px rgb(43 59 255 / 0.35);
-  }
-
-  [data-theme='dark'] .blask-bar__fill {
-    background: linear-gradient(90deg, #3d4aa8, #8e9bff 45%, #fbfaff);
-    box-shadow: 0 0 10px rgb(142 155 255 / 0.6);
-  }
-
-  .blask-sub-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.25rem 0.875rem;
+  .blask-asg-table {
     width: 100%;
-    padding: 0.75rem 1rem;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  .blask-asg-table :is(th, td) {
+    padding: 0.625rem 0.75rem;
     text-align: left;
+    vertical-align: top;
+  }
+
+  .blask-asg-table thead th {
+    border-bottom: 1px solid var(--blask-panel-border);
+    background: var(--color-blask-paper);
+    font-weight: 700;
+    color: var(--color-blask-ink);
+    white-space: nowrap;
+  }
+
+  .blask-asg-table tbody tr + tr :is(th, td) {
+    border-top: 1px solid var(--blask-divider);
+  }
+
+  .blask-asg-table tbody tr:hover :is(th, td) {
+    background: var(--blask-row-hover);
+  }
+
+  .blask-asg-table tbody th {
+    min-width: 10rem;
+  }
+
+  .blask-asg-table .blask-asg-cell {
+    display: block;
+    width: fit-content;
+    margin-bottom: 0.25rem;
+    padding: 0.125rem 0.375rem;
+    border-radius: 0.25rem;
+    background: var(--color-blask-mist);
+    white-space: nowrap;
+  }
+
+  .blask-asg-table .blask-asg-cell[data-tone='ok'] {
+    background: var(--color-blask-peri-soft);
+  }
+
+  .blask-asg-table .blask-asg-cell[data-tone='late'] {
+    background: color-mix(in srgb, var(--color-blask-raspberry) 12%, transparent);
+    color: var(--color-blask-raspberry);
+  }
+
+  .blask-asg-table .blask-asg-files {
+    min-width: 9rem;
+  }
+
+  .blask-asg-table .blask-asg-files li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.375rem;
+  }
+
+  .blask-asg-table .blask-asg-file + span {
+    grid-column: 2;
+  }
+
+  .blask-asg-table td[data-label='Ostatnio modyfikowane'] {
+    white-space: nowrap;
+  }
+
+  .blask-asg-clip {
+    display: -webkit-box;
+    max-width: 16rem;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .blask-asg-table__action {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  /* Narrow: each student becomes a block, every cell named by its column. */
+  @container blask-asg-table (width < 46rem) {
+    .blask-asg-table,
+    .blask-asg-table :is(tbody, tr, th, td) {
+      display: block;
+    }
+
+    .blask-asg-table thead {
+      display: none;
+    }
+
+    .blask-asg-table tbody tr {
+      padding: 0.5rem 0;
+    }
+
+    .blask-asg-table tbody :is(th, td) {
+      padding: 0.25rem 0.875rem;
+      border-top: 0 !important;
+    }
+
+    .blask-asg-table tbody tr + tr {
+      border-top: 1px solid var(--blask-panel-border);
+    }
+
+    .blask-asg-table tbody tr:hover :is(th, td) {
+      background: transparent;
+    }
+
+    .blask-asg-table td[data-label] {
+      display: grid;
+      grid-template-columns: 7.5rem minmax(0, 1fr);
+      column-gap: 0.75rem;
+      align-items: start;
+      white-space: normal;
+    }
+
+    .blask-asg-table td[data-label] > * {
+      grid-column: 2;
+    }
+
+    .blask-asg-table td[data-label]::before {
+      grid-row: 1 / span 3;
+      content: attr(data-label);
+      overflow-wrap: anywhere;
+      font-weight: 600;
+      color: var(--color-blask-graphite);
+    }
+
+    .blask-asg-table__action {
+      padding-block: 0.5rem !important;
+      text-align: left;
+    }
+  }
+
+  .blask-asg-empty {
+    padding: 1.5rem;
+    border: 1px solid var(--blask-divider);
+    border-radius: 0.375rem;
+    color: var(--color-blask-graphite);
+    text-align: center;
+  }
+
+  /* ---- The grading dialog -------------------------------------------------------------------- */
+  .blask-asg-dialog {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .blask-asg-dialog__grade {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--blask-divider);
+  }
+
+  .blask-asg-quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+
+  .blask-asg-quick button {
+    min-width: 2.25rem;
+    height: 2.25rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--color-blask-line);
+    border-radius: 0.375rem;
+    background: var(--blask-panel);
+    color: var(--color-blask-ink);
+    font-size: 0.875rem;
     cursor: pointer;
     transition: background-color 160ms var(--blask-ease);
   }
 
-  .blask-sub-row__when,
-  .blask-sub-row__chip {
-    display: none;
-  }
-
-  .blask-sub-row__sub {
-    display: block;
-  }
-
-  @container (min-width: 44rem) {
-    .blask-sub-row {
-      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 5.5rem;
-      padding-inline: 1.25rem;
-    }
-
-    .blask-sub-row__when,
-    .blask-sub-row__chip {
-      display: block;
-    }
-
-    .blask-sub-row__sub {
-      display: none;
-    }
-  }
-
-  .blask-sub-row:hover {
-    background: var(--blask-row-hover);
-  }
-
-  .blask-sub-row:active {
+  .blask-asg-quick button:hover {
     background: var(--color-blask-mist);
   }
 
-  .blask-sub-row:focus-visible {
-    outline-offset: -3px;
+  .blask-asg-quick button[aria-pressed='true'] {
+    border-color: var(--color-blask-cobalt);
+    background: var(--color-blask-cobalt);
+    color: var(--color-blask-white);
   }
 
-  .blask-points-input {
-    width: 6.5rem;
-    font-size: 1.25rem;
-    font-weight: 650;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
+  /* ---- Under the title on the Kurs page ------------------------------------------------------ */
+  .blask-asg-row {
+    display: grid;
+    gap: 0.125rem;
+    color: var(--color-blask-graphite);
+    font-size: 0.8125rem;
+    line-height: 1.4;
   }
 }

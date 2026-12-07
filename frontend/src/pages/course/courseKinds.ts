@@ -24,12 +24,3 @@ export const KIND_ICON: Record<ActivityKind, ComponentType<{ className?: string 
   assignment: AssignmentIcon,
   quiz: QuizIcon,
 }
-
-/** Przegląd's filter: the lab's "Aktywności" tab, absorbed into pills by kind. */
-export const KIND_FILTERS: { id: string; label: string; kinds: ActivityKind[] | null }[] = [
-  { id: 'all', label: 'Wszystko', kinds: null },
-  { id: 'material', label: 'Materiały', kinds: ['page', 'file', 'link'] },
-  { id: 'meeting', label: 'Spotkania', kinds: ['meeting'] },
-  { id: 'assignment', label: 'Zadania', kinds: ['assignment'] },
-  { id: 'quiz', label: 'Testy', kinds: ['quiz'] },
-]

@@ -1,413 +1,1002 @@
 /*
- * Quizzes on the activity page (SCRUM-47, ported from the lab's activity.css): the attempts, the
- * question document (review and taking), the options, the sticky navigator with the timer, and
- * the teacher's editor (the score line is in assignments.css). The activity column is an inline
- * size container (.blask-act-main), so the layout follows the room it has.
+ * Quizzes in the Moodle look (SCRUM-41, references 4-test-gora.png to 7-przeglad-odpowiedz.png):
+ * the quiz page (dates box, rule lines, "Twoje odpowiedzi"), the attempt and the review (info box
+ * beside the question box, the "Nawigacja w teście" panel), the summary step, the teacher's results
+ * table and the "Pytania" editor. The shared boxes and summary tables are in moodle.css. Every view
+ * sits in .blask-quiz, an inline size container, so the layout follows the room the card gives it.
  */
 @layer components {
-  /*
-   * Focus mode: while an attempt or the review of one is open (both are .blask-quiz-layout), a
-   * wide page drops the Szczegóły column, so the questions sit beside their navigator only.
-   * Phones keep the panel under the content, as before.
-   */
-  @media (min-width: 64rem) {
-    .blask-act:has(.blask-quiz-layout) {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .blask-act:has(.blask-quiz-layout) > .blask-act-side {
-      display: none;
-    }
+  /* An attempt or a review needs room for the panel beside the questions: the card widens. */
+  .blask-mdl-page:has(.blask-quiz-layout) {
+    max-width: 76rem;
   }
 
-  .blask-attempt {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem 1.25rem;
-    padding: 1rem clamp(1.125rem, 2.4cqi, 1.75rem);
+  /* The teacher's results table needs room for its seven columns. */
+  .blask-mdl-page:has(.blask-quiz-table--results) {
+    max-width: 72rem;
   }
 
-  .blask-attempt > :first-child {
-    flex: 1 1 14rem;
-  }
-
-  .blask-attempt__points {
-    font-family: var(--font-blask-display);
-    font-size: 1.375rem;
-    font-weight: 600;
-  }
-
-  .blask-attempt__points span {
+  .blask-quiz {
+    container: blask-quiz / inline-size;
     font-family: var(--font-blask-ui);
-    font-size: 0.875rem;
-    font-weight: 500;
   }
 
-  /* ---- The question document: review and attempt ---------------------------------------- */
-
-  .blask-quiz-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.25rem;
-  }
-
-  .blask-quiz-layout > .blask-quiz-nav {
-    order: -1;
-  }
-
-  @container (min-width: 50rem) {
-    .blask-quiz-layout {
-      grid-template-columns: minmax(0, 1fr) 12.5rem;
-      align-items: start;
-      gap: 2rem;
-    }
-
-    .blask-quiz-layout > .blask-quiz-nav {
-      order: 0;
-    }
-  }
-
-  .blask-quiz-doc {
-    padding: clamp(1.25rem, 4cqi, 2.5rem);
-    border: 1px solid var(--blask-panel-border);
-    border-radius: 16px;
-    background: var(--blask-panel);
-    box-shadow: var(--blask-shadow-panel);
-  }
-
-  .blask-quiz-questions {
-    display: grid;
-    margin-top: 1.75rem;
-  }
-
-  .blask-quiz-questions--flush {
-    margin-top: 0;
-  }
-
-  .blask-quiz-q {
-    padding-block: 1.75rem;
-    border-top: 1px solid var(--color-blask-line);
-    scroll-margin-top: calc(var(--blask-head-h) + 1rem);
-  }
-
-  .blask-quiz-questions--flush > .blask-quiz-q:first-child {
-    padding-top: 0;
-    border-top: 0;
-  }
-
-  .blask-quiz-questions--flush > .blask-quiz-q:last-child {
-    padding-bottom: 0;
-  }
-
-  .blask-quiz-q__head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.375rem 1rem;
-    margin-bottom: 0.75rem;
-  }
-
-  .blask-quiz-q__title {
-    font-family: var(--font-blask-display);
-    font-size: 1.1875rem;
-    font-weight: 620;
-    line-height: 1.25;
-    color: var(--color-blask-ink);
-  }
-
-  .blask-quiz-q__title:focus {
-    outline: none;
-  }
-
-  .blask-quiz-q__meta {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    color: var(--color-blask-graphite);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .blask-quiz-q__meta[data-state='right'] {
-    color: var(--color-blask-cobalt-deep);
-  }
-
-  .blask-quiz-q__meta[data-state='partial'] {
-    color: var(--color-blask-iris);
-  }
-
-  .blask-quiz-q__meta[data-state='wrong'] {
-    color: var(--color-blask-raspberry);
-  }
-
-  .blask-quiz-options {
-    display: grid;
-    gap: 0.5rem;
-    max-width: 70ch;
-    margin-top: 1rem;
-    border: 0;
-    padding: 0;
-  }
-
-  .blask-quiz-option {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.375rem 0.75rem;
-    min-height: 2.75rem;
-    padding: 0.5rem 0.875rem;
-    border: 1px solid var(--color-blask-line);
-    border-radius: 12px;
-    font-size: 0.9375rem;
-  }
-
-  .blask-quiz-option__mark {
-    display: grid;
-    width: 1.375rem;
-    height: 1.375rem;
-    flex: none;
-    place-items: center;
-    border-radius: 999px;
-    box-shadow: inset 0 0 0 1.5px var(--color-blask-line);
-  }
-
-  .blask-quiz-option__mark[data-shape='square'] {
-    border-radius: 6px;
-  }
-
-  .blask-quiz-option[data-state='right'] {
-    border-color: #8e9bff;
-    background: var(--color-blask-mist);
-  }
-
-  .blask-quiz-option[data-state='right'] .blask-quiz-option__mark {
-    background: #2b3bff;
-    color: #fbfaff;
-    box-shadow: 0 0 10px -2px rgb(43 59 255 / 0.5);
-  }
-
-  .blask-quiz-option[data-state='wrong'] {
-    border-color: color-mix(in srgb, var(--color-blask-raspberry) 45%, transparent);
-  }
-
-  .blask-quiz-option[data-state='wrong'] .blask-quiz-option__mark {
-    background: var(--color-blask-raspberry);
-    color: #ffffff;
-    box-shadow: none;
-  }
-
-  .blask-quiz-option[data-state='key'] .blask-quiz-option__mark {
-    color: var(--color-blask-cobalt);
-    box-shadow: inset 0 0 0 1.5px var(--color-blask-cobalt);
-  }
-
-  /* The text keeps a readable width; on a phone the note moves under it. */
-  .blask-quiz-option__text {
-    min-width: 0;
-    flex: 1 1 12rem;
-  }
-
-  .blask-quiz-option__note {
-    margin-left: auto;
-    color: var(--color-blask-graphite);
-    font-size: 0.8125rem;
-    font-weight: 600;
-  }
-
-  .blask-quiz-option--pick {
+  /* Small inline buttons that read as Moodle links. */
+  .blask-quiz-linkbtn {
     cursor: pointer;
-    transition:
-      border-color 160ms ease-out,
-      background-color 160ms ease-out;
+    border-radius: 2px;
+    font: inherit;
   }
 
-  .blask-quiz-option--pick:hover {
-    border-color: #8e9bff;
-  }
-
-  .blask-quiz-option--pick:has(:checked) {
-    border-color: var(--color-blask-cobalt);
-    background: var(--color-blask-mist);
-  }
-
-  .blask-quiz-option--pick:has(:focus-visible) {
+  .blask-quiz-linkbtn:focus-visible {
     outline: 2px solid var(--color-blask-cobalt);
     outline-offset: 2px;
   }
 
-  /* ---- The navigator: a strip under the header on narrow screens, a sticky card beside ---- */
+  .blask-quiz-linkbtn:disabled {
+    cursor: default;
+    color: var(--color-blask-graphite);
+    text-decoration: none;
+  }
 
-  .blask-quiz-nav {
-    position: sticky;
-    top: calc(var(--blask-head-h) + 0.5rem);
-    z-index: 5;
+  /* ---- The quiz page ------------------------------------------------------------------------ */
+
+  .blask-quiz-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    color: var(--color-blask-ink);
+  }
+
+  .blask-quiz-intro__rule {
+    margin: 1rem 0;
+    border: 0;
+    border-top: 1px solid var(--blask-divider);
+  }
+
+  .blask-quiz-intro__text {
+    max-width: 75ch;
+    white-space: pre-line;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+
+  .blask-quiz-rules {
+    display: grid;
+    gap: 0.125rem;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .blask-quiz-final {
+    margin-top: 1rem;
+  }
+
+  .blask-quiz-attempts {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .blask-quiz-attempt {
+    max-width: 25rem;
+  }
+
+  .blask-quiz-start {
+    display: grid;
+    justify-items: start;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+    font-size: 0.9375rem;
+  }
+
+  .blask-quiz-back {
     display: flex;
+    justify-content: center;
+    padding-top: 0.25rem;
+  }
+
+  /* ---- Attempt and review: questions beside the navigation panel ---------------------------- */
+
+  .blask-quiz-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .blask-quiz-layout > .blask-quiz-aside {
+    order: -1;
+  }
+
+  .blask-quiz-main {
+    display: grid;
+    align-content: start;
+    gap: 1.5rem;
+    min-width: 0;
+  }
+
+  @container blask-quiz (min-width: 52rem) {
+    .blask-quiz-layout {
+      grid-template-columns: minmax(0, 1fr) 15rem;
+      align-items: start;
+      gap: 1.75rem;
+    }
+
+    .blask-quiz-layout:has(> .blask-quiz-aside:not([data-open])) {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .blask-quiz-layout > .blask-quiz-aside {
+      position: sticky;
+      top: calc(var(--blask-head-h) + 1rem);
+      order: 0;
+    }
+  }
+
+  /* The step heading takes the focus by script only; it needs no ring. */
+  .blask-quiz-main > h2[tabindex='-1']:focus {
+    outline: none;
+  }
+
+  .blask-quiz-save {
+    min-height: 1.25rem;
+    margin-bottom: -0.75rem;
+    color: var(--color-blask-graphite);
+    font-size: 0.8125rem;
+  }
+
+  /* One question: the small info box on the left, the question box on the right. */
+  /* The autosave line keeps its place in the tree but takes no room while it is silent. */
+  .blask-quiz-save:empty {
+    min-height: 0;
+    margin-bottom: -1.5rem;
+  }
+
+  .blask-quiz-q {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    scroll-margin-top: calc(var(--blask-head-h) + 1rem);
+  }
+
+  @container blask-quiz (min-width: 34rem) {
+    .blask-quiz-q {
+      grid-template-columns: 7.5rem minmax(0, 1fr);
+      align-items: start;
+      gap: 1rem;
+    }
+  }
+
+  .blask-quiz-qinfo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.875rem;
+    padding: 0.5rem 0.625rem;
+    border: 1px solid var(--blask-divider);
+    border-radius: 0.25rem;
+    background: var(--color-blask-paper);
+    color: var(--color-blask-ink);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  @container blask-quiz (min-width: 34rem) {
+    .blask-quiz-qinfo {
+      display: grid;
+      gap: 0.375rem;
+    }
+  }
+
+  .blask-quiz-qinfo__title {
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+
+  .blask-quiz-qinfo__title:focus {
+    outline: none;
+  }
+
+  .blask-quiz-qinfo__title:focus-visible {
+    outline: 2px solid var(--color-blask-cobalt);
+    outline-offset: 2px;
+  }
+
+  .blask-quiz-qinfo__points {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .blask-quiz-qinfo__no {
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+
+  .blask-quiz-qinfo__state[data-state='right'] {
+    color: var(--color-blask-cobalt-deep);
+    font-weight: 600;
+  }
+
+  .blask-quiz-qinfo__state[data-state='partial'] {
+    color: var(--color-blask-iris);
+    font-weight: 600;
+  }
+
+  .blask-quiz-qinfo__state[data-state='wrong'] {
+    color: var(--color-blask-raspberry);
+    font-weight: 600;
+  }
+
+  .blask-quiz-qcol {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .blask-quiz-qbox {
+    min-width: 0;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--color-blask-haze);
+    border-radius: 0.5rem;
+    background: var(--color-blask-mist);
+    color: var(--color-blask-ink);
+  }
+
+  .blask-quiz-qbox__prompt {
+    max-width: 75ch;
+    white-space: pre-line;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+
+  .blask-quiz-choices {
+    display: grid;
+    gap: 0.125rem;
+    margin: 0.875rem 0 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .blask-quiz-choices__legend {
+    margin: 0.875rem 0 0.375rem;
+    padding: 0;
+    font-size: 0.9375rem;
+  }
+
+  .blask-quiz-choices > .blask-quiz-choices__legend {
+    margin-top: 0;
+  }
+
+  /* An option: radio or checkbox, "a.", the text; the whole row is the label. */
+  .blask-quiz-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    min-height: 2.25rem;
+    padding: 0.375rem 0.5rem;
+    border-radius: 0.25rem;
+    cursor: pointer;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    transition: background-color 140ms ease-out;
+  }
+
+  .blask-quiz-choice > input {
+    margin-top: 0.1875rem;
+    flex: none;
+  }
+
+  .blask-quiz-choice:hover {
+    background: color-mix(in srgb, var(--color-blask-haze) 55%, transparent);
+  }
+
+  .blask-quiz-choice:has(:checked) {
+    background: color-mix(in srgb, var(--color-blask-haze) 80%, transparent);
+  }
+
+  .blask-quiz-answer__letter {
+    flex: none;
+    min-width: 1.25rem;
+    color: var(--color-blask-graphite);
+  }
+
+  .blask-quiz-answer__text {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  /* Reviewed options: the chosen ones tinted and marked ✓ or ✗. */
+  .blask-quiz-answers {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .blask-quiz-answer {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.375rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 0.25rem;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .blask-quiz-answer[data-verdict='right'] {
+    border-color: color-mix(in srgb, var(--color-blask-cobalt) 35%, transparent);
+    background: color-mix(in srgb, var(--color-blask-cobalt) 9%, var(--blask-panel));
+  }
+
+  .blask-quiz-answer[data-verdict='wrong'] {
+    border-color: color-mix(in srgb, var(--color-blask-raspberry) 40%, transparent);
+    background: color-mix(in srgb, var(--color-blask-raspberry) 9%, var(--blask-panel));
+  }
+
+  .blask-quiz-answer__verdict {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    margin-top: 0.1875rem;
+  }
+
+  .blask-quiz-answer[data-verdict='right'] .blask-quiz-answer__verdict {
+    color: var(--color-blask-cobalt);
+  }
+
+  .blask-quiz-answer[data-verdict='wrong'] .blask-quiz-answer__verdict {
+    color: var(--color-blask-raspberry);
+  }
+
+  /* A drawn radio / checkbox in the review, filled when it was chosen. */
+  .blask-quiz-mark {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    margin-top: 0.25rem;
+    border: 1.5px solid var(--color-blask-graphite);
+    border-radius: 999px;
+    background: var(--blask-panel);
+  }
+
+  .blask-quiz-mark[data-shape='square'] {
+    border-radius: 3px;
+  }
+
+  .blask-quiz-mark[data-chosen] {
+    border-color: var(--color-blask-ink);
+    background: radial-gradient(circle, var(--color-blask-ink) 0 3.5px, var(--blask-panel) 4px);
+  }
+
+  .blask-quiz-mark[data-shape='square'][data-chosen] {
+    background: var(--color-blask-ink);
+    box-shadow: inset 0 0 0 2px var(--blask-panel);
+  }
+
+  .blask-quiz-feedback {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .blask-quiz-actions,
+  .blask-quiz-review-end {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--color-blask-line);
-    border-radius: 16px;
-    background: color-mix(in srgb, var(--blask-panel) 92%, transparent);
-    backdrop-filter: blur(10px);
+  }
+
+  .blask-quiz-review-end {
+    font-size: 0.9375rem;
+  }
+
+  /* ---- "Nawigacja w teście" --------------------------------------------------------------- */
+
+  .blask-quiz-nav {
+    display: grid;
+    gap: 0.875rem;
+    padding: 1rem;
+    border: 1px solid var(--blask-panel-border);
+    border-radius: 0.5rem;
+    background: var(--blask-panel);
+    color: var(--color-blask-ink);
+  }
+
+  .blask-quiz-nav__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
   }
 
   .blask-quiz-nav__title {
+    font-size: 1.125rem;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  .blask-quiz-nav__close {
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    place-items: center;
+    margin: -0.375rem -0.375rem -0.375rem 0;
+    border-radius: 0.375rem;
     color: var(--color-blask-graphite);
-    font-size: 0.8125rem;
-    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .blask-quiz-nav__close:hover {
+    background: var(--color-blask-paper);
+    color: var(--color-blask-ink);
+  }
+
+  .blask-quiz-nav__close:focus-visible,
+  .blask-quiz-nav__item:focus-visible,
+  .blask-quiz-nav-toggle:focus-visible {
+    outline: 2px solid var(--color-blask-cobalt);
+    outline-offset: 2px;
   }
 
   .blask-quiz-nav__list {
     display: flex;
-    flex: 1;
+    flex-wrap: wrap;
     gap: 0.375rem;
-    overflow-x: auto;
-    padding: 2px;
   }
 
-  .blask-quiz-nav__footer {
-    display: none;
-  }
-
-  .blask-quiz-nav__timer {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    color: var(--color-blask-ink);
-    font-weight: 650;
-  }
-
-  .blask-quiz-nav__timer[data-low] {
-    color: var(--color-blask-raspberry);
-  }
-
-  @container (min-width: 50rem) {
-    .blask-quiz-nav {
-      top: calc(var(--blask-head-h) + 1rem);
-      flex-direction: column;
-      align-items: stretch;
-      padding: 1rem;
-      border-color: var(--blask-panel-border);
-      background: var(--blask-panel);
-      box-shadow: var(--blask-shadow-panel);
-    }
-
-    .blask-quiz-nav__list {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      overflow: visible;
-    }
-
-    .blask-quiz-nav__footer {
-      display: block;
-      padding-top: 0.25rem;
-    }
-  }
-
+  /* A numbered box: the number on top, the state below it (filled once answered). */
   .blask-quiz-nav__item {
-    position: relative;
     display: grid;
-    width: 2.5rem;
-    height: 2.75rem;
-    place-items: center;
-    padding-bottom: 0.625rem;
-    border-radius: 10px;
-    background: var(--color-blask-paper);
-    box-shadow: inset 0 0 0 1px var(--color-blask-line);
+    grid-template-rows: 1fr 1fr;
+    width: 1.875rem;
+    height: 2.5rem;
+    overflow: hidden;
+    border: 1px solid var(--color-blask-graphite);
+    border-radius: 0.1875rem;
+    background: var(--blask-panel);
     color: var(--color-blask-ink);
     cursor: pointer;
-    font-size: 0.875rem;
-    font-weight: 650;
-    transition:
-      background-color 160ms ease-out,
-      box-shadow 160ms ease-out;
+    font-size: 0.8125rem;
+    line-height: 1;
   }
 
-  @container (min-width: 50rem) {
-    .blask-quiz-nav__item {
-      width: 100%;
-    }
-  }
-
-  .blask-quiz-nav__item:hover {
-    background: var(--color-blask-mist);
-  }
-
-  .blask-quiz-nav__item:active {
-    background: var(--color-blask-haze);
-  }
-
-  .blask-quiz-nav__item[aria-current] {
-    box-shadow:
-      inset 0 0 0 2px var(--color-blask-cobalt),
-      0 0 12px -3px rgb(43 59 255 / 0.5);
+  .blask-quiz-nav__no {
+    display: grid;
+    place-items: center;
   }
 
   .blask-quiz-nav__mark {
-    position: absolute;
-    bottom: 0.25rem;
-    left: 50%;
     display: grid;
-    height: 0.875rem;
-    translate: -50% 0;
     place-items: center;
+    border-top: 1px solid var(--blask-divider);
   }
 
-  .blask-quiz-nav__mark svg {
-    width: 0.75rem;
-    height: 0.75rem;
+  .blask-quiz-nav__item:hover {
+    background: var(--color-blask-paper);
   }
 
-  .blask-quiz-nav__item:is([data-state='right'], [data-state='answered']) {
-    background: var(--color-blask-mist);
+  .blask-quiz-nav__item[aria-current] {
+    border-width: 2px;
+    border-color: var(--color-blask-cobalt);
   }
 
-  .blask-quiz-nav__item:is([data-state='right'], [data-state='answered']) .blask-quiz-nav__mark {
+  .blask-quiz-nav__item[data-state='answered'] .blask-quiz-nav__mark {
+    background: color-mix(in srgb, var(--color-blask-graphite) 45%, var(--blask-panel));
+  }
+
+  .blask-quiz-nav__item[data-state='right'] .blask-quiz-nav__mark {
+    background: color-mix(in srgb, var(--color-blask-cobalt) 14%, var(--blask-panel));
     color: var(--color-blask-cobalt);
   }
 
-  .blask-quiz-nav__item[data-state='wrong'] .blask-quiz-nav__mark {
-    color: var(--color-blask-raspberry);
-  }
-
   .blask-quiz-nav__item[data-state='partial'] .blask-quiz-nav__mark {
+    background: color-mix(in srgb, var(--color-blask-iris) 14%, var(--blask-panel));
     color: var(--color-blask-iris);
   }
 
-  /* ---- The teacher's side: results and the editor ----------------------------------------- */
+  .blask-quiz-nav__item[data-state='wrong'] .blask-quiz-nav__mark {
+    background: color-mix(in srgb, var(--color-blask-raspberry) 14%, var(--blask-panel));
+    color: var(--color-blask-raspberry);
+  }
 
-  .blask-quiz-attempt-chip {
-    display: inline-flex;
+  .blask-quiz-nav__footer {
+    font-size: 0.9375rem;
+  }
+
+  .blask-quiz-timer {
+    font-size: 0.9375rem;
+  }
+
+  .blask-quiz-timer .blask-num {
+    font-weight: 700;
+  }
+
+  .blask-quiz-timer[data-low] {
+    color: var(--color-blask-raspberry);
+  }
+
+  /* The folded panel: one bar that keeps the time in view; sticky on narrow screens. */
+  .blask-quiz-nav-toggle {
+    display: flex;
+    width: 100%;
     align-items: center;
-    min-height: 2rem;
-    padding: 0 0.75rem;
-    border-radius: 999px;
-    background: var(--color-blask-mist);
-    color: var(--color-blask-cobalt-deep);
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.875rem;
+    border: 1px solid var(--blask-panel-border);
+    border-radius: 0.5rem;
+    background: var(--blask-panel);
+    color: var(--color-blask-ink);
     cursor: pointer;
+    font-size: 0.9375rem;
+    text-align: left;
+  }
+
+  .blask-quiz-nav-toggle:hover {
+    background: var(--color-blask-paper);
+  }
+
+  .blask-quiz-nav-toggle__time {
+    margin-left: auto;
+    font-weight: 700;
+  }
+
+  .blask-quiz-aside:not([data-open]) {
+    position: sticky;
+    top: calc(var(--blask-head-h) + 0.5rem);
+    z-index: 5;
+  }
+
+  @container blask-quiz (min-width: 52rem) {
+    .blask-quiz-nav-toggle {
+      width: auto;
+      white-space: nowrap;
+    }
+  }
+
+  /* ---- Tables: the attempt summary step and the teacher's results ------------------------- */
+
+  .blask-quiz-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--blask-panel-border);
+    border-radius: 0.375rem;
+  }
+
+  .blask-quiz-table-wrap:focus-visible {
+    outline: 2px solid var(--color-blask-cobalt);
+    outline-offset: 2px;
+  }
+
+  .blask-quiz-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--blask-panel);
+    color: var(--color-blask-ink);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+
+  .blask-quiz-table th,
+  .blask-quiz-table td {
+    padding: 0.5rem 0.75rem;
+    border-top: 1px solid var(--blask-divider);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .blask-quiz-table thead th {
+    border-top: 0;
+    background: var(--color-blask-paper);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .blask-quiz-table tbody th {
+    font-weight: 600;
+  }
+
+  .blask-quiz-table [data-numeric] {
+    text-align: right;
+  }
+
+  .blask-quiz-table tbody tr:hover {
+    background: color-mix(in srgb, var(--color-blask-paper) 60%, transparent);
+  }
+
+  .blask-quiz-table--results td:not(:first-of-type) {
+    white-space: nowrap;
+  }
+
+  .blask-quiz-table__sub {
+    display: block;
+    color: var(--color-blask-graphite);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+
+  .blask-quiz-summary {
+    display: grid;
+    max-width: 36rem;
+    gap: 1.25rem;
+  }
+
+  .blask-quiz-summary .blask-quiz-table td[data-state='empty'] {
+    color: var(--color-blask-graphite);
+  }
+
+  .blask-quiz-summary__end {
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+    padding-top: 0.5rem;
+    text-align: center;
+  }
+
+  .blask-quiz-results {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+  }
+
+  .blask-quiz-results__line {
+    color: var(--color-blask-graphite);
+    font-size: 0.875rem;
+  }
+
+  /* Narrow: each attempt becomes a small card, labels taken from data-label. */
+  @container blask-quiz (max-width: 40rem) {
+    .blask-quiz-table--results thead {
+      display: none;
+    }
+
+    .blask-quiz-table--results,
+    .blask-quiz-table--results tbody,
+    .blask-quiz-table--results tr,
+    .blask-quiz-table--results th,
+    .blask-quiz-table--results td {
+      display: block;
+    }
+
+    .blask-quiz-table--results tr + tr {
+      border-top: 1px solid var(--blask-panel-border);
+    }
+
+    .blask-quiz-table--results tbody th {
+      border-top: 0;
+      background: var(--color-blask-paper);
+    }
+
+    .blask-quiz-table--results td {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-block: 0.375rem;
+      text-align: right;
+    }
+
+    /* A student without an attempt keeps only "Stan: Brak próby". */
+    .blask-quiz-table--results tr[data-empty] td:not(:first-of-type) {
+      display: none;
+    }
+
+    .blask-quiz-table--results td::before {
+      content: attr(data-label);
+      color: var(--color-blask-graphite);
+      text-align: left;
+    }
+
+    .blask-quiz-table--results .blask-quiz-table__sub {
+      display: inline;
+      margin-left: 0.375rem;
+    }
+  }
+
+  /* ---- The "Pytania" editor ---------------------------------------------------------------- */
+
+  .blask-quiz-editor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    color: var(--color-blask-ink);
+  }
+
+  .blask-quiz-editor__top {
+    font-size: 0.9375rem;
+  }
+
+  .blask-quiz-editor__hint {
+    max-width: 75ch;
+    color: var(--color-blask-graphite);
+    font-size: 0.875rem;
+  }
+
+  .blask-quiz-editor__settings {
+    margin-top: 1rem;
+  }
+
+  .blask-quiz-editor__save {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--blask-divider);
+  }
+
+  .blask-quiz-slots {
+    border: 1px solid var(--blask-panel-border);
+    border-radius: 0.375rem;
+    background: var(--blask-panel);
+  }
+
+  .blask-quiz-slot + .blask-quiz-slot {
+    border-top: 1px solid var(--blask-divider);
+  }
+
+  .blask-quiz-slot__row {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 3rem;
+    padding: 0.375rem 0.75rem;
+  }
+
+  .blask-quiz-slot__no {
+    display: grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    flex: none;
+    place-items: center;
+    border: 1px solid var(--blask-divider);
+    border-radius: 0.25rem;
+    background: var(--color-blask-paper);
     font-size: 0.8125rem;
     font-weight: 600;
-    transition: background-color 160ms ease-out;
   }
 
-  .blask-quiz-attempt-chip:hover {
-    background: var(--color-blask-haze);
+  .blask-quiz-typeicon {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+    color: var(--color-blask-cobalt);
   }
 
-  .blask-quiz-edit-q {
-    padding: clamp(1rem, 2.4cqi, 1.5rem);
-    border: 1px solid var(--color-blask-line);
-    border-radius: 16px;
+  .blask-quiz-slot__text {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    font-size: 0.9375rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .blask-quiz-slot__text--full {
+    white-space: normal;
+  }
+
+  /* Phones: the row tools move under the question text. */
+  @container blask-quiz (max-width: 34rem) {
+    .blask-quiz-slot__row {
+      flex-wrap: wrap;
+    }
+
+    .blask-quiz-slot__text {
+      flex-basis: calc(100% - 7.5rem);
+    }
+
+    .blask-quiz-slot__tools {
+      flex-basis: 100%;
+      justify-content: flex-end;
+      margin-top: -0.25rem;
+    }
+  }
+
+  .blask-quiz-slot__text[data-empty] {
+    color: var(--color-blask-graphite);
+    font-style: italic;
+  }
+
+  .blask-quiz-slot__error {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: 0.625rem;
+    color: var(--color-blask-raspberry);
+    font-size: 0.8125rem;
+    font-style: normal;
+    font-weight: 600;
+  }
+
+  .blask-quiz-slot__points {
+    flex: none;
+    font-size: 0.875rem;
+  }
+
+  .blask-quiz-slot__tools {
+    display: flex;
+    flex: none;
+  }
+
+  .blask-quiz-tool {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    place-items: center;
+    border-radius: 0.375rem;
+    color: var(--color-blask-graphite);
+    cursor: pointer;
+  }
+
+  .blask-quiz-tool:hover:not(:disabled) {
     background: var(--color-blask-paper);
+    color: var(--color-blask-cobalt);
+  }
+
+  .blask-quiz-tool--danger:hover:not(:disabled) {
+    color: var(--color-blask-raspberry);
+  }
+
+  .blask-quiz-tool[aria-expanded='true'] {
+    background: var(--color-blask-mist);
+    color: var(--color-blask-cobalt);
+  }
+
+  .blask-quiz-tool:disabled {
+    cursor: default;
+    opacity: 0.35;
+  }
+
+  .blask-quiz-tool:focus-visible {
+    outline: 2px solid var(--color-blask-cobalt);
+    outline-offset: 1px;
+  }
+
+  /* The read-only key under each question (locked editor). */
+  .blask-quiz-slot__key {
+    display: grid;
+    gap: 0.125rem;
+    padding: 0 0.75rem 0.75rem 3.125rem;
+    color: var(--color-blask-graphite);
+    font-size: 0.875rem;
+  }
+
+  .blask-quiz-slot__key [data-correct] {
+    color: var(--color-blask-cobalt-deep);
+    font-weight: 600;
+  }
+
+  .blask-quiz-slot__form.blask-quiz-form {
+    padding: 1.25rem 1.25rem 1.5rem;
+    border-top: 1px dashed var(--blask-divider);
+    background: color-mix(in srgb, var(--color-blask-paper) 55%, var(--blask-panel));
+  }
+
+  .blask-quiz-slot__form[hidden],
+  .blask-quiz-add__menu[hidden] {
+    display: none;
+  }
+
+  .blask-quiz-add {
+    display: grid;
+    justify-items: start;
+    gap: 0.5rem;
+  }
+
+  .blask-quiz-add__menu {
+    display: grid;
+    min-width: 14rem;
+    padding: 0.25rem;
+    border: 1px solid var(--blask-panel-border);
+    border-radius: 0.375rem;
+    background: var(--blask-panel);
+    box-shadow: 0 6px 18px -8px rgb(14 16 32 / 0.25);
+  }
+
+  .blask-quiz-add__item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.5rem;
+    padding: 0 0.75rem;
+    border-radius: 0.25rem;
+    color: var(--color-blask-ink);
+    cursor: pointer;
+    font-size: 0.9375rem;
+    text-align: left;
+  }
+
+  .blask-quiz-add__item:hover,
+  .blask-quiz-add__item:focus-visible {
+    background: var(--color-blask-mist);
+    outline: none;
+  }
+
+  /*
+   * Moodle's plain form: labels in a column on the left, fields on the right; one column on
+   * narrow screens. Works on the kit's .blask-field (label row, control, hint, error).
+   */
+  .blask-quiz-form {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .blask-quiz-form__legend {
+    margin-bottom: 0.5rem;
+    padding: 0 0 0.375rem;
+    width: 100%;
+    border-bottom: 1px solid var(--blask-divider);
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+
+  @container blask-quiz (min-width: 40rem) {
+    .blask-quiz-form > .blask-field {
+      display: grid;
+      grid-template-columns: 12rem minmax(0, 32rem);
+      column-gap: 1.5rem;
+      row-gap: 0.25rem;
+    }
+
+    .blask-quiz-form > .blask-field > * {
+      grid-column: 2;
+    }
+
+    .blask-quiz-form > .blask-field > :first-child {
+      grid-row: 1 / span 3;
+      grid-column: 1;
+      align-self: start;
+      padding-top: 0.625rem;
+    }
+
+    .blask-quiz-form > .blask-quiz-form__short {
+      grid-template-columns: 12rem minmax(0, 9rem);
+    }
+
+    /* The options keep the label column: the legend floats into it. */
+    .blask-quiz-form > .blask-quiz-form__options {
+      display: block;
+      max-width: 49rem;
+      padding-left: 13.5rem;
+    }
+
+    .blask-quiz-form > .blask-quiz-form__options > * + * {
+      margin-top: 0.5rem;
+    }
+
+    .blask-quiz-form > .blask-quiz-form__options > legend {
+      float: left;
+      width: 12rem;
+      margin-left: -13.5rem;
+      padding-top: 0.5rem;
+    }
+  }
+
+  .blask-quiz-form__options {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
   }
 
   .blask-quiz-edit-option {
     display: flex;
     align-items: center;
-    gap: 0.625rem;
+    gap: 0.5rem;
+  }
+
+  /* ---- The Kurs page row --------------------------------------------------------------------- */
+
+  .blask-quiz-row {
+    display: grid;
+    gap: 0.125rem;
+    color: var(--color-blask-graphite);
+    font-size: 0.8125rem;
+    line-height: 1.45;
   }
 }

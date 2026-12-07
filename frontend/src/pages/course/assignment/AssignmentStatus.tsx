@@ -1,60 +1,26 @@
-import type { SubmissionStatus } from '../../../api/assignments'
 import type { CourseActivity } from '../../../api/course'
-import { STATUS_LABEL } from './assignmentRules'
-
-/** The kit's status chips: to do outlined, handed in cobalt, late raspberry, graded lit. */
-const CHIP: Record<SubmissionStatus, string> = {
-  none: 'blask-chip-todo',
-  submitted: 'blask-chip-cobalt',
-  late: 'blask-chip-overdue',
-  graded: 'blask-chip-done',
-}
-
-/** A submission's status as a chip; with a grade "Ocenione 9/10". */
-export function StatusChip({
-  status,
-  points,
-  maxPoints,
-}: {
-  status: SubmissionStatus
-  points?: number | null
-  maxPoints?: number | null
-}) {
-  return (
-    <span className={`blask-chip ${CHIP[status]}`}>
-      {STATUS_LABEL[status]}
-      {status === 'graded' && points != null && maxPoints != null && (
-        <span className="blask-num">
-          {points}/{maxPoints}
-          <span className="sr-only"> pkt</span>
-        </span>
-      )}
-    </span>
-  )
-}
+import { STATUS_LABEL, rowDate } from './assignmentRules'
 
 /**
- * The assignment's state in its Przegląd row: a student's own status (with the points once
- * graded), the teacher's count of hand-ins.
+ * The assignment's small graphite lines under its title on the Kurs page, as in Moodle: the
+ * deadline, then the student's own status ("Ocenione: 8/10") or the teacher's count of hand-ins.
  */
 export function AssignmentRowStatus({ activity }: { activity: CourseActivity }) {
-  const { myResult, submissionCounts } = activity
+  const { myResult, submissionCounts, dueAt, maxPoints } = activity
+  let status: string | null = null
   if (myResult !== null)
-    return (
-      <StatusChip
-        status={myResult.status}
-        points={myResult.points}
-        maxPoints={activity.maxPoints}
-      />
-    )
-  if (submissionCounts === null) return null
+    status =
+      myResult.status === 'graded' && myResult.points !== null && maxPoints !== null
+        ? `Ocenione: ${myResult.points}/${maxPoints}`
+        : STATUS_LABEL[myResult.status]
+  else if (submissionCounts !== null)
+    // Grades given without a hand-in count as graded too, so the difference never goes below 0.
+    status = `Przesłane: ${submissionCounts.submitted} z ${submissionCounts.students} · do oceny: ${Math.max(0, submissionCounts.submitted - submissionCounts.graded)}`
+  if (dueAt === null && status === null) return null
   return (
-    <span className="blask-chip blask-chip-line">
-      <span className="sr-only">Oddane prace: </span>
-      <span className="blask-num">
-        {submissionCounts.submitted}/{submissionCounts.students}
-      </span>
-      <span aria-hidden="true">oddało</span>
+    <span className="blask-asg-row">
+      {dueAt !== null && <span>Termin oddania: {rowDate(dueAt)}</span>}
+      {status !== null && <span>{status}</span>}
     </span>
   )
 }

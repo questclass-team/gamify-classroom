@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent,
-} from 'react'
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { isNotAvailable } from '../../../api/client'
 import { apiErrorMessage } from '../../../api/errorMessage'
@@ -230,42 +223,46 @@ function GradebookView({ book, base }: { book: Gradebook; base: string }) {
   }
 
   return (
-    <section
-      aria-labelledby="blask-gradebook-title"
-      className="blask-gradebook grid grid-cols-[minmax(0,1fr)] gap-4"
-    >
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div>
-          <h2
-            id="blask-gradebook-title"
-            className="blask-display text-[clamp(1.5rem,2.4vw,2rem)] leading-tight tracking-[-0.02em]"
-          >
-            Dziennik ocen
-          </h2>
-          <p className="mt-1 text-sm text-blask-graphite">
-            <span className="blask-num">{rows.length}</span>{' '}
-            {plural(rows.length, 'student', 'studentów', 'studentów')},{' '}
-            <span className="blask-num">{allItems.length}</span>{' '}
-            {plural(
-              allItems.length,
-              'oceniana aktywność',
-              'oceniane aktywności',
-              'ocenianych aktywności',
-            )}
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          busy={exporting}
-          busyLabel="Pobieranie…"
-          disabled={allItems.length === 0 || rows.length === 0}
-          onClick={() => void exportCsv()}
-        >
-          <DownloadIcon className="size-4" />
-          Pobierz CSV
-        </Button>
-      </div>
+    <section aria-labelledby="blask-gradebook-title" className="blask-gradebook">
+      <h2 id="blask-gradebook-title" className="blask-mdl-h2">
+        Raport oceniającego
+      </h2>
+      <p className="blask-gb-line">
+        <span className="blask-num">{rows.length}</span>{' '}
+        {plural(rows.length, 'student', 'studentów', 'studentów')} ·{' '}
+        <span className="blask-num">{allItems.length}</span>{' '}
+        {plural(
+          allItems.length,
+          'oceniana aktywność',
+          'oceniane aktywności',
+          'ocenianych aktywności',
+        )}
+        {allItems.length > 0 && (
+          <>
+            {' '}
+            · do oceny: <span className="blask-num">{stats.pending}</span> · brak oddania po
+            terminie: <span className="blask-num">{stats.missing}</span> · średnia grupy:{' '}
+            <span className="blask-num">
+              {points(stats.average)} / {formatPoints(courseMax)}
+            </span>
+          </>
+        )}
+      </p>
+      {pendingItems.length > 0 && (
+        <p className="blask-gb-line">
+          Wymaga oceny:{' '}
+          {pendingItems.map((item, index) => (
+            <span key={item.activityId}>
+              {index > 0 && ', '}
+              <Link to={activityHref(base, item.activityId)} className="blask-mdl-link">
+                {item.title}
+              </Link>{' '}
+              (<span className="blask-num">{stats.pendingByItem.get(item.activityId)}</span>
+              <span className="sr-only"> do oceny</span>)
+            </span>
+          ))}
+        </p>
+      )}
       {exportError !== null && (
         <BlaskNotice tone="error" title="Nie udało się pobrać pliku CSV.">
           <p className="text-sm">{exportError}</p>
@@ -273,304 +270,240 @@ function GradebookView({ book, base }: { book: Gradebook; base: string }) {
       )}
 
       {allItems.length === 0 ? (
-        <p className="blask-panel px-6 py-10 text-center text-blask-graphite">
+        <p className="blask-grades-empty">
           W tym kursie nie ma jeszcze ocenianych aktywności. Zadania i testy z punktami pojawią się
           tutaj.
         </p>
       ) : (
         <>
-          <div className="blask-panel blask-gb-stats">
-            <button
-              type="button"
-              aria-pressed={rowFilter === 'pending'}
-              disabled={stats.pending === 0}
-              onClick={() => setRowFilter((current) => (current === 'pending' ? 'all' : 'pending'))}
-              className="blask-gb-stat"
+          <div className="blask-gb-toolbar">
+            <TextField
+              label="Szukaj studenta"
+              type="search"
+              placeholder="Imię, nazwisko lub login"
+              autoComplete="off"
+              className="blask-gb-toolbar__search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <SelectField
+              label="Pokaż"
+              className="blask-gb-toolbar__select"
+              value={rowFilter}
+              onChange={(event) => setRowFilter(event.target.value as RowFilter)}
             >
-              <span className="text-sm text-blask-graphite">Do oceny</span>
-              <span className="blask-display blask-num text-2xl leading-none text-blask-iris">
-                {stats.pending}
-              </span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={rowFilter === 'missing'}
-              disabled={stats.missing === 0}
-              onClick={() => setRowFilter((current) => (current === 'missing' ? 'all' : 'missing'))}
-              className="blask-gb-stat"
-            >
-              <span className="text-sm text-blask-graphite">
-                <span className="@min-[36rem]:hidden">Braki</span>
-                <span className="hidden @min-[36rem]:inline">Brak oddania po terminie</span>
-              </span>
-              <span className="blask-display blask-num text-2xl leading-none text-blask-raspberry">
-                {stats.missing}
-              </span>
-            </button>
-            <div className="blask-gb-stat">
-              <span className="text-sm text-blask-graphite">
-                Średnia<span className="hidden @min-[36rem]:inline"> grupy</span>
-              </span>
-              <span className="blask-num text-blask-graphite">
-                <span className="blask-display text-2xl leading-none text-blask-ink">
-                  {points(stats.average)}
-                </span>{' '}
-                / {formatPoints(courseMax)}
-              </span>
-            </div>
-            {pendingItems.length > 0 && (
-              <p className="blask-gb-pending text-sm text-blask-graphite">
-                Do oceny:
-                {pendingItems.map((item) => (
-                  <Link
-                    key={item.activityId}
-                    to={activityHref(base, item.activityId)}
-                    className="blask-gr-chip no-underline hover:underline"
-                    data-tone="pending"
-                  >
-                    <span className="max-w-[12rem] truncate">{item.title}</span>
-                    <span className="blask-gr-count blask-num">
-                      <span className="sr-only">, do oceny: </span>
-                      {stats.pendingByItem.get(item.activityId)}
-                    </span>
-                  </Link>
-                ))}
-              </p>
-            )}
-          </div>
-
-          <div className="blask-panel">
-            <div className="flex flex-wrap items-end gap-2 px-4 py-3.5 @min-[40rem]:px-5">
-              <TextField
-                label="Szukaj studenta"
-                labelHidden
-                type="search"
-                placeholder="Imię, nazwisko lub login"
-                autoComplete="off"
-                className="w-full @min-[40rem]:w-72"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-              <div role="radiogroup" aria-label="Pokaż studentów" className="blask-seg">
-                {ROW_FILTERS.map(([id, text]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="radio"
-                    aria-checked={rowFilter === id}
-                    onClick={() => setRowFilter(id)}
-                  >
-                    {text}
-                  </button>
-                ))}
-              </div>
-              {book.sections.length > 1 && (
-                <SelectField
-                  label="Sekcja"
-                  labelHidden
-                  className="w-full @min-[40rem]:w-56"
-                  value={sectionId}
-                  onChange={(event) => {
-                    setSectionId(event.target.value)
-                    setPos({ row: 0, col: 0 })
-                  }}
-                >
-                  <option value="">Wszystkie sekcje</option>
-                  {book.sections.map((section) => (
-                    <option key={section.sectionId} value={section.sectionId}>
-                      {section.title}
-                    </option>
-                  ))}
-                </SelectField>
-              )}
+              {ROW_FILTERS.map(([id, text]) => (
+                <option key={id} value={id}>
+                  {text}
+                </option>
+              ))}
+            </SelectField>
+            {book.sections.length > 1 && (
               <SelectField
-                label="Kolejność"
-                labelHidden
-                className="w-full @min-[40rem]:w-48"
-                value={sort}
-                onChange={(event) => setSort(event.target.value as RowSort)}
+                label="Sekcja"
+                className="blask-gb-toolbar__select"
+                value={sectionId}
+                onChange={(event) => {
+                  setSectionId(event.target.value)
+                  setPos({ row: 0, col: 0 })
+                }}
               >
-                {SORTS.map(([id, text]) => (
-                  <option key={id} value={id}>
-                    {text}
+                <option value="">Wszystkie sekcje</option>
+                {book.sections.map((section) => (
+                  <option key={section.sectionId} value={section.sectionId}>
+                    {section.title}
                   </option>
                 ))}
               </SelectField>
-            </div>
-
-            <p
-              id="blask-gradebook-help"
-              className="border-t border-(--blask-divider) px-4 py-2.5 text-sm text-blask-graphite @min-[40rem]:px-5"
-            >
-              Kliknij komórkę, żeby otworzyć pracę studenta: zadanie do oceny albo przegląd
-              podejścia do testu. Strzałki przenoszą między komórkami.
-            </p>
-
-            {shown.length === 0 ? (
-              <div className="border-t border-(--blask-divider) px-6 py-12 text-center">
-                <p className="font-semibold">
-                  {rows.length === 0
-                    ? 'W grupie nie ma jeszcze studentów.'
-                    : 'Nikt nie pasuje do tych filtrów.'}
-                </p>
-                {rows.length > 0 && (
-                  <Button variant="outline" size="sm" className="mt-4" onClick={clearFilters}>
-                    Wyczyść filtry
-                  </Button>
-                )}
-              </div>
-            ) : (
-              <div data-lenis-prevent className="blask-gb-scroll">
-                <table
-                  ref={tableRef}
-                  aria-label={`Dziennik ocen: ${book.groupName}`}
-                  aria-describedby="blask-gradebook-help"
-                  className="blask-gb"
-                >
-                  <thead>
-                    <tr>
-                      <th scope="col" rowSpan={2} className="blask-gb-name">
-                        Student{' '}
-                        <span className="blask-num font-normal text-blask-graphite">
-                          {shown.length}
-                        </span>
-                      </th>
-                      {sections.map((section) => (
-                        <th
-                          key={section.sectionId}
-                          scope="colgroup"
-                          colSpan={section.items.length + 1}
-                          className="blask-gb-start"
-                        >
-                          <span className="block max-w-[24rem] truncate">{section.title}</span>
-                        </th>
-                      ))}
-                      <th scope="col" rowSpan={2} className="blask-gb-total">
-                        Razem
-                        <span className="blask-num block text-xs font-normal text-blask-graphite">
-                          / {formatPoints(courseMax)}
-                        </span>
-                      </th>
-                    </tr>
-                    <tr>
-                      {sections.flatMap((section) => [
-                        ...section.items.map((item, index) => (
-                          <th
-                            key={item.activityId}
-                            scope="col"
-                            className={index === 0 ? 'blask-gb-start' : undefined}
-                          >
-                            <Link
-                              to={activityHref(base, item.activityId)}
-                              title={`${KIND_LABEL[item.kind]}: ${item.title}${item.hidden ? ' (ukryte, nie liczy się do sumy)' : ''}`}
-                              className="blask-gb-head-link"
-                              data-hidden={item.hidden || undefined}
-                            >
-                              <span className="blask-gb-head-title">
-                                <span className="sr-only">{KIND_LABEL[item.kind]}: </span>
-                                {item.title}
-                                {item.hidden && (
-                                  <span className="sr-only">, ukryte, nie liczy się do sumy</span>
-                                )}
-                              </span>
-                              <span className="blask-num text-xs font-normal text-blask-graphite">
-                                / {formatPoints(item.maxPoints)}
-                                {(stats.pendingByItem.get(item.activityId) ?? 0) > 0 && (
-                                  <span className="ml-1 font-semibold text-blask-iris">
-                                    <span className="sr-only">, do oceny: </span>
-                                    {stats.pendingByItem.get(item.activityId)}
-                                  </span>
-                                )}
-                              </span>
-                            </Link>
-                          </th>
-                        )),
-                        <th
-                          key={`sum-${section.sectionId}`}
-                          scope="col"
-                          className="blask-gb-sum text-xs"
-                        >
-                          Suma
-                          <span className="blask-num block font-normal text-blask-graphite">
-                            / {formatPoints(rows[0]?.sections.get(section.sectionId)?.max ?? 0)}
-                          </span>
-                        </th>,
-                      ])}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shown.map((row, r) => (
-                      <GradebookRow
-                        key={row.student.studentId}
-                        row={row}
-                        rowIndex={r}
-                        sections={sections}
-                        base={base}
-                        focus={r === focusRow ? focusCol : -1}
-                        onFocusCell={(col) => setPos({ row: r, col })}
-                        onCellKey={onCellKey}
-                      />
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <th scope="row" className="blask-gb-name">
-                        Średnia grupy
-                      </th>
-                      {sections.flatMap((section) => [
-                        ...section.items.map((item, index) => (
-                          <td
-                            key={item.activityId}
-                            className={`blask-num ${index === 0 ? 'blask-gb-start' : ''}`}
-                          >
-                            {points(itemAverage(rows, item.activityId))}
-                          </td>
-                        )),
-                        <td key={`sum-${section.sectionId}`} className="blask-gb-sum blask-num">
-                          {points(
-                            averageOf(
-                              rows.map((row) => row.sections.get(section.sectionId)?.earned ?? 0),
-                            ),
-                          )}
-                        </td>,
-                      ])}
-                      <td className="blask-gb-total blask-num text-right">
-                        {points(stats.average)}
-                        <span className="block text-xs font-normal text-blask-graphite">
-                          {percent(
-                            stats.average === null ? null : percentOf(stats.average, courseMax),
-                          )}
-                        </span>
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
             )}
-
-            <ul className="flex flex-wrap gap-x-5 gap-y-1 px-4 py-3 text-sm text-blask-graphite @min-[40rem]:px-5">
-              <li className="flex items-center gap-2">
-                <span className="blask-gr-chip" data-tone="pending">
-                  do oceny
-                </span>
-                oddane, czeka na ocenę
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="blask-gr-chip" data-tone="missing">
-                  brak
-                </span>
-                nie oddano, termin minął
-              </li>
-              <li className="flex items-center gap-2">
-                <span aria-hidden="true" className="blask-gb-late-dot" />
-                oddane po terminie
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="blask-gr-chip">–</span>
-                jeszcze przed terminem
-              </li>
-            </ul>
+            <SelectField
+              label="Kolejność"
+              className="blask-gb-toolbar__select"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as RowSort)}
+            >
+              {SORTS.map(([id, text]) => (
+                <option key={id} value={id}>
+                  {text}
+                </option>
+              ))}
+            </SelectField>
+            <Button
+              variant="outline"
+              className="blask-gb-toolbar__export"
+              busy={exporting}
+              busyLabel="Pobieranie…"
+              disabled={rows.length === 0}
+              onClick={() => void exportCsv()}
+            >
+              <DownloadIcon className="size-4" />
+              Pobierz CSV
+            </Button>
           </div>
+
+          <p id="blask-gradebook-help" className="blask-gb-help">
+            Kliknij ocenę, żeby otworzyć pracę studenta: zadanie do oceny albo przegląd podejścia do
+            testu. Strzałki przenoszą między komórkami.
+          </p>
+
+          {shown.length === 0 ? (
+            <div className="blask-grades-empty">
+              <p>
+                {rows.length === 0
+                  ? 'W grupie nie ma jeszcze studentów.'
+                  : 'Nikt nie pasuje do tych filtrów.'}
+              </p>
+              {rows.length > 0 && (
+                <Button variant="outline" size="sm" className="mt-3" onClick={clearFilters}>
+                  Wyczyść filtry
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div
+              data-lenis-prevent
+              className="blask-gb-scroll"
+              role="region"
+              aria-label="Tabela ocen"
+            >
+              <table
+                ref={tableRef}
+                aria-label={`Dziennik ocen: ${book.groupName}`}
+                aria-describedby="blask-gradebook-help"
+                className="blask-gb"
+              >
+                <thead>
+                  <tr>
+                    <th scope="col" rowSpan={2} className="blask-gb-name">
+                      Imię i nazwisko{' '}
+                      <span className="blask-num font-normal text-blask-graphite">
+                        {shown.length}
+                      </span>
+                    </th>
+                    {sections.map((section) => (
+                      <th
+                        key={section.sectionId}
+                        scope="colgroup"
+                        colSpan={section.items.length + 1}
+                        className="blask-gb-start"
+                      >
+                        <span className="block max-w-[24rem] truncate">{section.title}</span>
+                      </th>
+                    ))}
+                    <th scope="col" rowSpan={2} className="blask-gb-total">
+                      Suma kursu
+                      <span className="blask-num block text-xs font-normal text-blask-graphite">
+                        / {formatPoints(courseMax)}
+                      </span>
+                    </th>
+                  </tr>
+                  <tr>
+                    {sections.flatMap((section) => [
+                      ...section.items.map((item, index) => (
+                        <th
+                          key={item.activityId}
+                          scope="col"
+                          className={index === 0 ? 'blask-gb-start' : undefined}
+                        >
+                          <Link
+                            to={activityHref(base, item.activityId)}
+                            title={`${KIND_LABEL[item.kind]}: ${item.title}${item.hidden ? ' (ukryte, nie liczy się do sumy)' : ''}`}
+                            className="blask-gb-head-link"
+                            data-hidden={item.hidden || undefined}
+                          >
+                            <span className="blask-gb-head-title">
+                              <span className="sr-only">{KIND_LABEL[item.kind]}: </span>
+                              {item.title}
+                              {item.hidden && (
+                                <span className="sr-only">, ukryte, nie liczy się do sumy</span>
+                              )}
+                            </span>
+                            <span className="blask-num text-xs font-normal text-blask-graphite">
+                              / {formatPoints(item.maxPoints)}
+                              {(stats.pendingByItem.get(item.activityId) ?? 0) > 0 && (
+                                <span className="blask-gb-pending-count">
+                                  <span className="sr-only">, do oceny: </span>
+                                  {stats.pendingByItem.get(item.activityId)}
+                                </span>
+                              )}
+                            </span>
+                          </Link>
+                        </th>
+                      )),
+                      <th
+                        key={`sum-${section.sectionId}`}
+                        scope="col"
+                        className="blask-gb-sum text-xs"
+                      >
+                        Suma kategorii
+                        <span className="blask-num block font-normal text-blask-graphite">
+                          / {formatPoints(rows[0]?.sections.get(section.sectionId)?.max ?? 0)}
+                        </span>
+                      </th>,
+                    ])}
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((row, r) => (
+                    <GradebookRow
+                      key={row.student.studentId}
+                      row={row}
+                      rowIndex={r}
+                      sections={sections}
+                      base={base}
+                      focus={r === focusRow ? focusCol : -1}
+                      onFocusCell={(col) => setPos({ row: r, col })}
+                      onCellKey={onCellKey}
+                    />
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row" className="blask-gb-name">
+                      Średnia ogólna
+                    </th>
+                    {sections.flatMap((section) => [
+                      ...section.items.map((item, index) => (
+                        <td
+                          key={item.activityId}
+                          className={`blask-num ${index === 0 ? 'blask-gb-start' : ''}`}
+                        >
+                          {points(itemAverage(rows, item.activityId))}
+                        </td>
+                      )),
+                      <td key={`sum-${section.sectionId}`} className="blask-gb-sum blask-num">
+                        {points(
+                          averageOf(
+                            rows.map((row) => row.sections.get(section.sectionId)?.earned ?? 0),
+                          ),
+                        )}
+                      </td>,
+                    ])}
+                    <td className="blask-gb-total blask-num text-right">
+                      {points(stats.average)}
+                      <span className="block text-xs font-normal text-blask-graphite">
+                        {percent(
+                          stats.average === null ? null : percentOf(stats.average, courseMax),
+                        )}
+                      </span>
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
+
+          <p className="blask-gb-help">
+            <span className="blask-gb-key" data-state="pending">
+              do oceny
+            </span>{' '}
+            oddane, czeka na ocenę ·{' '}
+            <span className="blask-gb-key" data-state="missing">
+              brak
+            </span>{' '}
+            nie oddano, termin minął · <span aria-hidden="true" className="blask-gb-late-dot" />{' '}
+            oddane po terminie · <span className="blask-gb-key">–</span> jeszcze przed terminem
+          </p>
         </>
       )}
     </section>
@@ -616,8 +549,6 @@ function GradebookRow({
             state === 'graded'
               ? `${text} z ${formatPoints(item.maxPoints)} pkt`
               : CELL_SPOKEN[state]
-          const ratio =
-            state === 'graded' && item.maxPoints ? (entry!.points ?? 0) / item.maxPoints : 0
           return (
             <td key={item.activityId} className={index === 0 ? 'blask-gb-start' : undefined}>
               <Link
@@ -628,7 +559,6 @@ function GradebookRow({
                 data-hidden={item.hidden || undefined}
                 tabIndex={cell === focus ? 0 : -1}
                 aria-label={`${student.displayName}, ${item.title}: ${spoken}${entry?.late ? ', oddane po terminie' : ''}`}
-                style={{ '--ratio': ratio } as CSSProperties}
                 onFocus={() => onFocusCell(cell)}
                 onKeyDown={(event) => onCellKey(event, rowIndex, cell)}
                 className="blask-gb-cell"
@@ -644,23 +574,11 @@ function GradebookRow({
         </td>,
       ])}
       <td className="blask-gb-total">
-        <span className="flex items-baseline justify-end gap-2">
-          <span className="blask-num font-semibold text-blask-ink">
-            {formatPoints(totals.earned)}
-          </span>
-          <span className="blask-num text-xs text-blask-graphite">{percent(totals.percent)}</span>
+        <span className="blask-num font-semibold text-blask-ink">
+          {formatPoints(totals.earned)}
         </span>
-        <span
-          aria-hidden="true"
-          className="blask-gr-bar mt-1"
-          style={
-            {
-              '--blask-bar': `${totals.percent ?? 0}%`,
-              '--blask-bar-h': '3px',
-            } as CSSProperties
-          }
-        >
-          <span className="blask-gr-bar__fill" />
+        <span className="blask-num block text-xs text-blask-graphite">
+          {percent(totals.percent)}
         </span>
       </td>
     </tr>

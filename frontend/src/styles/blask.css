@@ -10,6 +10,7 @@
  *   avatars  the student avatar picker (the discs are inline SVG, components/blask/Avatar.tsx)
  *   landing, student, teacher, course, assignments, quiz, grades, kokpit, folders
  *   page-specific styles, one file per area
+ *   moodle   the Moodle look of the course pages: boxes, dates, summary tables
  * React components that render the kit live in src/components/blask, the shell in src/layout.
  */
 @import './blask/tokens.css';
@@ -27,3 +28,4 @@
 @import './blask/grades.css';
 @import './blask/kokpit.css';
 @import './blask/folders.css';
+@import './blask/moodle.css';

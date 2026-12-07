@@ -1,15 +1,15 @@
-import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
+import type { KeyboardEvent, ReactNode, PointerEvent as ReactPointerEvent } from 'react'
 import { Link } from 'react-router'
 import type { CourseActivity, CourseSection } from '../../api/course'
 import { ChevronIcon, EyeIcon, EyeOffIcon, PenIcon, PlusIcon } from '../../components/blask/icons'
-import { Button } from '../../components/blask/Button'
 import { formatSize } from './courseForm'
-import { meetingWhen } from './courseDates'
 import { GripIcon, TrashIcon } from './courseIcons'
-import { KindTile } from './CourseParts'
+import { KindIcon } from './CourseParts'
 import { activityHref } from './courseState'
+import { MoodleMenu } from './moodle/MoodleMenu'
 import { QuizRowStatus } from './quiz/QuizParts'
 import { AssignmentRowStatus } from './assignment/AssignmentStatus'
+import { planWhen } from './schedule'
 import { useDragReorder } from './useDragReorder'
 
 /** What a handle of a reorderable row needs (from useDragReorder). */
@@ -19,7 +19,7 @@ export interface HandleProps {
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
 }
 
-/** The teacher's actions on the course content, all handled by Przegląd. */
+/** The teacher's actions on the course content, all handled by the Kurs page. */
 export interface SectionActions {
   onEditSection: (section: CourseSection) => void
   onDeleteSection: (section: CourseSection) => void
@@ -35,29 +35,56 @@ export interface SectionActions {
   ) => void
 }
 
-/** The one line under a title: when a meeting is, a deadline, the file, the site, or the summary. */
-function detailOf(activity: CourseActivity): string | null {
+/** The file's extension as Moodle shows it beside the title: "PDF". */
+function extensionOf(activity: CourseActivity): string | null {
+  const name = activity.file?.name
+  if (name === undefined || !name.includes('.')) return null
+  return name.split('.').pop()!.toUpperCase()
+}
+
+/** The meta line under the description: size, when and where, the site, or the work's status. */
+function metaOf(activity: CourseActivity): ReactNode {
   switch (activity.kind) {
-    case 'meeting':
-      return activity.startsAt === null ? null : meetingWhen(activity.startsAt, activity.endsAt)
     case 'file':
-      return activity.file === null
-        ? null
-        : `${activity.file.name.split('.').pop()?.toUpperCase() ?? 'Plik'}, ${formatSize(activity.file.size)}`
+      return activity.file === null ? null : (
+        <p className="blask-mdl-act__meta">{formatSize(activity.file.size)}</p>
+      )
+    case 'meeting':
+      return activity.startsAt === null ? null : (
+        <p className="blask-mdl-act__meta">{planWhen(activity)}</p>
+      )
     case 'link':
       try {
-        return activity.url === null ? null : new URL(activity.url).hostname.replace(/^www\./, '')
+        return activity.url === null ? null : (
+          <p className="blask-mdl-act__meta">
+            {new URL(activity.url).hostname.replace(/^www\./, '')}
+          </p>
+        )
       } catch {
         return null
       }
     case 'assignment':
+      return (
+        <div className="blask-mdl-act__meta">
+          <AssignmentRowStatus activity={activity} />
+        </div>
+      )
     case 'quiz':
-      return activity.dueAt === null ? null : `Termin: ${meetingWhen(activity.dueAt, null)}`
+      return (
+        <div className="blask-mdl-act__meta">
+          <QuizRowStatus activity={activity} />
+        </div>
+      )
     case 'page':
       return null
   }
 }
 
+/**
+ * One activity as a Moodle row: the outline kind icon, the title link with its badge, a thin
+ * divider, the description and the meta line. Edit mode adds the drag handle and the ⋮ Edytuj
+ * menu (settings, hide or show, delete).
+ */
 function ActivityRow({
   activity,
   base,
@@ -72,7 +99,7 @@ function ActivityRow({
   activity: CourseActivity
   base: string
   editing: boolean
-  /** Edit mode without a filter: the row can be dragged and moved with the keys. */
+  /** Edit mode: the row can be dragged and moved with the keys. */
   handle: HandleProps | null
   position: number
   count: number
@@ -80,14 +107,15 @@ function ActivityRow({
   busy: boolean
   actions: SectionActions
 }) {
-  const detail = detailOf(activity)
-  const dated = (activity.kind === 'meeting' || activity.dueAt !== null) && detail !== null
+  const extension = activity.kind === 'file' ? extensionOf(activity) : null
+  const meta = metaOf(activity)
+  const hasBody = activity.summary !== '' || meta !== null
   return (
     <li
       data-row={activity.id}
       data-dragging={dragging || undefined}
       data-hidden={activity.hidden || undefined}
-      className="blask-act-row"
+      className="blask-mdl-act"
     >
       {handle !== null && (
         <button
@@ -100,78 +128,68 @@ function ActivityRow({
           <GripIcon />
         </button>
       )}
-      <KindTile kind={activity.kind} />
-      <div className="min-w-0">
-        <p className="leading-snug font-semibold text-pretty">
-          <Link to={activityHref(base, activity.id)} className="blask-act-link">
-            {activity.title}
-          </Link>
-        </p>
-        {(detail !== null || activity.summary !== '' || activity.hidden) && (
-          <p className="blask-act-meta mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-blask-graphite">
-            {detail !== null && (
-              <span className={`blask-num ${dated ? 'blask-act-due--inline' : ''}`}>{detail}</span>
-            )}
-            {activity.summary !== '' && (
-              <span className="line-clamp-2 max-w-[64ch]">{activity.summary}</span>
-            )}
+      <KindIcon kind={activity.kind} className="blask-mdl-act__icon" />
+      <div className="blask-mdl-act__main">
+        <div className="blask-mdl-act__head">
+          <p className="blask-mdl-act__title">
+            <Link to={activityHref(base, activity.id)} className="blask-mdl-act__link">
+              {activity.title}
+            </Link>
+            {extension !== null && <span className="blask-mdl-act__ext">{extension}</span>}
             {activity.hidden && (
-              <span className="blask-chip blask-chip-line min-h-6 px-2 text-xs">
+              <span className="blask-mdl-badge">
                 <EyeOffIcon className="size-3" />
-                Ukryte dla studentów
+                Ukryte przed studentami
               </span>
             )}
           </p>
-        )}
-      </div>
-      {dated && <span className="blask-act-due--col blask-num">{detail}</span>}
-      <div className="blask-act-status">
-        {!editing && activity.kind === 'assignment' && <AssignmentRowStatus activity={activity} />}
-        {!editing && activity.kind === 'quiz' && <QuizRowStatus activity={activity} />}
-        {editing && (
-          <span className="flex items-center">
-            <button
-              type="button"
-              aria-pressed={!activity.hidden}
-              aria-label={`${activity.hidden ? 'Pokaż' : 'Ukryj'} dla studentów: ${activity.title}`}
-              aria-disabled={busy || undefined}
-              onClick={() => {
-                if (!busy) actions.onToggleHidden(activity)
-              }}
-              className="blask-icon-btn size-9"
-            >
-              {activity.hidden ? <EyeOffIcon /> : <EyeIcon />}
-            </button>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              aria-label={`Edytuj: ${activity.title}`}
-              onClick={() => actions.onEditActivity(activity)}
-              className="blask-icon-btn size-9"
-            >
-              <PenIcon />
-            </button>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              aria-label={`Usuń: ${activity.title}`}
-              onClick={() => actions.onDeleteActivity(activity)}
-              className="blask-icon-btn size-9 hover:text-blask-raspberry"
-            >
-              <TrashIcon />
-            </button>
-          </span>
+          {editing && (
+            <MoodleMenu
+              label={`Edytuj: ${activity.title}`}
+              text="Edytuj"
+              items={[
+                {
+                  label: 'Edytuj ustawienia',
+                  icon: <PenIcon />,
+                  dialog: true,
+                  onSelect: () => actions.onEditActivity(activity),
+                },
+                {
+                  label: activity.hidden ? 'Pokaż studentom' : 'Ukryj przed studentami',
+                  icon: activity.hidden ? <EyeIcon /> : <EyeOffIcon />,
+                  onSelect: () => {
+                    if (!busy) actions.onToggleHidden(activity)
+                  },
+                },
+                {
+                  label: 'Usuń',
+                  icon: <TrashIcon />,
+                  dialog: true,
+                  danger: true,
+                  onSelect: () => actions.onDeleteActivity(activity),
+                },
+              ]}
+            />
+          )}
+        </div>
+        {hasBody && (
+          <div className="blask-mdl-act__body">
+            {activity.summary !== '' && <p className="blask-mdl-act__desc">{activity.summary}</p>}
+            {meta}
+          </div>
         )}
       </div>
     </li>
   )
 }
 
-/** A course section (from the lab): a calm collapsible panel with its activity rows. */
+/**
+ * A course section as Moodle draws it: a bordered card whose header is the round chevron and
+ * the title (h3, the disclosure button), the summary under it, then the activity rows. Edit mode
+ * adds the section's handle and ⋮ menu and "Dodaj aktywność lub zasób" at the bottom.
+ */
 export function SectionBlock({
   section,
-  rows,
-  filtered,
   base,
   editing,
   collapsed,
@@ -184,14 +202,11 @@ export function SectionBlock({
   actions,
 }: {
   section: CourseSection
-  /** The rows to show (filtered); the full list stays in `section.activities`. */
-  rows: CourseActivity[]
-  filtered: boolean
   base: string
   editing: boolean
   collapsed: boolean
   onToggle: () => void
-  /** The section's own handle in edit mode without a filter. */
+  /** The section's own handle in edit mode. */
   sectionHandle: HandleProps | null
   sectionPosition: number
   sectionCount: number
@@ -199,10 +214,10 @@ export function SectionBlock({
   busyIds: ReadonlySet<string>
   actions: SectionActions
 }) {
-  const canReorder = editing && !filtered
+  const rows = section.activities
   const { listRef, order, draggingId, handleProps } = useDragReorder<HTMLUListElement>({
     ids: rows.map((activity) => activity.id),
-    enabled: canReorder,
+    enabled: editing,
     onCommit: (order, movedId, to) => actions.onReorderActivities(section, order, movedId, to),
   })
   const byId = new Map(rows.map((activity) => [activity.id, activity]))
@@ -215,70 +230,67 @@ export function SectionBlock({
       data-row={section.id}
       data-dragging={dragging || undefined}
       aria-labelledby={`blask-sekcja-title-${section.id}`}
-      className="blask-section blask-panel"
+      className="blask-mdl-section"
     >
-      <div className="flex items-start gap-2 p-4 sm:px-6 sm:py-5">
+      <div className="blask-mdl-section__head">
         {sectionHandle !== null && (
           <button
             type="button"
             {...sectionHandle}
             aria-label={`Przesuń sekcję: ${section.title}, pozycja ${sectionPosition} z ${sectionCount}`}
             aria-describedby="blask-move-help"
-            className="blask-act-handle -ml-1"
+            className="blask-act-handle"
           >
             <GripIcon />
           </button>
         )}
-        <h2 id={`blask-sekcja-title-${section.id}`} className="min-w-0 flex-1">
+        <h3 id={`blask-sekcja-title-${section.id}`} className="blask-mdl-section__title">
           <button
             type="button"
             aria-expanded={!collapsed}
             aria-controls={bodyId}
             onClick={onToggle}
-            className="blask-section-toggle"
+            className="blask-mdl-section__toggle"
           >
-            <ChevronIcon className="blask-section-chevron" />
-            <span className="min-w-0 text-left">{section.title}</span>
+            <span aria-hidden="true" className="blask-mdl-chevron">
+              <ChevronIcon className="size-4" />
+            </span>
+            <span className="min-w-0">{section.title}</span>
           </button>
-        </h2>
+        </h3>
         {editing && (
-          <span className="flex flex-none items-center">
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              aria-label={`Edytuj sekcję: ${section.title}`}
-              onClick={() => actions.onEditSection(section)}
-              className="blask-icon-btn size-9"
-            >
-              <PenIcon />
-            </button>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              aria-label={`Usuń sekcję: ${section.title}`}
-              onClick={() => actions.onDeleteSection(section)}
-              className="blask-icon-btn size-9 hover:text-blask-raspberry"
-            >
-              <TrashIcon />
-            </button>
-          </span>
+          <MoodleMenu
+            label={`Edytuj sekcję: ${section.title}`}
+            text="Edytuj"
+            items={[
+              {
+                label: 'Edytuj sekcję',
+                icon: <PenIcon />,
+                dialog: true,
+                onSelect: () => actions.onEditSection(section),
+              },
+              {
+                label: 'Usuń sekcję',
+                icon: <TrashIcon />,
+                dialog: true,
+                danger: true,
+                onSelect: () => actions.onDeleteSection(section),
+              },
+            ]}
+          />
         )}
       </div>
-      <div id={bodyId} hidden={collapsed} className="px-4 pb-4 sm:px-6 sm:pb-5">
-        {section.summary !== '' && (
-          <p className="-mt-1 mb-3 max-w-[70ch] text-[0.9375rem] leading-relaxed whitespace-pre-line text-blask-graphite sm:pl-7">
-            {section.summary}
-          </p>
-        )}
+      <div id={bodyId} hidden={collapsed} className="blask-mdl-section__body">
+        {section.summary !== '' && <p className="blask-mdl-section__summary">{section.summary}</p>}
         {ordered.length > 0 ? (
-          <ul ref={listRef} data-editing={editing || undefined} className="blask-act-list relative">
+          <ul ref={listRef} data-editing={editing || undefined} className="blask-mdl-acts">
             {ordered.map((activity, index) => (
               <ActivityRow
                 key={activity.id}
                 activity={activity}
                 base={base}
                 editing={editing}
-                handle={canReorder ? handleProps(activity.id) : null}
+                handle={editing ? handleProps(activity.id) : null}
                 position={index + 1}
                 count={ordered.length}
                 dragging={draggingId === activity.id}
@@ -288,23 +300,22 @@ export function SectionBlock({
             ))}
           </ul>
         ) : (
-          <p className="rounded-[14px] border border-dashed border-blask-peri px-4 py-5 text-center text-sm text-blask-graphite">
+          <p className="blask-mdl-section__empty">
             {editing
               ? 'Sekcja jest pusta. Dodaj pierwszą aktywność.'
               : 'W tej sekcji nie ma jeszcze aktywności.'}
           </p>
         )}
         {editing && (
-          <Button
-            variant="quiet"
-            size="sm"
+          <button
+            type="button"
             aria-haspopup="dialog"
-            className="mt-3"
+            className="blask-mdl-add"
             onClick={() => actions.onAddActivity(section)}
           >
-            <PlusIcon className="size-3.5" />
-            Dodaj aktywność
-          </Button>
+            <PlusIcon className="size-4" />
+            Dodaj aktywność lub zasób
+          </button>
         )}
       </div>
     </section>

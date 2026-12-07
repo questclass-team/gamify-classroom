@@ -272,15 +272,17 @@ export function validateQuizDraft(draft: QuizDraft, withQuestions: boolean): Qui
   }
 }
 
+/** Moodle's "Metoda oceniania". */
 export const GRADING_LABEL: Record<QuizGrading, string> = {
-  best: 'Liczy się najlepsze podejście',
-  last: 'Liczy się ostatnie podejście',
+  best: 'Najwyższa ocena',
+  last: 'Ostatnia próba',
 }
 
+/** When a student may open the review of a submitted attempt. */
 export const REVEAL_LABEL: Record<QuizReveal, string> = {
-  immediately: 'Od razu po oddaniu',
+  immediately: 'Od razu po przesłaniu próby',
   afterClose: 'Po zamknięciu testu',
-  never: 'Tylko wynik, bez odpowiedzi',
+  never: 'Nigdy (tylko ocena)',
 }
 
 export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {

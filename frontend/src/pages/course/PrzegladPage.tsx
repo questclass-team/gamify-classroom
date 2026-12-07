@@ -1,5 +1,5 @@
-import { useEffect, useState, type CSSProperties } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import {
   deleteActivity,
   deleteSection,
@@ -13,14 +13,14 @@ import {
 import { apiErrorMessage } from '../../api/errorMessage'
 import { BlaskConfirmDialog } from '../../components/blask/BlaskConfirmDialog'
 import { Button } from '../../components/blask/Button'
-import { groupTone } from '../../components/blask/groupTone'
-import { CloseIcon, PlusIcon, SearchIcon } from '../../components/blask/icons'
+import { PlusIcon } from '../../components/blask/icons'
 import { EmptyState } from '../../components/blask/States'
 import { plural } from '../../format'
 import { useShell } from '../../layout/shellContext'
 import { useScrollTo } from '../../lib/lenis'
-import { ChevronsIcon, EditModeIcon, SettingsIcon } from './courseIcons'
-import { KIND_FILTERS } from './courseKinds'
+import { BannerPicker } from './banner/BannerPicker'
+import { CalendarIcon, ChevronsIcon, ForumIcon, ImageIcon, SettingsIcon } from './courseIcons'
+import { meetingWhen, rangeLabel } from './courseDates'
 import { CourseGate } from './CourseParts'
 import {
   activityHref,
@@ -33,7 +33,9 @@ import {
   useCourseOutlet,
   type CourseOutlet,
 } from './courseState'
-import { Announcements, UpcomingCard } from './PrzegladCards'
+import { toggled, useStoredSet } from './moodle/drawerState'
+import { FrameActions, MoodleDates } from './moodle/MoodleParts'
+import { MoodleMenu } from './moodle/MoodleMenu'
 import {
   ActivityDialog,
   CourseDetailsDialog,
@@ -43,23 +45,20 @@ import {
 import { SectionBlock, type SectionActions } from './PrzegladSections'
 import { useDragReorder } from './useDragReorder'
 
-/** `/teacher/groups/:groupId` and `/student/groups/:groupId` (index): the course overview. */
+/** `/teacher/groups/:groupId` and `/student/groups/:groupId` (index): the course page (Kurs). */
 export function PrzegladPage() {
   const outlet = useCourseOutlet()
   return (
-    <CourseGate outlet={outlet} label="Ładowanie przeglądu kursu…">
+    <CourseGate outlet={outlet} label="Ładowanie kursu…">
       {(course) => <Przeglad course={course} outlet={outlet} />}
     </CourseGate>
   )
 }
 
-function normalize(text: string) {
-  return text.toLocaleLowerCase('pl-PL')
-}
-
 type Dialogs =
   | { kind: 'none' }
   | { kind: 'details' }
+  | { kind: 'banner' }
   | { kind: 'section'; section: CourseSection | null }
   | { kind: 'activity'; target: ActivityTarget }
 
@@ -67,18 +66,17 @@ type Removal =
   { kind: 'section'; section: CourseSection } | { kind: 'activity'; activity: CourseActivity }
 
 /**
- * Przegląd (ported from the lab): announcements and the next meetings beside the course as calm
- * collapsible sections, with filters by kind and search. The teacher gets Tryb edycji: course
- * details, sections and activities (add, edit, delete, hide, move to another section, reorder by
- * drag or with the keys on the handle).
+ * Kurs, Moodle's course page: first Informacje o kursie (the about text, code, term and breaks,
+ * Ogłoszenia and Harmonogram), then every section as a collapsible card of activity rows; the
+ * folded sections are remembered per group. The teacher's Tryb edycji (top right of the card)
+ * adds the ⋮ Edytuj menus, the drag handles (reorder by drag or with the keys on the handle),
+ * "Dodaj aktywność lub zasób", "Dodaj sekcję", the course details and the banner.
  */
 function Przeglad({ course, outlet }: { course: Course; outlet: CourseOutlet }) {
   const { notify } = useShell()
   const navigate = useNavigate()
   const { update, base, groupId } = outlet
-  const [filter, setFilter] = useState('all')
-  const [query, setQuery] = useState('')
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set())
+  const [collapsed, setCollapsed] = useStoredSet(`qc-mdl-course-collapsed:${groupId}`)
   const [editing, setEditing] = useState(false)
   const [dialog, setDialog] = useState<{ open: boolean; key: number; value: Dialogs }>({
     open: false,
@@ -93,32 +91,18 @@ function Przeglad({ course, outlet }: { course: Course; outlet: CourseOutlet }) 
   const { hash } = useLocation()
   const scrollTo = useScrollTo()
 
-  // "#sekcja-<id>" (the activity page's path back): go to that section once it is drawn.
+  // "#sekcja-<id>" (the course index, an activity's breadcrumb): open that section and go to it.
   useEffect(() => {
     if (!hash.startsWith('#sekcja-')) return
+    const id = hash.slice('#sekcja-'.length)
+    setCollapsed((ids) => (ids.has(id) ? toggled(ids, id) : ids))
     const frame = requestAnimationFrame(() => {
-      const target = document.getElementById(`blask-sekcja-${hash.slice('#sekcja-'.length)}`)
+      const target = document.getElementById(`blask-sekcja-${id}`)
       if (target !== null) scrollTo(target, -96)
     })
     return () => cancelAnimationFrame(frame)
-  }, [hash, scrollTo])
+  }, [hash, scrollTo, setCollapsed])
 
-  const q = normalize(query.trim())
-  const kinds = KIND_FILTERS.find((item) => item.id === filter)?.kinds ?? null
-  const filtered = filter !== 'all' || q !== ''
-  const matches = (activity: CourseActivity) =>
-    (kinds === null || kinds.includes(activity.kind)) &&
-    (q === '' || normalize(`${activity.title} ${activity.summary}`).includes(q))
-  const all = course.sections.flatMap((section) => section.activities)
-  const counts = new Map(
-    KIND_FILTERS.map((item) => [
-      item.id,
-      all.filter((activity) => item.kinds === null || item.kinds.includes(activity.kind)).length,
-    ]),
-  )
-  const shown = course.sections
-    .map((section) => ({ section, rows: section.activities.filter(matches) }))
-    .filter(({ rows }) => !filtered || rows.length > 0)
   const allCollapsed =
     course.sections.length > 0 && course.sections.every((section) => collapsed.has(section.id))
 
@@ -149,8 +133,8 @@ function Przeglad({ course, outlet }: { course: Course; outlet: CourseOutlet }) 
     draggingId: draggingSection,
     handleProps: sectionHandleProps,
   } = useDragReorder<HTMLDivElement>({
-    ids: shown.map(({ section }) => section.id),
-    enabled: edit && !filtered,
+    ids: course.sections.map((section) => section.id),
+    enabled: edit,
     onCommit: (order, movedId, to) => {
       const before = course.sections.map((section) => section.id)
       const moved = course.sections.find((section) => section.id === movedId)
@@ -230,147 +214,61 @@ function Przeglad({ course, outlet }: { course: Course; outlet: CourseOutlet }) 
     }
   }
 
-  const toggle = (id: string) =>
-    setCollapsed((current) => {
-      const next = new Set(current)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-
-  const byId = new Map(shown.map((item) => [item.section.id, item]))
+  const byId = new Map(course.sections.map((section) => [section.id, section]))
   const orderedSections = sectionIds.flatMap((id) => byId.get(id) ?? [])
   const removalCount = removal?.kind === 'section' ? removal.section.activities.length : 0
 
   return (
-    <div
-      className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)] 2xl:gap-8"
-      style={{ '--blask-tone': groupTone(groupId).mid } as CSSProperties}
-    >
+    <>
+      {course.canEdit && (
+        <FrameActions>
+          <button
+            type="button"
+            aria-pressed={editing}
+            onClick={() => {
+              setEditing((value) => !value)
+              notify(editing ? 'Tryb edycji wyłączony.' : 'Tryb edycji włączony.')
+            }}
+            className="blask-edit-toggle"
+          >
+            Tryb edycji
+            <span aria-hidden="true" className="blask-edit-toggle__track">
+              <span className="blask-edit-toggle__knob" />
+            </span>
+          </button>
+        </FrameActions>
+      )}
+
       <p id="blask-move-help" className="sr-only">
         Przeciągnij uchwyt albo użyj strzałek w górę i w dół, Home i End, aby zmienić kolejność.
       </p>
+      <h2 className="sr-only">Zawartość kursu</h2>
 
-      <div className="grid items-start gap-5 md:grid-cols-2 xl:col-start-2 xl:row-start-1 xl:grid-cols-[minmax(0,1fr)]">
-        <Announcements course={course} update={update} />
-        <UpcomingCard course={course} base={base} />
-      </div>
-
-      <div className="grid min-w-0 gap-6 xl:col-start-1 xl:row-start-1">
-        <div className="grid gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="blask-display text-[1.5rem] leading-tight tracking-[-0.02em]">
-              Zawartość kursu
-            </h2>
-            <div className="flex flex-wrap items-center gap-2">
-              {course.sections.length > 0 && (
-                <Button
-                  variant="quiet"
-                  size="sm"
-                  onClick={() =>
-                    setCollapsed(
-                      allCollapsed
-                        ? new Set()
-                        : new Set(course.sections.map((section) => section.id)),
-                    )
-                  }
-                >
-                  <ChevronsIcon open={!allCollapsed} />
-                  {allCollapsed ? 'Rozwiń wszystko' : 'Zwiń wszystko'}
-                </Button>
-              )}
-              {course.canEdit && (
-                <button
-                  type="button"
-                  aria-pressed={editing}
-                  onClick={() => {
-                    setEditing((value) => !value)
-                    notify(editing ? 'Tryb edycji wyłączony.' : 'Tryb edycji włączony.')
-                  }}
-                  className="blask-edit-toggle"
-                >
-                  <EditModeIcon />
-                  Tryb edycji
-                  <span aria-hidden="true" className="blask-edit-toggle__track">
-                    <span className="blask-edit-toggle__knob" />
-                  </span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {all.length > 0 && (
-            <div className="flex flex-wrap items-center gap-3">
-              <div
-                role="radiogroup"
-                aria-label="Rodzaj aktywności"
-                className="flex flex-wrap gap-1.5"
-              >
-                {KIND_FILTERS.filter(
-                  (item) => (counts.get(item.id) ?? 0) > 0 || item.id === filter,
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={filter === item.id}
-                    onClick={() => setFilter(item.id)}
-                    className="blask-pill"
-                  >
-                    {item.label}
-                    <span className="blask-num text-[0.8125rem] opacity-75">
-                      {counts.get(item.id)}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <div className="relative min-w-[min(100%,15rem)] flex-1 sm:max-w-xs">
-                <label htmlFor="blask-przeglad-search" className="sr-only">
-                  Szukaj w zawartości kursu
-                </label>
-                <SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-blask-graphite" />
-                <input
-                  id="blask-przeglad-search"
-                  type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Szukaj aktywności"
-                  autoComplete="off"
-                  className="blask-input h-10 rounded-full pr-10 pl-10 text-[0.9375rem] [&::-webkit-search-cancel-button]:hidden"
-                />
-                {query !== '' && (
-                  <button
-                    type="button"
-                    aria-label="Wyczyść wyszukiwanie"
-                    onClick={() => setQuery('')}
-                    className="blask-icon-btn absolute top-1/2 right-1.5 size-7 -translate-y-1/2"
-                  >
-                    <CloseIcon />
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {edit && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-blask-mist px-4 py-3 text-sm shadow-[inset_0_0_0_1px_var(--color-blask-haze)]">
-              <p className="max-w-[62ch] text-blask-ink">
-                {filtered
-                  ? 'Kolejność zmienisz bez filtra i wyszukiwania. Ukrywanie, edycja i dodawanie działają zawsze.'
-                  : 'Przeciągnij uchwyt, aby zmienić kolejność. Oko ukrywa aktywność przed studentami. Zmiany zapisują się od razu.'}
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                aria-haspopup="dialog"
-                onClick={() => open({ kind: 'details' })}
-              >
-                <SettingsIcon />
-                Szczegóły kursu
-              </Button>
-            </div>
-          )}
+      {course.sections.length > 0 && (
+        <div className="blask-mdl-course-bar">
+          <button
+            type="button"
+            className="blask-mdl-textbtn"
+            onClick={() =>
+              setCollapsed(() =>
+                allCollapsed ? new Set() : new Set(course.sections.map((section) => section.id)),
+              )
+            }
+          >
+            <ChevronsIcon open={!allCollapsed} />
+            {allCollapsed ? 'Rozwiń wszystko' : 'Zwiń wszystko'}
+          </button>
         </div>
+      )}
+
+      <div className="blask-mdl-sections">
+        <CourseInfo
+          course={course}
+          base={base}
+          editing={edit}
+          onDetails={() => open({ kind: 'details' })}
+          onBanner={() => open({ kind: 'banner' })}
+        />
 
         {course.sections.length === 0 ? (
           <EmptyState
@@ -397,35 +295,17 @@ function Przeglad({ course, outlet }: { course: Course; outlet: CourseOutlet }) 
                 : 'Prowadzący nie dodał jeszcze materiałów. Gdy to zrobi, zobaczysz je tutaj.'}
             </p>
           </EmptyState>
-        ) : shown.length === 0 ? (
-          <div className="rounded-[20px] border border-dashed border-blask-peri px-6 py-10 text-center">
-            <p className="font-semibold">Nic tu nie pasuje.</p>
-            <p className="mt-1 text-blask-graphite">Zmień rodzaj albo wyszukiwaną frazę.</p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-4"
-              onClick={() => {
-                setFilter('all')
-                setQuery('')
-              }}
-            >
-              Pokaż wszystko
-            </Button>
-          </div>
         ) : (
-          <div ref={sectionListRef} className="relative grid gap-4">
-            {orderedSections.map(({ section, rows }, index) => (
+          <div ref={sectionListRef} className="blask-mdl-sections">
+            {orderedSections.map((section, index) => (
               <SectionBlock
                 key={section.id}
                 section={section}
-                rows={rows}
-                filtered={filtered}
                 base={base}
                 editing={edit}
-                collapsed={!filtered && collapsed.has(section.id)}
-                onToggle={() => toggle(section.id)}
-                sectionHandle={edit && !filtered ? sectionHandleProps(section.id) : null}
+                collapsed={collapsed.has(section.id)}
+                onToggle={() => setCollapsed((ids) => toggled(ids, section.id))}
+                sectionHandle={edit ? sectionHandleProps(section.id) : null}
                 sectionPosition={index + 1}
                 sectionCount={orderedSections.length}
                 dragging={draggingSection === section.id}
@@ -441,9 +321,9 @@ function Przeglad({ course, outlet }: { course: Course; outlet: CourseOutlet }) 
             type="button"
             aria-haspopup="dialog"
             onClick={() => open({ kind: 'section', section: null })}
-            className="blask-add-section"
+            className="blask-mdl-add blask-mdl-add--section"
           >
-            <PlusIcon />
+            <PlusIcon className="size-4" />
             Dodaj sekcję
           </button>
         )}
@@ -460,6 +340,20 @@ function Przeglad({ course, outlet }: { course: Course; outlet: CourseOutlet }) 
               onSaved={(saved) => {
                 update(() => saved)
                 notify('Zapisano szczegóły kursu.')
+              }}
+            />
+          )}
+          {dialog.value.kind === 'banner' && (
+            <BannerPicker
+              key={dialog.key}
+              open={dialog.open}
+              groupId={groupId}
+              name={course.name}
+              banner={course.banner}
+              onClose={close}
+              onSaved={(saved) => {
+                update((current) => ({ ...current, banner: saved }))
+                notify(saved === null ? 'Usunięto baner kursu.' : 'Zapisano baner kursu.')
               }}
             />
           )}
@@ -526,6 +420,124 @@ function Przeglad({ course, outlet }: { course: Course; outlet: CourseOutlet }) 
           </BlaskConfirmDialog>
         </>
       )}
-    </div>
+    </>
+  )
+}
+
+/**
+ * The first section, Moodle's "Informacje organizacyjne": the about text, the code, the term and
+ * its breaks, and the course's own pages (Ogłoszenia with the newest title, Harmonogram). Not
+ * collapsible; in edit mode its ⋮ menu opens the course details and the banner.
+ */
+function CourseInfo({
+  course,
+  base,
+  editing,
+  onDetails,
+  onBanner,
+}: {
+  course: Course
+  base: string
+  editing: boolean
+  onDetails: () => void
+  onBanner: () => void
+}) {
+  const newest = course.announcements[0]
+  const facts = [
+    ...(course.code !== '' ? [{ label: 'Kod kursu', value: course.code }] : []),
+    ...(course.startsOn !== null && course.endsOn !== null
+      ? [{ label: 'Semestr', value: rangeLabel(course.startsOn, course.endsOn) }]
+      : []),
+    ...(course.breaks.length > 0
+      ? [
+          {
+            label: course.breaks.length === 1 ? 'Przerwa' : 'Przerwy',
+            value: course.breaks
+              .map(
+                (item) => `${item.label || 'Przerwa'} (${rangeLabel(item.startsOn, item.endsOn)})`,
+              )
+              .join(', '),
+          },
+        ]
+      : []),
+  ]
+  return (
+    <section aria-labelledby="blask-mdl-info-title" className="blask-mdl-section">
+      <div className="blask-mdl-section__head">
+        <h3
+          id="blask-mdl-info-title"
+          className="blask-mdl-section__title blask-mdl-section__title--fixed"
+        >
+          Informacje o kursie
+        </h3>
+        {editing && (
+          <MoodleMenu
+            label="Edytuj informacje o kursie"
+            text="Edytuj"
+            items={[
+              {
+                label: 'Szczegóły kursu',
+                icon: <SettingsIcon />,
+                dialog: true,
+                onSelect: onDetails,
+              },
+              { label: 'Zmień baner', icon: <ImageIcon />, dialog: true, onSelect: onBanner },
+            ]}
+          />
+        )}
+      </div>
+      <div className="blask-mdl-section__body">
+        {course.about !== '' && <p className="blask-mdl-info__about">{course.about}</p>}
+        {facts.length > 0 && <MoodleDates items={facts} />}
+        {course.about === '' && facts.length === 0 && course.canEdit && (
+          <p className="blask-mdl-section__summary">
+            Opis kursu, kod i daty semestru dodasz w Trybie edycji (Edytuj, Szczegóły kursu).
+          </p>
+        )}
+        <ul className="blask-mdl-acts">
+          <li className="blask-mdl-act">
+            <span aria-hidden="true" className="blask-mdl-kind blask-mdl-act__icon">
+              <ForumIcon className="size-full" />
+            </span>
+            <div className="blask-mdl-act__main">
+              <p className="blask-mdl-act__title">
+                <Link to={`${base}/ogloszenia`} className="blask-mdl-act__link">
+                  Ogłoszenia
+                </Link>
+              </p>
+              <div className="blask-mdl-act__body">
+                <p className="blask-mdl-act__desc">
+                  {newest === undefined ? (
+                    '(Nie zamieszczono jeszcze żadnych ogłoszeń.)'
+                  ) : (
+                    <>
+                      Najnowsze: „{newest.title}”,{' '}
+                      <span className="blask-num">{meetingWhen(newest.createdAt, null)}</span>
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+          </li>
+          <li className="blask-mdl-act">
+            <span aria-hidden="true" className="blask-mdl-kind blask-mdl-act__icon">
+              <CalendarIcon className="size-full" />
+            </span>
+            <div className="blask-mdl-act__main">
+              <p className="blask-mdl-act__title">
+                <Link to={`${base}/harmonogram`} className="blask-mdl-act__link">
+                  Harmonogram
+                </Link>
+              </p>
+              <div className="blask-mdl-act__body">
+                <p className="blask-mdl-act__desc">
+                  Tygodnie semestru ze spotkaniami, terminami i przerwami.
+                </p>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
   )
 }

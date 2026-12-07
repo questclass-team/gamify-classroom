@@ -4,12 +4,14 @@ import { checkActivity } from '../courseForm'
 import {
   checkGrade,
   checkSubmission,
+  gradeText,
   parsePoints,
   rewardDelta,
+  rowDate,
   submissionStatus,
   submitWindow,
   tally,
-  timeLeft,
+  timeRemaining,
 } from './assignmentRules'
 
 const DUE = '2026-12-11T22:59:00Z'
@@ -59,16 +61,38 @@ describe('submitWindow', () => {
   })
 })
 
-describe('timeLeft', () => {
-  it('says minutes, hours and days and marks the last day as soon', () => {
-    expect(timeLeft(DUE, due - 30 * 60_000)).toMatchObject({ text: 'jeszcze 30 min', soon: true })
-    expect(timeLeft(DUE, due - 5 * 3_600_000)).toMatchObject({ text: 'jeszcze 5 h', soon: true })
-    expect(timeLeft(DUE, due - 2 * 86_400_000)).toMatchObject({
-      text: 'jeszcze 2 dni',
-      soon: false,
+describe('timeRemaining', () => {
+  const hour = 3_600_000
+
+  it('says the time left in its two largest units', () => {
+    expect(timeRemaining(DUE, null, due - 30 * 60_000).text).toBe('30 min')
+    expect(timeRemaining(DUE, null, due - (5 * hour + 10 * 60_000)).text).toBe('5 godz. 10 min')
+    expect(timeRemaining(DUE, null, due - 51 * hour).text).toBe('2 dni 3 godz.')
+    expect(timeRemaining(DUE, null, due - 24 * hour).text).toBe('1 dzień')
+  })
+
+  it('tells how early or late the work came, and how long ago the deadline passed', () => {
+    const early = new Date(due - 5 * hour).toISOString()
+    const late = new Date(due + 26 * hour).toISOString()
+    expect(timeRemaining(DUE, early, due + 99 * hour)).toEqual({
+      text: 'Zadanie oddane 5 godz. przed terminem',
+      late: false,
     })
-    expect(timeLeft(DUE, due - 86_400_000)).toMatchObject({ text: 'jeszcze 1 dzień' })
-    expect(timeLeft(DUE, due + 1)).toMatchObject({ text: 'po terminie', past: true })
+    expect(timeRemaining(DUE, late, due + 99 * hour)).toEqual({
+      text: 'Zadanie oddane 1 dzień 2 godz. po terminie',
+      late: true,
+    })
+    expect(timeRemaining(DUE, null, due + 24 * hour)).toEqual({
+      text: 'Termin minął 1 dzień temu',
+      late: true,
+    })
+  })
+})
+
+describe('Moodle formats', () => {
+  it('prints grades with two decimals and the row date with a short weekday', () => {
+    expect(gradeText(8, 10)).toBe('8,00 / 10,00')
+    expect(rowDate(new Date(2026, 10, 27, 23, 59).toISOString())).toBe('pt, 27 lis 2026, 23:59')
   })
 })
 

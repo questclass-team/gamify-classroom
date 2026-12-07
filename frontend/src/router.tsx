@@ -25,6 +25,9 @@ const przeglad = async () => ({
 const harmonogram = async () => ({
   Component: (await import('./pages/course/HarmonogramPage')).HarmonogramPage,
 })
+const announcements = async () => ({
+  Component: (await import('./pages/course/moodle/AnnouncementsPage')).AnnouncementsPage,
+})
 const activity = async () => ({
   Component: (await import('./pages/course/ActivityPage')).ActivityPage,
 })
@@ -71,6 +74,7 @@ export const router = createBrowserRouter([
                 children: [
                   { index: true, lazy: przeglad },
                   { path: 'harmonogram', lazy: harmonogram },
+                  { path: 'ogloszenia', lazy: announcements },
                   { path: 'studenci', element: <GroupStudentsPage /> },
                   { path: 'aktywnosc/:activityId', lazy: activity },
                   { path: 'config', element: <GroupConfigPage /> },
@@ -97,6 +101,7 @@ export const router = createBrowserRouter([
                 children: [
                   { index: true, lazy: przeglad },
                   { path: 'harmonogram', lazy: harmonogram },
+                  { path: 'ogloszenia', lazy: announcements },
                   { path: 'stan', element: <MyStatePage /> },
                   { path: 'aktywnosc/:activityId', lazy: activity },
                   { path: 'ranking', element: <RankingPage /> },

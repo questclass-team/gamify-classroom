@@ -1,0 +1,1310 @@
+/*
+ * The Moodle look of the course pages (SCRUM-41): the layout students know from lms.amu.edu.pl
+ * (course index drawer, blocks drawer, the blurred banner behind one white page card, underline
+ * tabs, section cards with activity rows, the forum, plain boxes and summary tables), drawn with
+ * the Blask tokens so light and dark both follow. The building blocks are in
+ * pages/course/moodle (MoodleParts.tsx, MoodleFrame.tsx); every class is prefixed blask-mdl-.
+ */
+@layer components {
+  /* A plain box: the dates of a quiz, the instructions; info is Moodle's light blue notice. */
+  .blask-mdl-box {
+    border: 1px solid var(--blask-divider);
+    border-radius: 0.5rem;
+    background: var(--color-blask-paper);
+    padding: 1rem 1.25rem;
+    color: var(--color-blask-ink);
+  }
+
+  .blask-mdl-box--info {
+    border-color: var(--color-blask-haze);
+    background: var(--color-blask-mist);
+  }
+
+  .blask-mdl-box--feedback {
+    border-color: var(--color-blask-peri);
+    background: var(--color-blask-peri-soft);
+  }
+
+  /* "Otwarto: …" lines: bold label, plain value, one per line. */
+  .blask-mdl-dates {
+    display: grid;
+    gap: 0.125rem;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .blask-mdl-dates dt {
+    display: inline;
+    font-weight: 700;
+  }
+
+  .blask-mdl-dates dd {
+    display: inline;
+    margin: 0;
+  }
+
+  /* A section heading inside the page card ("Twoje odpowiedzi"). */
+  .blask-mdl-h2 {
+    font-family: var(--font-blask-ui);
+    font-size: clamp(1.375rem, 2.4vw, 1.75rem);
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--color-blask-ink);
+  }
+
+  /* Summary table: right-aligned bold labels on a grey column, values beside them. */
+  .blask-mdl-summary {
+    overflow: hidden;
+    border: 1px solid var(--blask-panel-border);
+    border-radius: 0.375rem;
+    background: var(--blask-panel);
+  }
+
+  .blask-mdl-summary__caption {
+    border-bottom: 1px solid var(--blask-panel-border);
+    background: var(--color-blask-paper);
+    padding: 0.75rem 1rem;
+    font-size: 1.375rem;
+    font-weight: 500;
+    color: var(--color-blask-ink);
+  }
+
+  .blask-mdl-summary table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+  }
+
+  .blask-mdl-summary th,
+  .blask-mdl-summary td {
+    border-top: 1px solid var(--blask-divider);
+    padding: 0.375rem 0.75rem;
+    vertical-align: top;
+    text-align: left;
+  }
+
+  .blask-mdl-summary tr:first-child th,
+  .blask-mdl-summary tr:first-child td {
+    border-top: 0;
+  }
+
+  .blask-mdl-summary th {
+    width: 1%;
+    white-space: nowrap;
+    background: var(--color-blask-paper);
+    text-align: right;
+    font-weight: 700;
+  }
+
+  .blask-mdl-summary__footer {
+    border-top: 1px solid var(--blask-panel-border);
+    padding: 0.625rem 1rem;
+  }
+
+  /* Moodle's links: cobalt, underlined on hover only. */
+  .blask-mdl-link {
+    color: var(--color-blask-cobalt);
+    text-decoration: none;
+  }
+
+  .blask-mdl-link:hover {
+    text-decoration: underline;
+  }
+
+  @media (max-width: 30rem) {
+    .blask-mdl-summary th {
+      white-space: normal;
+    }
+  }
+}
+
+/*
+ * The group pages take the whole width under the header, so the drawers sit at the screen's
+ * edges. Unlayered on purpose: it must beat the shell's spacing utilities on <main>.
+ */
+main#main:has(> .blask-mdl-shell) {
+  max-width: none;
+  padding: 0;
+  gap: 0;
+}
+
+@layer components {
+  /* ---- Frame: drawers, backdrop, page card --------------------------------------------------- */
+
+  .blask-mdl-shell {
+    --mdl-index-w: 18rem;
+    --mdl-blocks-w: 20rem;
+    --mdl-pad: 1.5rem;
+    /* No stacking context of its own, so the drawers covering a phone's page rise above the
+       sticky header; the backdrop sits at z 0 under the card column (z 1). */
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    min-height: calc(100dvh - var(--blask-head-h));
+    overflow-x: clip;
+    font-family: var(--font-blask-ui);
+  }
+
+  /* The banner behind the card, enlarged and strongly blurred, under a veil of the page tone. */
+  .blask-mdl-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .blask-mdl-backdrop img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(24px) saturate(1.1);
+    transform: scale(1.12);
+  }
+
+  .blask-mdl-backdrop::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: color-mix(in oklab, var(--blask-page) 52%, transparent);
+  }
+
+  [data-theme='dark'] .blask-mdl-backdrop::after {
+    background: color-mix(in oklab, var(--blask-page) 66%, transparent);
+  }
+
+  /* A drawer: from 64rem a sticky column under the header with its own scroll. */
+  .blask-mdl-drawer {
+    position: sticky;
+    top: var(--blask-head-h);
+    z-index: 10;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: var(--mdl-index-w);
+    height: calc(100dvh - var(--blask-head-h));
+    background: var(--color-blask-paper);
+    color: var(--color-blask-ink);
+    visibility: hidden;
+    transition:
+      margin 420ms var(--blask-ease),
+      visibility 0s linear 420ms;
+  }
+
+  .blask-mdl-drawer[data-side='start'] {
+    margin-inline-start: calc(-1 * var(--mdl-index-w));
+    border-right: 1px solid var(--blask-panel-border);
+  }
+
+  .blask-mdl-drawer[data-side='end'] {
+    width: var(--mdl-blocks-w);
+    margin-inline-end: calc(-1 * var(--mdl-blocks-w));
+    border-left: 1px solid var(--blask-panel-border);
+  }
+
+  .blask-mdl-drawer[data-open] {
+    margin-inline: 0;
+    visibility: visible;
+    transition:
+      margin 420ms var(--blask-ease),
+      visibility 0s;
+  }
+
+  .blask-mdl-drawer__bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.75rem 0.75rem 0.5rem;
+  }
+
+  .blask-mdl-drawer[data-side='end'] .blask-mdl-drawer__bar {
+    justify-content: flex-end;
+  }
+
+  .blask-mdl-drawer__body {
+    flex: 1;
+    min-height: 0;
+    padding: 0 0.75rem 1.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--color-blask-peri) transparent;
+    scrollbar-width: thin;
+  }
+
+  .blask-mdl-icon-btn {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.375rem;
+    color: var(--color-blask-ink);
+    cursor: pointer;
+    transition: background-color 160ms ease-out;
+  }
+
+  .blask-mdl-icon-btn:hover {
+    background: var(--color-blask-mist);
+  }
+
+  .blask-mdl-center {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-width: 0;
+    padding: 1.5rem 4rem 4rem;
+  }
+
+  /* The page card. */
+  .blask-mdl-page {
+    width: 100%;
+    max-width: 54rem;
+    margin-inline: auto;
+    padding: var(--mdl-pad);
+    border: 1px solid var(--blask-panel-border);
+    border-radius: 0.5rem;
+    background: var(--blask-panel);
+    color: var(--color-blask-ink);
+    box-shadow:
+      0 1px 2px rgb(14 16 32 / 0.06),
+      0 14px 36px -20px rgb(14 16 32 / 0.28);
+    font-family: var(--font-blask-ui);
+  }
+
+  .blask-mdl-page[data-wide] {
+    max-width: 80rem;
+  }
+
+  .blask-mdl-page:focus {
+    outline: none;
+  }
+
+  .blask-mdl-solo .blask-mdl-page {
+    --mdl-pad: 1.5rem;
+  }
+
+  /* The round edge buttons that open a closed drawer. */
+  .blask-mdl-edges {
+    display: contents;
+  }
+
+  .blask-mdl-edge {
+    position: fixed;
+    top: calc(var(--blask-head-h) + 1rem);
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--blask-panel-border);
+    border-radius: 999px;
+    background: var(--blask-panel);
+    color: var(--color-blask-ink);
+    box-shadow: var(--blask-shadow-panel);
+    cursor: pointer;
+    transition: background-color 160ms ease-out;
+  }
+
+  .blask-mdl-edge:hover {
+    background: var(--color-blask-mist);
+  }
+
+  .blask-mdl-edge--start {
+    left: 0.75rem;
+  }
+
+  .blask-mdl-edge--end {
+    right: 0.75rem;
+  }
+
+  .blask-mdl-edge__text {
+    display: none;
+  }
+
+  /* Below 64rem the drawers cover the page from the screen's edge, closed by default. */
+  @media (width < 64rem) {
+    .blask-mdl-drawer,
+    .blask-mdl-drawer[data-side] {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      z-index: 60;
+      width: min(20rem, 86vw);
+      height: auto;
+      margin: 0;
+      box-shadow: var(--blask-shadow-pop);
+      transform: translateX(-100%);
+      transition:
+        transform 360ms var(--blask-ease),
+        visibility 0s linear 360ms;
+    }
+
+    .blask-mdl-drawer[data-side='start'] {
+      left: 0;
+    }
+
+    .blask-mdl-drawer[data-side='end'] {
+      right: 0;
+      transform: translateX(100%);
+    }
+
+    .blask-mdl-drawer[data-side][data-open] {
+      transform: none;
+      transition:
+        transform 360ms var(--blask-ease),
+        visibility 0s;
+    }
+
+    .blask-mdl-scrim {
+      position: fixed;
+      inset: 0;
+      z-index: 55;
+      background: rgb(6 10 43 / 0.45);
+    }
+
+    .blask-mdl-center {
+      padding: 1rem 1rem 3rem;
+    }
+
+    .blask-mdl-edges {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .blask-mdl-edge {
+      position: static;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      width: auto;
+      height: 2.5rem;
+      padding: 0 1rem 0 0.75rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    .blask-mdl-edge--end {
+      margin-left: auto;
+    }
+
+    .blask-mdl-edge__text {
+      display: inline;
+    }
+  }
+
+  @media (width < 40rem) {
+    .blask-mdl-shell {
+      --mdl-pad: 1rem;
+    }
+
+    .blask-mdl-center {
+      padding: 0.75rem 0.5rem 2.5rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .blask-mdl-drawer,
+    .blask-mdl-drawer[data-side],
+    .blask-mdl-drawer[data-side][data-open] {
+      transition: none;
+    }
+  }
+
+  /* ---- Card head: breadcrumb, title, meta, tabs ---------------------------------------------- */
+
+  .blask-mdl-crumbs ol {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    list-style: none;
+  }
+
+  .blask-mdl-crumbs li + li::before {
+    content: '/';
+    margin-inline: 0.5rem;
+    color: var(--color-blask-graphite);
+  }
+
+  .blask-mdl-crumbs a {
+    color: var(--color-blask-cobalt);
+    text-decoration: none;
+  }
+
+  .blask-mdl-crumbs a:hover {
+    text-decoration: underline;
+  }
+
+  .blask-mdl-crumbs [aria-current='page'] {
+    color: var(--color-blask-ink);
+  }
+
+  .blask-mdl-title {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0.5rem 0 1rem;
+  }
+
+  .blask-mdl-title__icon {
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    color: var(--color-blask-ink);
+  }
+
+  .blask-mdl-title__icon svg {
+    stroke-width: 1.5;
+  }
+
+  .blask-mdl-title__text {
+    flex: 1;
+    min-width: 0;
+    color: var(--color-blask-ink);
+    font-family: var(--font-blask-ui);
+    font-size: clamp(1.5rem, 2.6vw, 2rem);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  .blask-mdl-title__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .blask-mdl-title__actions:empty {
+    display: none;
+  }
+
+  .blask-mdl-meta {
+    margin-top: -0.5rem;
+    color: var(--color-blask-graphite);
+    font-size: 0.875rem;
+  }
+
+  /* Moodle 4's secondary navigation: underline tabs on a hairline across the card. */
+  .blask-mdl-tabs {
+    display: flex;
+    margin: 1rem calc(-1 * var(--mdl-pad)) 0;
+    padding-inline: calc(var(--mdl-pad) - 0.25rem);
+    overflow-x: auto;
+    border-bottom: 1px solid var(--blask-panel-border);
+    scrollbar-width: none;
+  }
+
+  .blask-mdl-tab {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: 2.875rem;
+    padding: 0 1rem;
+    color: var(--color-blask-cobalt);
+    font-size: 0.9375rem;
+    text-decoration: none;
+    white-space: nowrap;
+    outline-offset: -3px;
+  }
+
+  .blask-mdl-tab:hover {
+    text-decoration: underline;
+  }
+
+  .blask-mdl-tab[aria-current='page'] {
+    color: var(--color-blask-ink);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .blask-mdl-tab[aria-current='page']::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    background: var(--color-blask-cobalt);
+  }
+
+  .blask-mdl-tabbody {
+    padding-top: 1.5rem;
+  }
+
+  /* The game tabs' panels sit inside the page card: flat, Moodle-block corners, no second shadow. */
+  .blask-mdl-tabbody .blask-panel {
+    border-radius: 0.5rem;
+    box-shadow: none;
+  }
+
+  /* Tryb edycji as Moodle draws it: a label and a switch, no button chrome. */
+  .blask-mdl-title__actions .blask-edit-toggle,
+  .blask-mdl-title__actions .blask-edit-toggle[aria-pressed='true'] {
+    padding: 0.25rem 0.375rem;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--color-blask-ink);
+    font-weight: 500;
+    box-shadow: none;
+  }
+
+  .blask-mdl-title__actions .blask-edit-toggle:hover {
+    background: var(--color-blask-mist);
+  }
+
+  /* ---- Menus, buttons, badges ---------------------------------------------------------------- */
+
+  .blask-mdl-menu-btn {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.375rem;
+    color: var(--color-blask-graphite);
+    cursor: pointer;
+    transition:
+      background-color 160ms ease-out,
+      color 160ms ease-out;
+  }
+
+  .blask-mdl-menu-btn--text {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    width: auto;
+    padding: 0 0.375rem 0 0.625rem;
+    color: var(--color-blask-cobalt);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .blask-mdl-menu-btn:hover {
+    background: var(--color-blask-mist);
+    color: var(--color-blask-ink);
+  }
+
+  .blask-mdl-menu-btn[aria-expanded='true'] {
+    background: var(--color-blask-haze);
+    color: var(--color-blask-ink);
+  }
+
+  /* The popover menu, anchored under its button (right edges aligned). */
+  .blask-mdl-menu {
+    inset: auto;
+    min-width: 13.5rem;
+    margin: 0.25rem 0;
+    padding: 0.375rem;
+    border: 1px solid var(--blask-panel-border);
+    border-radius: 0.5rem;
+    background: var(--blask-panel);
+    color: var(--color-blask-ink);
+    box-shadow: var(--blask-shadow-pop);
+    position-area: block-end span-inline-start;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+  }
+
+  @supports not (position-area: block-end) {
+    .blask-mdl-menu {
+      position: fixed;
+      margin: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .blask-mdl-menu {
+      opacity: 0;
+      transition:
+        opacity 0.12s,
+        display 0.12s,
+        overlay 0.12s;
+      transition-behavior: allow-discrete;
+    }
+
+    .blask-mdl-menu:popover-open {
+      opacity: 1;
+
+      @starting-style {
+        opacity: 0;
+      }
+    }
+  }
+
+  .blask-mdl-menu__item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0 0.75rem;
+    border-radius: 0.375rem;
+    color: var(--color-blask-ink);
+    font-size: 0.9375rem;
+    text-align: left;
+    cursor: pointer;
+    outline-offset: -2px;
+  }
+
+  .blask-mdl-menu__item svg {
+    color: var(--color-blask-graphite);
+  }
+
+  .blask-mdl-menu__item:is(:hover, :focus-visible) {
+    background: var(--color-blask-mist);
+  }
+
+  .blask-mdl-menu__item[data-danger],
+  .blask-mdl-menu__item[data-danger] svg {
+    color: var(--color-blask-raspberry);
+  }
+
+  .blask-mdl-textbtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.375rem;
+    border-radius: 0.25rem;
+    color: var(--color-blask-cobalt);
+    font-size: 0.9375rem;
+    cursor: pointer;
+  }
+
+  .blask-mdl-textbtn:hover {
+    text-decoration: underline;
+  }
+
+  .blask-mdl-linkbtn {
+    padding: 0;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .blask-mdl-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 1.375rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--color-blask-haze);
+    border-radius: 999px;
+    background: var(--color-blask-mist);
+    color: var(--color-blask-graphite);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .blask-mdl-h3 {
+    color: var(--color-blask-ink);
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  /* ---- Course index -------------------------------------------------------------------------- */
+
+  .blask-mdl-index ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .blask-mdl-index__section + .blask-mdl-index__section {
+    margin-top: 0.25rem;
+  }
+
+  .blask-mdl-index__head {
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+    min-height: 2.5rem;
+  }
+
+  .blask-mdl-index__toggle {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.375rem;
+    color: var(--color-blask-graphite);
+    cursor: pointer;
+  }
+
+  .blask-mdl-index__toggle:hover {
+    background: var(--color-blask-mist);
+    color: var(--color-blask-ink);
+  }
+
+  .blask-mdl-index__toggle svg {
+    transition: transform 240ms var(--blask-ease);
+  }
+
+  .blask-mdl-index__toggle[aria-expanded='false'] svg {
+    transform: rotate(-90deg);
+  }
+
+  .blask-mdl-index__title {
+    flex: 1;
+    min-width: 0;
+    padding: 0.25rem 0.375rem;
+    overflow: hidden;
+    border-radius: 0.375rem;
+    color: var(--color-blask-ink);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .blask-mdl-index__title:hover {
+    text-decoration: underline;
+  }
+
+  .blask-mdl-index .blask-mdl-index__items {
+    margin-left: 0.8125rem;
+    padding-left: 0.5rem;
+    border-left: 2px solid transparent;
+  }
+
+  /* The section holding the current page: a thin cobalt line along its items. */
+  .blask-mdl-index__section[data-holds-current] > .blask-mdl-index__items {
+    border-left-color: var(--color-blask-cobalt);
+  }
+
+  .blask-mdl-index__item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.5rem;
+    padding: 0.375rem 0.625rem;
+    border-radius: 0.5rem;
+    color: var(--color-blask-ink);
+    font-size: 0.9375rem;
+    text-decoration: none;
+    transition: background-color 160ms ease-out;
+  }
+
+  .blask-mdl-index__item svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--color-blask-graphite);
+    stroke-width: 1.6;
+  }
+
+  .blask-mdl-index__item:hover {
+    background: var(--color-blask-mist);
+  }
+
+  .blask-mdl-index__item[aria-current='page'] {
+    background: var(--color-blask-cobalt);
+    color: var(--blask-panel);
+  }
+
+  .blask-mdl-index__item[aria-current='page'] svg {
+    color: inherit;
+  }
+
+  .blask-mdl-index__label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .blask-mdl-index__item[data-hidden]:not([aria-current]) {
+    color: var(--color-blask-graphite);
+  }
+
+  .blask-mdl-index__flag {
+    flex: none;
+    padding: 0 0.375rem;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.125rem;
+  }
+
+  .blask-mdl-index__note {
+    padding: 0.5rem;
+    color: var(--color-blask-graphite);
+  }
+
+  /* ---- Blocks (right drawer) ----------------------------------------------------------------- */
+
+  .blask-mdl-block {
+    padding: 1rem 1.125rem;
+    border: 1px solid var(--blask-panel-border);
+    border-radius: 0.5rem;
+    background: var(--blask-panel);
+    font-size: 0.9375rem;
+  }
+
+  .blask-mdl-block__title {
+    margin-bottom: 0.75rem;
+    color: var(--color-blask-ink);
+    font-size: 1.1875rem;
+    font-weight: 500;
+  }
+
+  .blask-mdl-block__list {
+    display: grid;
+    gap: 0.875rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .blask-mdl-event {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+  }
+
+  .blask-mdl-event__icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin-top: 0.125rem;
+    color: var(--color-blask-graphite);
+    stroke-width: 1.6;
+  }
+
+  .blask-mdl-event__when,
+  .blask-mdl-news__meta {
+    display: block;
+    color: var(--color-blask-graphite);
+    font-size: 0.8125rem;
+  }
+
+  .blask-mdl-news {
+    display: grid;
+    gap: 0.125rem;
+  }
+
+  .blask-mdl-block__footer {
+    margin-top: 0.875rem;
+    font-size: 0.875rem;
+  }
+
+  /* ---- Kurs: sections and activity rows ------------------------------------------------------ */
+
+  .blask-mdl-course-bar {
+    display: flex;
+    justify-content: flex-end;
+    margin: -0.5rem 0 0.75rem;
+  }
+
+  .blask-mdl-sections {
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  .blask-mdl-section {
+    padding: 1rem 1.25rem 1.25rem;
+    border: 1px solid var(--blask-panel-border);
+    border-radius: 0.75rem;
+    background: var(--blask-panel);
+  }
+
+  .blask-mdl-section[data-dragging] {
+    position: relative;
+    z-index: 2;
+    box-shadow: var(--blask-shadow-pop);
+  }
+
+  .blask-mdl-section__head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .blask-mdl-section__title {
+    flex: 1;
+    min-width: 0;
+    color: var(--color-blask-ink);
+    font-size: 1.375rem;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  .blask-mdl-section__toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    border-radius: 0.375rem;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .blask-mdl-chevron {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 999px;
+    background: var(--color-blask-mist);
+    color: var(--color-blask-cobalt);
+    transition:
+      transform 300ms var(--blask-ease),
+      background-color 160ms ease-out;
+  }
+
+  .blask-mdl-section__toggle:hover .blask-mdl-chevron {
+    background: var(--color-blask-haze);
+  }
+
+  .blask-mdl-section__toggle[aria-expanded='false'] .blask-mdl-chevron {
+    transform: rotate(-90deg);
+  }
+
+  .blask-mdl-section__body {
+    padding-left: 2.75rem;
+  }
+
+  .blask-mdl-section:has(.blask-mdl-section__title--fixed) .blask-mdl-section__body {
+    padding-left: 0;
+  }
+
+  .blask-mdl-section__summary {
+    max-width: 72ch;
+    margin-top: 0.5rem;
+    color: var(--color-blask-graphite);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    white-space: pre-line;
+  }
+
+  .blask-mdl-info__about {
+    max-width: 72ch;
+    margin-top: 0.75rem;
+    line-height: 1.6;
+    white-space: pre-line;
+  }
+
+  .blask-mdl-section__body > .blask-mdl-dates {
+    margin-top: 0.75rem;
+  }
+
+  .blask-mdl-section__empty {
+    margin-top: 1rem;
+    color: var(--color-blask-graphite);
+    font-size: 0.9375rem;
+  }
+
+  .blask-mdl-acts {
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .blask-mdl-act {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.875rem;
+    padding: 1.25rem 0;
+  }
+
+  .blask-mdl-act + .blask-mdl-act {
+    border-top: 1px solid var(--blask-divider);
+  }
+
+  .blask-mdl-act:last-child {
+    padding-bottom: 0.25rem;
+  }
+
+  .blask-mdl-act[data-dragging] {
+    position: relative;
+    z-index: 2;
+    border-radius: 0.5rem;
+    background: var(--blask-panel);
+    box-shadow: var(--blask-shadow-pop);
+  }
+
+  .blask-mdl-kind {
+    display: inline-block;
+    flex: none;
+    color: var(--color-blask-ink);
+  }
+
+  .blask-mdl-kind svg {
+    stroke-width: 1.5;
+  }
+
+  .blask-mdl-act__icon {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .blask-mdl-act__main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .blask-mdl-act__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .blask-mdl-act__title {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.625rem;
+    min-width: 0;
+    padding-top: 0.125rem;
+    line-height: 1.4;
+  }
+
+  .blask-mdl-act__link {
+    color: var(--color-blask-cobalt);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .blask-mdl-act__link:hover {
+    text-decoration: underline;
+  }
+
+  .blask-mdl-act__ext {
+    color: var(--color-blask-ink);
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .blask-mdl-act__body {
+    margin-top: 0.625rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--blask-divider);
+  }
+
+  .blask-mdl-act__desc {
+    max-width: 72ch;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    white-space: pre-line;
+  }
+
+  .blask-mdl-act__meta {
+    margin-top: 0.625rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-blask-graphite);
+    font-size: 0.8125rem;
+  }
+
+  .blask-mdl-act__body > :first-child {
+    margin-top: 0;
+  }
+
+  .blask-mdl-act[data-hidden]
+    :is(.blask-mdl-act__icon, .blask-mdl-act__link, .blask-mdl-act__desc) {
+    opacity: 0.6;
+  }
+
+  .blask-mdl-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.375rem;
+    color: var(--color-blask-cobalt);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 160ms ease-out;
+  }
+
+  .blask-mdl-add:hover {
+    background: var(--color-blask-mist);
+  }
+
+  .blask-mdl-add--section {
+    justify-content: center;
+    width: 100%;
+    min-height: 3rem;
+    margin-top: 0;
+    border: 1px dashed var(--color-blask-peri);
+    border-radius: 0.75rem;
+  }
+
+  @media (width < 40rem) {
+    .blask-mdl-section {
+      padding: 0.875rem 1rem 1rem;
+    }
+
+    .blask-mdl-section__title {
+      font-size: 1.1875rem;
+    }
+
+    .blask-mdl-section__body {
+      padding-left: 0;
+    }
+  }
+
+  /* ---- Ogłoszenia (forum) -------------------------------------------------------------------- */
+
+  .blask-mdl-forum-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+  }
+
+  .blask-mdl-search {
+    position: relative;
+    width: min(100%, 18rem);
+  }
+
+  .blask-mdl-search input {
+    width: 100%;
+    height: 2.5rem;
+    padding: 0 3rem 0 0.75rem;
+    border: 1px solid var(--blask-panel-border);
+    border-radius: 0.375rem;
+    background: var(--blask-panel);
+    color: var(--color-blask-ink);
+    font-size: 0.9375rem;
+  }
+
+  .blask-mdl-search input::placeholder {
+    color: var(--color-blask-graphite);
+  }
+
+  .blask-mdl-search input:focus {
+    border-color: var(--color-blask-cobalt);
+  }
+
+  .blask-mdl-search__icon {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0.6875rem;
+    border-left: 1px solid var(--blask-panel-border);
+    color: var(--color-blask-graphite);
+    pointer-events: none;
+  }
+
+  .blask-mdl-posts {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+
+  .blask-mdl-post {
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--blask-panel-border);
+    border-radius: 0.5rem;
+  }
+
+  .blask-mdl-post__title {
+    color: var(--color-blask-ink);
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+
+  .blask-mdl-post__by {
+    margin-top: 0.25rem;
+    color: var(--color-blask-graphite);
+    font-size: 0.875rem;
+  }
+
+  .blask-mdl-post__body {
+    max-width: 72ch;
+    margin-top: 0.75rem;
+    line-height: 1.6;
+    white-space: pre-line;
+  }
+
+  .blask-mdl-post__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.25rem;
+    margin-top: 0.5rem;
+  }
+
+  /* ---- Activity page ------------------------------------------------------------------------- */
+
+  .blask-mdl-intro {
+    max-width: 72ch;
+    margin-bottom: 1rem;
+    line-height: 1.6;
+    white-space: pre-line;
+  }
+
+  .blask-mdl-doc {
+    max-width: 72ch;
+  }
+
+  .blask-mdl-modified {
+    margin-top: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-blask-graphite);
+    font-size: 0.8125rem;
+  }
+
+  .blask-mdl-open {
+    font-weight: 700;
+  }
+
+  .blask-mdl-box__text {
+    margin-top: 0.875rem;
+    padding-top: 0.875rem;
+    border-top: 1px solid var(--blask-divider);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+
+  /* Moodle's activity navigation: "◄ previous" and "next ►" in course order. */
+  .blask-mdl-actnav {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 2rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--blask-divider);
+  }
+
+  .blask-mdl-actnav__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    max-width: 48%;
+    color: var(--color-blask-cobalt);
+    font-size: 0.9375rem;
+    text-decoration: none;
+  }
+
+  .blask-mdl-actnav__link:hover {
+    text-decoration: underline;
+  }
+
+  .blask-mdl-actnav__link--next {
+    margin-left: auto;
+    text-align: right;
+  }
+}
