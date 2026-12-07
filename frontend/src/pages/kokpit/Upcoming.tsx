@@ -201,6 +201,12 @@ export function Upcoming({
         ))}
       </div>
     )
+  else if (status === 'unavailable')
+    list = (
+      <p className="mt-4 text-sm text-blask-graphite">
+        Terminy z Twoich grup pojawią się tutaj, gdy serwer zacznie obsługiwać Kokpit.
+      </p>
+    )
   else if (status === 'error')
     list = (
       <div className="mt-4 flex flex-col items-start gap-2 text-sm">

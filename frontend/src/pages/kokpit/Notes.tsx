@@ -6,6 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type Ref,
 } from 'react'
+import { isNotAvailable } from '../../api/client'
 import { apiErrorMessage } from '../../api/errorMessage'
 import {
   createNote,
@@ -341,6 +342,12 @@ export function Notes({
         <Skeleton className="aspect-square w-56 rounded-[4px]" />
         <Skeleton className="h-9 w-full rounded-full" />
       </div>
+    )
+  else if (state.status === 'error' && isNotAvailable(state.error))
+    body = (
+      <p className="py-4 text-sm text-blask-graphite">
+        Notatki będą dostępne, gdy serwer zacznie je obsługiwać.
+      </p>
     )
   else if (state.status === 'error')
     body = (
