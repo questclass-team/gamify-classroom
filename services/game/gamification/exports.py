@@ -1,6 +1,7 @@
 import csv
 from collections import defaultdict
 from collections.abc import Iterable
+from datetime import datetime
 from io import StringIO
 from uuid import UUID
 
@@ -9,7 +10,7 @@ from django.utils.text import slugify
 
 from common.core_client import GroupDetails, RosterMember
 
-from .models import BadgeAward, Rank, StudentProgress
+from .models import BadgeAward, PointReward, Rank, StudentProgress
 from .services import (
     RANKING_BY_POINTS,
     build_ranking_entries,
@@ -33,6 +34,16 @@ GRADING_CSV_HEADER = (
     "Nazwa",
     "Na zaliczeniu",
     "Realizacja bonusu",
+)
+HISTORY_CSV_HEADER = (
+    "Data",
+    "Login",
+    "Imię i nazwisko",
+    "Rodzaj",
+    "Punkty",
+    "Powód",
+    "Przyznał",
+    "Cofnięto",
 )
 
 
@@ -164,3 +175,92 @@ def build_grading_csv(*, group_id: UUID, group: GroupDetails) -> bytes:
             )
 
     return encode_csv(GRADING_CSV_HEADER, rows)
+
+
+def csv_datetime(value: datetime | None) -> str:
+    if value is None:
+        return ""
+    return timezone.localtime(value).strftime("%Y-%m-%d %H:%M")
+
+
+def build_history_csv(
+    *,
+    group_id: UUID,
+    group: GroupDetails,
+    teacher_id: str,
+    teacher_name: str,
+) -> bytes:
+    """Every point reward, purchase and badge award of the group, oldest first."""
+    students = {student.student_id: student for student in group.students}
+
+    def person(user_id: str) -> str:
+        if user_id == teacher_id:
+            return teacher_name
+        student = students.get(user_id)
+        return student.display_name if student is not None else ""
+
+    # (created_at, kind order, id, row); a purchase is a negative point reward.
+    entries: list[tuple] = []
+
+    rewards = PointReward.objects.filter(progress__group_id=str(group_id))
+    for (
+        created_at,
+        pk,
+        student_id,
+        points,
+        reason,
+        awarded_by,
+        bonus_name,
+    ) in rewards.values_list(
+        "created_at",
+        "id",
+        "progress__student_id",
+        "points",
+        "reason",
+        "awarded_by",
+        "purchase__bonus_name",
+    ):
+        if bonus_name is not None:
+            row = (student_id, "Zakup", points, bonus_name, person(awarded_by), "")
+        else:
+            row = (student_id, "Punkty", points, reason, person(awarded_by), "")
+        entries.append((created_at, 0, pk, row))
+
+    awards = BadgeAward.objects.filter(badge__group_id=str(group_id))
+    for created_at, pk, student_id, name, awarded_by, revoked_at in awards.values_list(
+        "created_at",
+        "id",
+        "student_id",
+        "badge__name",
+        "awarded_by",
+        "revoked_at",
+    ):
+        row = (
+            student_id,
+            "Odznaka",
+            "",
+            name,
+            person(awarded_by),
+            csv_datetime(revoked_at),
+        )
+        entries.append((created_at, 1, pk, row))
+
+    entries.sort(key=lambda entry: entry[:3])
+
+    rows = []
+    for created_at, _, _, (student_id, kind, points, reason, by, revoked) in entries:
+        student = students.get(student_id)
+        rows.append(
+            (
+                csv_datetime(created_at),
+                csv_text(student.login if student is not None else None),
+                csv_text(student.display_name if student is not None else None),
+                kind,
+                points,
+                csv_text(reason),
+                csv_text(by),
+                revoked,
+            ),
+        )
+
+    return encode_csv(HISTORY_CSV_HEADER, rows)

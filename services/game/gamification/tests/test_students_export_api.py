@@ -5,11 +5,18 @@ from io import StringIO
 from uuid import UUID
 
 import httpx
+import jwt
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from gamification.models import Bonus, GroupGameConfiguration, Rank
+from gamification.models import (
+    BadgeAward,
+    Bonus,
+    GroupGameConfiguration,
+    PointReward,
+    Rank,
+)
 from gamification.services import purchase_bonus, redeem_purchase
 from gamification.tests.test_api import auth_header
 from gamification.tests.test_student_api import (
@@ -43,6 +50,16 @@ GRADING_HEADER = [
     "Na zaliczeniu",
     "Realizacja bonusu",
 ]
+HISTORY_HEADER = [
+    "Data",
+    "Login",
+    "Imię i nazwisko",
+    "Rodzaj",
+    "Punkty",
+    "Powód",
+    "Przyznał",
+    "Cofnięto",
+]
 
 pytestmark = pytest.mark.django_db
 
@@ -62,8 +79,13 @@ def teacher_headers(token_factory):
     return auth_header(token_factory(role="teacher", subject=TEACHER_ID))
 
 
+def token_subject(authorization):
+    token = authorization.removeprefix("Bearer ")
+    return jwt.decode(token, options={"verify_signature": False})["sub"]
+
+
 @pytest.fixture
-def export_core(monkeypatch, teacher_headers):
+def export_core(monkeypatch):
     core = FakeCore()
     core.roster = [
         {"studentId": ME_ID, "nickname": "Cichy Lis"},
@@ -84,7 +106,7 @@ def export_core(monkeypatch, teacher_headers):
     def get(url, *, headers, timeout):
         calls.append(url)
         if url.endswith(f"/api/core/groups/{GROUP_ID}"):
-            if headers["Authorization"] != teacher_headers["HTTP_AUTHORIZATION"]:
+            if token_subject(headers["Authorization"]) != TEACHER_ID:
                 return httpx.Response(404)
             return httpx.Response(200, json=group)
         return core.get(url, headers=headers, timeout=timeout)
@@ -162,6 +184,7 @@ def test_export_matches_ranking_for_archived_group(
     [
         ("group-students-export", HEADER),
         ("group-grading-export", GRADING_HEADER),
+        ("group-history-export", HISTORY_HEADER),
     ],
 )
 def test_empty_group_exports_only_header(
@@ -183,7 +206,10 @@ def test_empty_group_exports_only_header(
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize("route", ["group-students-export", "group-grading-export"])
+@pytest.mark.parametrize(
+    "route",
+    ["group-students-export", "group-grading-export", "group-history-export"],
+)
 @pytest.mark.parametrize(
     ("role", "subject", "expected_status", "expected_core_calls"),
     [
@@ -273,3 +299,105 @@ def test_grading_exports_current_rank_active_badges_and_purchases(
         ["anna", "Anna Kowalska", "Bonus", "Próba", 'Poprawa; "jedna"', "2026-12-02"],
         ["anna", "Anna Kowalska", "Bonus", "Próba", 'Poprawa; "jedna"', "czeka"],
     ]
+
+
+def at(day, hour):
+    return datetime(2026, 12, day, hour, tzinfo=UTC)
+
+
+def local(moment):
+    return timezone.localtime(moment).strftime("%Y-%m-%d %H:%M")
+
+
+def set_reward_time(student_id, moment):
+    reward = PointReward.objects.filter(progress__student_id=student_id).latest("id")
+    PointReward.objects.filter(pk=reward.pk).update(created_at=moment)
+
+
+def test_history_exports_every_entry_oldest_first(
+    api_client, token_factory, export_core
+):
+    _, calls = export_core
+    headers = auth_header(
+        token_factory(role="teacher", subject=TEACHER_ID, name="Jan Nowak")
+    )
+
+    give_points(ANNA_ID, 10)
+    set_reward_time(ANNA_ID, at(3, 9))
+    give_points(ME_ID, 50)
+    set_reward_time(ME_ID, at(1, 9))
+
+    badge = give_badge(ME_ID, "Pomocna dłoń")
+    BadgeAward.objects.filter(pk=badge.pk).update(
+        created_at=at(1, 10), revoked_at=at(2, 8)
+    )
+
+    bonus = Bonus.objects.create(group_id=str(GROUP_ID), name="Próba", price=5)
+    bought = purchase_bonus(
+        group_id=GROUP_ID, student_id=UUID(ME_ID), bonus_id=bonus.pk
+    )
+    PointReward.objects.filter(pk=bought.reward_id).update(created_at=at(2, 12))
+    bonus.name = "Zmieniona nazwa"
+    bonus.save(update_fields=("name",))
+
+    give_points(NO_NICK_ID, 5)
+    reward = PointReward.objects.filter(progress__student_id=NO_NICK_ID).get()
+    PointReward.objects.filter(pk=reward.pk).update(
+        created_at=at(4, 9), reason="=SUM(A1)", awarded_by=FOREIGN_TEACHER_ID
+    )
+
+    give_points(FOREIGN_TEACHER_ID, 7)
+    set_reward_time(FOREIGN_TEACHER_ID, at(5, 9))
+    give_points(ME_ID, 999, group_id=FOREIGN_GROUP_ID)
+    give_badge(ME_ID, "Odznaka obcej grupy", group_id=FOREIGN_GROUP_ID)
+
+    url = reverse("game:group-history-export", kwargs={"group_id": GROUP_ID})
+    response = api_client.get(url, **headers)
+
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/octet-stream"
+    filename = f"algorytmy-historia-{timezone.localdate().isoformat()}.csv"
+    assert response["Content-Disposition"] == f'attachment; filename="{filename}"'
+    assert response.content.startswith(BOM_UTF8)
+    assert len(calls) == 1
+    anna = ["anna", "Anna Kowalska"]
+    assert read_csv(response) == [
+        HISTORY_HEADER,
+        [local(at(1, 9)), *anna, "Punkty", "50", "Aktywność", "Jan Nowak", ""],
+        [
+            local(at(1, 10)),
+            *anna,
+            "Odznaka",
+            "",
+            "Pomocna dłoń",
+            "Jan Nowak",
+            local(at(2, 8)),
+        ],
+        [local(at(2, 12)), *anna, "Zakup", "-5", "Próba", "Anna Kowalska", ""],
+        [
+            local(at(3, 9)),
+            "lukasz",
+            'Łukasz; "Lis"',
+            "Punkty",
+            "10",
+            "Aktywność",
+            "Jan Nowak",
+            "",
+        ],
+        [local(at(4, 9)), "ola", "Ola Nowak", "Punkty", "5", "'=SUM(A1)", "", ""],
+        [local(at(5, 9)), "", "", "Punkty", "7", "Aktywność", "Jan Nowak", ""],
+    ]
+
+
+def test_history_without_teacher_name_leaves_awarder_empty(
+    api_client, token_factory, export_core
+):
+    give_points(ME_ID, 3)
+    headers = auth_header(token_factory(role="teacher", subject=TEACHER_ID))
+
+    url = reverse("game:group-history-export", kwargs={"group_id": GROUP_ID})
+    response = api_client.get(url, HTTP_ACCEPT="text/csv", **headers)
+
+    assert response.status_code == 200
+    assert response["Content-Type"] == "text/csv; charset=utf-8"
+    assert [row[6] for row in read_csv(response)[1:]] == [""]
