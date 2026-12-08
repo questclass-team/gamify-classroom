@@ -81,6 +81,7 @@ import { GROUP_ARCHIVED_CODE, type UpdateGroupRequest } from '../api/groups'
 import { changeMockUserRole } from './adminRoles'
 import { createMockToken, readMockBearer } from './jwt'
 import { courseHandlers, mockCourseBanner } from './course'
+import { exportHandlers } from './exports'
 import { mockGroupRules } from './rules'
 import { importUsersFromCsv } from './userImport'
 
@@ -922,6 +923,7 @@ export const handlers = [
   }),
 
   ...courseHandlers,
+  ...exportHandlers,
 ]
 
 /** The shop's student checks: a student token (401/403 otherwise) and membership (404). */
