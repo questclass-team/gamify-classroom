@@ -1,4 +1,5 @@
 import csv
+from collections import defaultdict
 from collections.abc import Iterable
 from io import StringIO
 from uuid import UUID
@@ -8,8 +9,13 @@ from django.utils.text import slugify
 
 from common.core_client import GroupDetails, RosterMember
 
-from .models import GroupGameConfiguration
-from .services import RANKING_BY_POINTS, build_ranking_entries
+from .models import BadgeAward, Rank, StudentProgress
+from .services import (
+    RANKING_BY_POINTS,
+    build_ranking_entries,
+    list_group_purchases,
+    rank_for_balance,
+)
 
 STUDENTS_CSV_HEADER = (
     "Login",
@@ -19,6 +25,14 @@ STUDENTS_CSV_HEADER = (
     "Ranga",
     "Liczba odznak",
     "Miejsce w rankingu",
+)
+GRADING_CSV_HEADER = (
+    "Login",
+    "Imię i nazwisko",
+    "Rodzaj",
+    "Nazwa",
+    "Na zaliczeniu",
+    "Realizacja bonusu",
 )
 
 
@@ -65,14 +79,7 @@ def build_students_csv(
         for student_id in students
     ]
 
-    configuration = GroupGameConfiguration.objects.filter(
-        group_id=str(group_id),
-    ).first()
-    ranks = (
-        list(configuration.ranks.order_by("threshold", "id"))
-        if configuration is not None
-        else []
-    )
+    ranks = list(Rank.objects.filter(configuration__group_id=str(group_id)))
     entries = build_ranking_entries(
         group_id=group_id,
         roster=members,
@@ -97,3 +104,63 @@ def build_students_csv(
         )
 
     return encode_csv(STUDENTS_CSV_HEADER, rows)
+
+
+def build_grading_csv(*, group_id: UUID, group: GroupDetails) -> bytes:
+    if not group.students:
+        return encode_csv(GRADING_CSV_HEADER, [])
+
+    ranks = list(Rank.objects.filter(configuration__group_id=str(group_id)))
+    balances = dict(
+        StudentProgress.objects.filter(group_id=str(group_id)).values_list(
+            "student_id",
+            "balance",
+        ),
+    )
+    elements: defaultdict[str, list[tuple[str, str, str, str]]] = defaultdict(list)
+
+    awards = BadgeAward.objects.filter(
+        badge__group_id=str(group_id),
+        revoked_at__isnull=True,
+    ).order_by("created_at", "id")
+    for student_id, name, consequence in awards.values_list(
+        "student_id",
+        "badge__name",
+        "badge__consequence",
+    ):
+        elements[student_id].append(("Odznaka", name, consequence, ""))
+
+    purchases = list_group_purchases(group_id=group_id).order_by("purchased_at", "id")
+    for student_id, name, consequence, redeemed_at in purchases.values_list(
+        "student_id",
+        "bonus_name",
+        "bonus__consequence",
+        "redeemed_at",
+    ):
+        realization = (
+            timezone.localdate(redeemed_at).isoformat() if redeemed_at else "czeka"
+        )
+        elements[student_id].append(("Bonus", name, consequence, realization))
+
+    rows = []
+    for student in group.students:
+        identity = (csv_text(student.login), csv_text(student.display_name))
+        rank = rank_for_balance(ranks, balances.get(student.student_id, 0))
+        if rank is not None:
+            rows.append(
+                (
+                    *identity,
+                    "Ranga",
+                    csv_text(rank.name),
+                    csv_text(rank.consequence),
+                    "",
+                )
+            )
+        for kind, name, consequence, realization in elements.get(
+            student.student_id, ()
+        ):
+            rows.append(
+                (*identity, kind, csv_text(name), csv_text(consequence), realization)
+            )
+
+    return encode_csv(GRADING_CSV_HEADER, rows)
