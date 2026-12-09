@@ -30,13 +30,14 @@ import {
   type CourseSection,
 } from '../../api/course'
 import { ApiError } from '../../api/client'
-import { apiErrorMessage } from '../../api/errorMessage'
+import { apiErrorMessage, problemFieldErrors } from '../../api/errorMessage'
 import { BlaskNotice } from '../../components/blask/BlaskNotice'
 import { Button } from '../../components/blask/Button'
 import { Dialog } from '../../components/blask/Dialog'
 import { Checkbox, SelectField, TextArea, TextField } from '../../components/blask/Field'
 import { PlusIcon } from '../../components/blask/icons'
 import {
+  ACTIVITY_FIELDS,
   activityRequest,
   activityToDraft,
   checkAnnouncement,
@@ -105,13 +106,23 @@ function DialogFooter({
 function useSave() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  async function run<T>(request: () => Promise<T>, onDone: (result: T) => void) {
+  /**
+   * `onFields` gets the server's field messages of a 400 and returns true when the form shows
+   * all of them on its fields; otherwise the general message stays.
+   */
+  async function run<T>(
+    request: () => Promise<T>,
+    onDone: (result: T) => void,
+    onFields?: (fields: Record<string, string>) => boolean,
+  ) {
     setSaving(true)
     setError(null)
     try {
       onDone(await request())
     } catch (caught) {
-      setError(saveError(caught))
+      const fields = problemFieldErrors(caught)
+      const shown = onFields !== undefined && Object.keys(fields).length > 0 && onFields(fields)
+      if (!shown) setError(saveError(caught))
     } finally {
       setSaving(false)
     }
@@ -426,6 +437,12 @@ export function ActivityDialog({
         onSaved(saved, editing === null)
         onClose()
       },
+      (fields) => {
+        setErrors(fields)
+        return Object.keys(fields).every((key) =>
+          (ACTIVITY_FIELDS as readonly string[]).includes(key),
+        )
+      },
     )
   }
 
@@ -565,6 +582,14 @@ export function ActivityDialog({
         )}
         {kind === 'assignment' && (
           <AssignmentDialogFields draft={draft} errors={errors} set={set} />
+        )}
+
+        {kind === 'quiz' && (
+          <p className="blask-hint sm:col-span-2">
+            {editing === null
+              ? 'Pytania, terminy i limity ustawisz na stronie testu: otworzy się po dodaniu.'
+              : 'Pytania, terminy i limity zmienisz na stronie testu, przyciskiem Edytuj test.'}
+          </p>
         )}
 
         <Checkbox

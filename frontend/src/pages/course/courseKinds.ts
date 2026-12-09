@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 import type { ActivityKind } from '../../api/course'
-import { AssignmentIcon, BookIcon, FileIcon, LinkIcon, MeetingIcon } from './courseIcons'
+import { AssignmentIcon, BookIcon, FileIcon, LinkIcon, MeetingIcon, QuizIcon } from './courseIcons'
 
 /**
  * What each activity kind is called and how it looks. Every kind-dependent piece of the course
@@ -13,6 +13,7 @@ export const KIND_LABEL: Record<ActivityKind, string> = {
   file: 'Plik',
   meeting: 'Spotkanie',
   assignment: 'Zadanie',
+  quiz: 'Test',
 }
 
 export const KIND_ICON: Record<ActivityKind, ComponentType<{ className?: string }>> = {
@@ -21,6 +22,7 @@ export const KIND_ICON: Record<ActivityKind, ComponentType<{ className?: string 
   file: FileIcon,
   meeting: MeetingIcon,
   assignment: AssignmentIcon,
+  quiz: QuizIcon,
 }
 
 /** Przegląd's filter: the lab's "Aktywności" tab, absorbed into pills by kind. */
@@ -29,4 +31,5 @@ export const KIND_FILTERS: { id: string; label: string; kinds: ActivityKind[] | 
   { id: 'material', label: 'Materiały', kinds: ['page', 'file', 'link'] },
   { id: 'meeting', label: 'Spotkania', kinds: ['meeting'] },
   { id: 'assignment', label: 'Zadania', kinds: ['assignment'] },
+  { id: 'quiz', label: 'Testy', kinds: ['quiz'] },
 ]

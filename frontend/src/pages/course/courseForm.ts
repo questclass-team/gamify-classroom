@@ -155,17 +155,20 @@ export function checkAnnouncement(
 
 // ---- activities ----
 
-export type ActivityField =
-  | 'title'
-  | 'summary'
-  | 'body'
-  | 'url'
-  | 'startsAt'
-  | 'endsAt'
-  | 'place'
-  | 'file'
-  | 'dueAt'
-  | 'maxPoints'
+/** The activity form's fields, also the camelCased keys of the server's validation errors. */
+export const ACTIVITY_FIELDS = [
+  'title',
+  'summary',
+  'body',
+  'url',
+  'startsAt',
+  'endsAt',
+  'place',
+  'file',
+  'dueAt',
+  'maxPoints',
+] as const
+export type ActivityField = (typeof ACTIVITY_FIELDS)[number]
 
 /** The kind-specific values of an activity as the API takes them (ISO dates, trimmed text). */
 export type ActivityValues = Omit<ActivityPatch, 'hidden' | 'sectionId'>
@@ -341,6 +344,7 @@ export function draftValues(draft: ActivityDraft): ActivityValues {
     case 'link':
       return { ...base, url: draft.url.trim() }
     case 'file':
+    case 'quiz':
       return base
     case 'meeting':
       return {
