@@ -284,6 +284,22 @@ A teacher creates groups and sees only their own (FR-06, FR-07). Shapes and stat
 - Names (groups, students) are sorted with the Polish ICU collation `pl-x-icu` (`Collations.Polish`). The default
   collation of the Alpine PostgreSQL image sorts by bytes and would put "algorytmy" and "Ćwiczenia" after "Zajęcia".
 
+## Course (`/api/core/groups/{groupId}/course`)
+
+The group is the course (SCRUM-42): its teacher edits it, its students read it. Shapes and status codes:
+[`docs/api.md`](../../docs/api.md#course); the frontend contract is `frontend/src/api/course.ts`.
+
+- Tables: `courses` (the details, key = group id, written the first time the teacher saves them; breaks are a `jsonb`
+  column), `course_sections`, `course_activities` (deleted with their section) and `course_announcements`. Sections and
+  activities keep a `position`; the order endpoints rewrite it for the whole list.
+- `CourseAccess` decides who may read (`GET`, the group's teacher or a member student) and who may change (the teacher of
+  an active group); the endpoints' policies keep admins (and students, for changes) out with `403`.
+- A student never receives a hidden activity. Ids of another course's sections, activities or announcements are `404`
+  even through the teacher's own course.
+- PATCH bodies use `Optional<T>` (`Common/Api`): a property that was not sent is told apart from one sent as `null`,
+  so `"endsAt": null` can remove a meeting's end. Rules that need the stored activity are checked in the handler and
+  reported like validation errors (`Error.InvalidField` → `errors.{Field}`).
+
 ## Student profile, student groups and roster
 
 Shapes and status codes: [`docs/api.md`](../../docs/api.md#student-profile-student-groups-and-group-roster).
