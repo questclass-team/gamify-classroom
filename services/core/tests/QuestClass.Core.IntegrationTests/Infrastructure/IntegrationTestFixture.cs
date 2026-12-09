@@ -10,7 +10,8 @@ namespace QuestClass.Core.IntegrationTests.Infrastructure
 {
     /// <summary>
     /// One PostgreSQL container and one API instance for the whole test run.
-    /// The real migrations are applied once; <see cref="ResetDatabaseAsync"/> empties the tables between tests.
+    /// The real migrations are applied once; <see cref="ResetDatabaseAsync"/> empties the tables and removes the
+    /// uploaded files between tests.
     /// </summary>
     public sealed class IntegrationTestFixture : IAsyncLifetime
     {
@@ -53,6 +54,12 @@ namespace QuestClass.Core.IntegrationTests.Infrastructure
             await connection.OpenAsync();
 
             await _respawner.ResetAsync(connection);
+
+            // Uploaded files belong to the rows that were just removed.
+            if (Directory.Exists(Factory.MediaRoot))
+            {
+                Directory.Delete(Factory.MediaRoot, recursive: true);
+            }
         }
 
         public async Task DisposeAsync()

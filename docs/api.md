@@ -139,11 +139,13 @@ them.
   `GET /me/groups` still return it, with `archivedAt` set, so game data and the CSV export keep working;
 - is read-only: renaming it and adding or removing students answer `409 Groups.Archived` with the reason in `detail`.
 
-`archivedAt` is `null` for an active group in every response that has it.
+`archivedAt` is `null` for an active group in every response that has it. `banner` (in `GroupSummary` and `MyGroup`)
+is the course banner, `{ url, focusX, focusY }`, or `null` while the group shows its generated cover (see
+[Course](#course)).
 
 ```json
 // GroupSummary
-{ "id": "<uuid>", "name": "Algorytmy – grupa 1", "studentCount": 12, "createdAt": "2026-11-18T09:00:00+00:00", "archivedAt": null }
+{ "id": "<uuid>", "name": "Algorytmy – grupa 1", "studentCount": 12, "createdAt": "2026-11-18T09:00:00+00:00", "archivedAt": null, "banner": null }
 
 // GroupDetail: students in Polish alphabetical order of their names
 {
@@ -203,7 +205,7 @@ re-import. Only students set one; saving one's own nickname again, or with other
 { "nickname": "Cichy Lis", "avatar": "fox" }   // null until set
 
 // MyGroup: archivedAt is null while the group is active
-{ "id": "<uuid>", "name": "Algorytmy – grupa 1", "teacherName": "Jan Kowalski", "joinedAt": "2026-11-18T10:15:00+00:00", "archivedAt": null }
+{ "id": "<uuid>", "name": "Algorytmy – grupa 1", "teacherName": "Jan Kowalski", "joinedAt": "2026-11-18T10:15:00+00:00", "archivedAt": null, "banner": null }
 
 // RosterEntry: by nickname in Polish alphabetical order, students without one last; no names or logins
 { "studentId": "<uuid>", "nickname": "Cichy Lis", "avatar": "fox" }
@@ -233,13 +235,19 @@ only reads it. The frontend's types are in `frontend/src/api/course.ts`. All pat
 | `PATCH /sections/{sectionId}` | owner | `{ title?, summary? }` | `200 CourseSection` |
 | `DELETE /sections/{sectionId}` | owner | — | `204`, together with its activities |
 | `PUT /sections/order` | owner | `{ sectionIds }` | `200 CourseSection[]` in the new order |
-| `POST /sections/{sectionId}/activities` | owner | JSON `{ kind, title, summary?, hidden?, body?, url?, startsAt?, endsAt?, place? }` | `201 CourseActivity` (added at the end of the section) |
-| `PATCH /activities/{activityId}` | owner | any of the fields above and `sectionId` | `200 CourseActivity` |
+| `POST /sections/{sectionId}/activities` | owner | JSON `{ kind, title, summary?, hidden?, body?, url?, startsAt?, endsAt?, place? }`, or multipart `kind=file`, `file`, `title`, `summary?`, `hidden?` | `201 CourseActivity` (added at the end of the section) |
+| `PATCH /activities/{activityId}` | owner | any of the JSON fields above and `sectionId` | `200 CourseActivity` |
+| `PUT /activities/{activityId}/file` | owner | multipart `file` | `200 CourseActivity` with the new file |
+| `GET /activities/{activityId}/file` | owner, member | — | `200`, the file as an attachment under its uploaded name |
 | `PUT /sections/{sectionId}/activities/order` | owner | `{ activityIds }` | `200 CourseActivity[]` in the new order |
 | `DELETE /activities/{activityId}` | owner | — | `204` |
 | `POST /announcements` | owner | `{ title, body }` | `201 CourseAnnouncement` |
 | `PATCH /announcements/{announcementId}` | owner | `{ title?, body? }` | `200 CourseAnnouncement` |
 | `DELETE /announcements/{announcementId}` | owner | — | `204` |
+| `PUT /banner` | owner | multipart `file`, `focusX?`, `focusY?` | `200 { url, focusX, focusY }` |
+| `PATCH /banner` | owner | `{ focusX, focusY }` | `200 { url, focusX, focusY }`; `404 Courses.BannerNotFound` without a banner |
+| `DELETE /banner` | owner | — | `204`, also when there is none |
+| `GET /api/core/media/banners/{name}` | anyone, no token | — | `200` the image (`banner.url`) |
 
 **Access (NFR-02).** `401` without a token; `403` for an admin, and for a student on an endpoint that changes the
 course; `404 Groups.NotFound` when the caller is neither the group's teacher nor a student in it (another teacher's
@@ -253,13 +261,14 @@ is missing or belongs to another course. An archived group (SCRUM-68) is still r
 - `PUT ""` sends every field. Text is trimmed: `about` ≤ 4000, `code` ≤ 40. The term is both dates (`YYYY-MM-DD`) or
   none, and does not end before it starts (`errors.Term`). At most 10 breaks, each inside the term, not ending before it
   starts, with a label of ≤ 60 characters; they need the term and are stored by their first day (`errors.Breaks`).
-- Sections: title 1–120, summary ≤ 1000. Activities: title 1–160, summary ≤ 1000. The `kind` is `page`, `link` or
-  `meeting` here (a `file` activity is sent as multipart, see the next branch of SCRUM-42) and never changes. Only the
-  fields of the kind are stored, the others are ignored and come back as `null`:
+- Sections: title 1–120, summary ≤ 1000. Activities: title 1–160, summary ≤ 1000. The `kind` is `page`, `link`,
+  `meeting` (JSON) or `file` (multipart) and never changes. Only the fields of the kind are stored, the others are
+  ignored and come back as `null`:
   - `page`: `body` ≤ 20 000 characters (plain text);
   - `link`: `url` required, an `http://` or `https://` address of ≤ 2000 characters;
   - `meeting`: `startsAt` required, `endsAt` optional and not before the start, `place` ≤ 200, optional `url` (the
-    online room).
+    online room);
+  - `file`: `file` is `{ name, size, contentType }` of the uploaded file.
 - `PATCH` changes only the properties sent. For a meeting, `"url": null` removes the room and `"endsAt": null` the end;
   a new end is checked against the stored start. A link's address and a meeting's start cannot be removed (`400`).
   `sectionId` moves the activity to the end of that section of the same course.
@@ -267,6 +276,16 @@ is missing or belongs to another course. An archived group (SCRUM-68) is still r
   else is `400` with `errors.SectionIds` / `errors.ActivityIds`, and nothing changes.
 - Hidden activities are sent only to the owner. Announcements come newest first with the author's name.
 - Validation errors use the field names as keys (`errors.Title`, `errors.Url`, `errors.EndsAt` …).
+- **Files.** PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, ODT/ODS/ODP, TXT, CSV, ZIP, PNG, JPG/JPEG or WebP, 1 byte to 20 MB,
+  a name of ≤ 255 characters. The type is decided by the extension **and the first bytes** (an HTML page named `.pdf`
+  is refused), never by the type the browser sends; problems are `400` with `errors.File`. A request over 21 MB is
+  `413` from nginx. Downloads are always attachments (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`); a
+  hidden file is `404` for students. Replacing or deleting a file activity, or deleting its section, removes the
+  stored file.
+- **Banner.** A PNG, JPEG or WebP image (by its content) of ≤ 2 MB, else `errors.File`; `focusX`/`focusY` are 0–1
+  (form text with a dot, `0.5` when left out), else `errors.FocusX`/`errors.FocusY`. The image is public under a
+  random name that changes with every upload (an `<img>` sends no token), cached for a year; replacing or removing
+  the banner removes the old image.
 
 ```json
 // Course
@@ -274,7 +293,7 @@ is missing or belongs to another course. An archived group (SCRUM-68) is still r
   "groupId": "<uuid>", "name": "Algorytmy", "teacherName": "Jan Kowalski",
   "about": "Kurs algorytmów", "code": "ALG-1", "startsOn": "2026-10-01", "endsOn": "2027-01-31",
   "breaks": [{ "startsOn": "2026-12-22", "endsOn": "2027-01-06", "label": "Ferie świąteczne" }],
-  "banner": null,
+  "banner": { "url": "/api/core/media/banners/3f2a…c1.webp", "focusX": 0.5, "focusY": 0.3 },
   "sections": [{ "id": "<uuid>", "title": "Tydzień 1", "summary": "", "activities": [CourseActivity] }],
   "announcements": [{ "id": "<uuid>", "title": "Witamy", "body": "…", "authorName": "Jan Kowalski",
                       "createdAt": "…", "updatedAt": "…" }],
@@ -286,6 +305,14 @@ is missing or belongs to another course. An archived group (SCRUM-68) is still r
   "id": "<uuid>", "sectionId": "<uuid>", "kind": "meeting", "title": "Konsultacje", "summary": "", "hidden": false,
   "body": null, "url": "https://meet.example/room", "startsAt": "2026-12-16T10:00:00+00:00", "endsAt": null,
   "place": "Sala 101", "file": null, "createdAt": "…", "updatedAt": "…"
+}
+
+// CourseActivity (a file): GET …/activities/{id}/file downloads it
+{
+  "id": "<uuid>", "sectionId": "<uuid>", "kind": "file", "title": "Sylabus", "summary": "", "hidden": false,
+  "body": null, "url": null, "startsAt": null, "endsAt": null, "place": null,
+  "file": { "name": "Sylabus 2026.pdf", "size": 182044, "contentType": "application/pdf" },
+  "createdAt": "…", "updatedAt": "…"
 }
 ```
 
@@ -766,8 +793,8 @@ http://localhost:8080/api/game/schema/
 ## Current scope
 
 Core issues the tokens (login, refresh, logout, `/me`), imports accounts and lets the admin grant or take away the
-teacher role, keeps the teachers' groups (renaming and archiving them too), each group's course (details, sections,
-activities, announcements) and the students' nicknames and avatars, and lists a student's groups and a group's roster;
+teacher role, keeps the teachers' groups (renaming and archiving them too), each group's course (details, banner, sections,
+activities with uploaded files, announcements) and the students' nicknames and avatars, and lists a student's groups and a group's roster;
 Game verifies the same tokens.
 Both use the same `JWT_SECRET` (Core: `Jwt__Secret`), issuer `questclass-core`, audience `questclass` and
 `HS256` — checked end to end: a token from Core is accepted by `GET /api/game/auth/me/` with the same user id

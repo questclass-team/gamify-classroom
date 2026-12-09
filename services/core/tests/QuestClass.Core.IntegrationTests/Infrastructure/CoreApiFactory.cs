@@ -19,6 +19,9 @@ namespace QuestClass.Core.IntegrationTests.Infrastructure
 
         private readonly string _connectionString;
 
+        /// <summary>Uploaded files of this test run; removed with the factory.</summary>
+        public string MediaRoot { get; } = Path.Combine(Path.GetTempPath(), $"questclass-media-{Guid.NewGuid():N}");
+
         public CoreApiFactory(string connectionString)
         {
             _connectionString = connectionString;
@@ -34,6 +37,7 @@ namespace QuestClass.Core.IntegrationTests.Infrastructure
             builder.UseSetting("Ldap:BaseDn", "dc=labs,dc=questclass,dc=test");
 
             builder.UseSetting("Jwt:Secret", JwtSecret);
+            builder.UseSetting("Media:Root", MediaRoot);
             builder.UseSetting("Bootstrap:AdminLogins", BootstrapAdminLogin);
 
             // All tests share one client address; a dedicated test lowers this to check the limiter.
@@ -44,6 +48,16 @@ namespace QuestClass.Core.IntegrationTests.Infrastructure
                 services.RemoveAll<ILdapAuthenticator>();
                 services.AddSingleton<ILdapAuthenticator, FakeLdapAuthenticator>();
             });
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+
+            if (disposing && Directory.Exists(MediaRoot))
+            {
+                Directory.Delete(MediaRoot, recursive: true);
+            }
         }
     }
 }

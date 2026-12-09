@@ -55,10 +55,10 @@ namespace QuestClass.Core.IntegrationTests.Features.Groups
 
             var response = await SendAsAsync(teacher, HttpMethod.Get, GroupsUrl);
 
-            // frontend/src/api/types.ts: GroupSummary { id, name, studentCount, createdAt } plus archivedAt (FR-06)
+            // frontend/src/api/types.ts: GroupSummary { id, name, studentCount, createdAt, archivedAt, banner }
             var item = (await response.Content.ReadFromJsonAsync<JsonElement>())[0];
             item.EnumerateObject().Select(property => property.Name)
-                .ShouldBe(["id", "name", "studentCount", "createdAt", "archivedAt"]);
+                .ShouldBe(["id", "name", "studentCount", "createdAt", "archivedAt", "banner"]);
             item.GetProperty("id").GetGuid().ShouldBe(group.Id);
         }
 

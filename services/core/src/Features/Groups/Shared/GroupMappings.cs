@@ -1,4 +1,5 @@
 using QuestClass.Core.Entities;
+using QuestClass.Core.Features.Courses.Shared;
 using QuestClass.Core.Repositories;
 
 namespace QuestClass.Core.Features.Groups.Shared
@@ -6,9 +7,18 @@ namespace QuestClass.Core.Features.Groups.Shared
     /// <summary>Mappings used by more than one Groups slice.</summary>
     public static class GroupMappings
     {
-        public static GroupSummaryResponse ToGroupSummaryResponse(this Group group, int studentCount)
+        /// <param name="group">The group.</param>
+        /// <param name="studentCount">Number of students in it.</param>
+        /// <param name="course">Its course row, if any (for the banner).</param>
+        public static GroupSummaryResponse ToGroupSummaryResponse(this Group group, int studentCount, Course? course = null)
         {
-            return new GroupSummaryResponse(group.Id, group.Name, studentCount, group.CreatedAt, group.ArchivedAt);
+            return new GroupSummaryResponse(
+                group.Id,
+                group.Name,
+                studentCount,
+                group.CreatedAt,
+                group.ArchivedAt,
+                course.ToBannerResponse());
         }
 
         public static GroupDetailResponse ToGroupDetailResponse(this Group group, IReadOnlyList<GroupStudent> students)

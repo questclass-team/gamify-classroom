@@ -37,6 +37,10 @@ ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 WORKDIR /app
 COPY --from=build /app/publish .
 
+# Uploaded course files and banners (Media__Root). Owned by the app user, so a new named volume mounted here starts
+# writable for it.
+RUN mkdir /app/media && chown "$APP_UID" /app/media
+
 # Non-root user predefined in the .NET images; APP_UID is its numeric id (1654).
 # hadolint ignore=DL3066
 USER $APP_UID

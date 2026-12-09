@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using QuestClass.Core.Common.Api;
 using QuestClass.Core.Common.Persistence;
+using QuestClass.Core.Common.Storage;
 using QuestClass.Core.Features.Auth;
 using QuestClass.Core.Features.Courses;
 using QuestClass.Core.Features.Groups;
@@ -31,6 +32,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services
     .AddApi()
     .AddPersistence()
+    .AddMedia()
     .AddAuthFeature()
     .AddUsersFeature()
     .AddGroupsFeature()

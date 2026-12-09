@@ -1,5 +1,7 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using QuestClass.Core.Entities;
 using QuestClass.Core.Features.Courses.Shared;
 using QuestClass.Core.IntegrationTests.Infrastructure;
@@ -59,6 +61,89 @@ namespace QuestClass.Core.IntegrationTests.Features.Courses
         protected Task<CourseActivityResponse> CreatePageAsync(Guid sectionId, string title, bool hidden = false)
         {
             return CreateActivityAsync(sectionId, new { kind = "page", title, body = "Treść", hidden });
+        }
+
+        /// <summary>The start of a real PDF: the server checks the first bytes, not the name.</summary>
+        protected static byte[] PdfBytes(string text = "Sylabus")
+        {
+            return Encoding.ASCII.GetBytes($"%PDF-1.4\n% {text}\n%%EOF\n");
+        }
+
+        /// <summary>A PNG signature and a little more: enough for the server to recognise the image.</summary>
+        protected static byte[] PngBytes(int length = 64)
+        {
+            var bytes = new byte[length];
+            new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }.CopyTo(bytes, 0);
+            bytes[^1] = (byte)Random.Shared.Next(256);
+
+            return bytes;
+        }
+
+        /// <summary>A multipart form; <paramref name="file"/> goes to the field <c>file</c>.</summary>
+        protected static MultipartFormDataContent Form(
+            (string Name, byte[] Content, string ContentType)? file,
+            params (string Name, string Value)[] fields)
+        {
+            var form = new MultipartFormDataContent();
+
+            if (file is { } value)
+            {
+                var content = new ByteArrayContent(value.Content);
+                content.Headers.ContentType = MediaTypeHeaderValue.Parse(value.ContentType);
+                form.Add(content, "file", value.Name);
+            }
+
+            foreach (var (name, text) in fields)
+            {
+                form.Add(new StringContent(text), name);
+            }
+
+            return form;
+        }
+
+        protected static MultipartFormDataContent FileActivityForm(
+            string fileName,
+            byte[] content,
+            string title = "Sylabus",
+            bool hidden = false)
+        {
+            return Form((fileName, content, "application/pdf"), ("kind", "file"), ("title", title), ("summary", ""), ("hidden", hidden ? "true" : "false"));
+        }
+
+        protected async Task<CourseActivityResponse> CreateFileActivityAsync(
+            Guid sectionId,
+            string fileName = "Sylabus.pdf",
+            byte[]? content = null,
+            bool hidden = false)
+        {
+            var response = await SendAsAsync(
+                Teacher,
+                HttpMethod.Post,
+                $"{CourseUrl}/sections/{sectionId}/activities",
+                FileActivityForm(fileName, content ?? PdfBytes(), hidden: hidden));
+            response.StatusCode.ShouldBe(HttpStatusCode.Created);
+
+            return (await response.Content.ReadFromJsonAsync<CourseActivityResponse>())!;
+        }
+
+        protected async Task<CourseBannerResponse> UploadBannerAsync(byte[]? image = null, string focusX = "0.5", string focusY = "0.5")
+        {
+            var response = await SendAsAsync(
+                Teacher,
+                HttpMethod.Put,
+                $"{CourseUrl}/banner",
+                Form(("baner.png", image ?? PngBytes(), "image/png"), ("focusX", focusX), ("focusY", focusY)));
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+            return (await response.Content.ReadFromJsonAsync<CourseBannerResponse>())!;
+        }
+
+        /// <summary>Stored files in a media folder ("activities" or "banners").</summary>
+        protected int StoredFileCount(string folder)
+        {
+            var path = Path.Combine(Fixture.Factory.MediaRoot, folder);
+
+            return Directory.Exists(path) ? Directory.GetFiles(path).Length : 0;
         }
 
         protected async Task<CourseAnnouncementResponse> CreateAnnouncementAsync(string title, string body)

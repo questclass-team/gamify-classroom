@@ -9,6 +9,7 @@ namespace QuestClass.Core.Entities
         public const int AboutMaxLength = 4000;
         public const int CodeMaxLength = 40;
         public const int BreaksMax = 10;
+        public const long BannerMaxBytes = 2 * 1024 * 1024;
 
         public required Guid GroupId { get; init; }
 
@@ -25,6 +26,15 @@ namespace QuestClass.Core.Entities
 
         /// <summary>Breaks inside the term, sorted by their first day; stored as JSON.</summary>
         public List<CourseBreak> Breaks { get; set; } = [];
+
+        /// <summary>Storage key of the banner image, or null while the course has none.</summary>
+        public string? BannerKey { get; set; }
+
+        /// <summary>The point of the banner kept in every crop, 0–1 from the left.</summary>
+        public double BannerFocusX { get; set; } = 0.5;
+
+        /// <summary>The point of the banner kept in every crop, 0–1 from the top.</summary>
+        public double BannerFocusY { get; set; } = 0.5;
 
         public required DateTimeOffset UpdatedAt { get; set; }
     }

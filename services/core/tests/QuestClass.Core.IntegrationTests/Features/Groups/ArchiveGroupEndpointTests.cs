@@ -37,7 +37,7 @@ namespace QuestClass.Core.IntegrationTests.Features.Groups
 
             (await ListAsync(teacher, "/api/core/groups")).Select(item => item.Name).ShouldBe(["Bazy danych"]);
             var archived = (await ListAsync(teacher, "/api/core/groups?archived=true")).ShouldHaveSingleItem();
-            archived.ShouldBe(new GroupSummaryResponse(group.Id, "Algorytmy", 1, archived.CreatedAt, body.ArchivedAt));
+            archived.ShouldBe(new GroupSummaryResponse(group.Id, "Algorytmy", 1, archived.CreatedAt, body.ArchivedAt, Banner: null));
         }
 
         [Fact]

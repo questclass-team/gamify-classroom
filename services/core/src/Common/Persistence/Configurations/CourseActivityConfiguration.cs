@@ -18,6 +18,9 @@ namespace QuestClass.Core.Common.Persistence.Configurations
                         $"kind IN ('{ActivityKinds.Page}', '{ActivityKinds.Link}', '{ActivityKinds.File}', " +
                         $"'{ActivityKinds.Meeting}')");
                     tableBuilder.HasCheckConstraint(
+                        "ck_course_activities_file",
+                        $"(kind = '{ActivityKinds.File}') = (file_key IS NOT NULL)");
+                    tableBuilder.HasCheckConstraint(
                         "ck_course_activities_meeting_end",
                         "ends_at IS NULL OR (starts_at IS NOT NULL AND ends_at >= starts_at)");
                 });
@@ -55,6 +58,15 @@ namespace QuestClass.Core.Common.Persistence.Configurations
 
             builder.Property(activity => activity.Place)
                 .HasMaxLength(CourseActivity.PlaceMaxLength);
+
+            builder.Property(activity => activity.FileKey)
+                .HasMaxLength(64);
+
+            builder.Property(activity => activity.FileName)
+                .HasMaxLength(CourseActivity.FileNameMaxLength);
+
+            builder.Property(activity => activity.FileContentType)
+                .HasMaxLength(100);
         }
     }
 }

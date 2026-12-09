@@ -172,6 +172,7 @@ a required setting is missing or invalid.
 | `RateLimiting__LoginPermitsPerMinute` | no (20) | login attempts per client IP per minute |
 | `RefreshToken__SessionLifetimeHours` | no (8), 1–8 | how long a login session lasts; refreshing does not extend it |
 | `RefreshToken__ReuseGracePeriodSeconds` | no (30), 0–300 | a just-rotated cookie arriving again within this time is not treated as theft |
+| `Media__Root` | no (`media`, next to the app) | `/app/media` — directory of uploaded course files and banners (the `core-media` volume in Docker) |
 
 ## Authentication
 
@@ -289,13 +290,25 @@ A teacher creates groups and sees only their own (FR-06, FR-07). Shapes and stat
 The group is the course (SCRUM-42): its teacher edits it, its students read it. Shapes and status codes:
 [`docs/api.md`](../../docs/api.md#course); the frontend contract is `frontend/src/api/course.ts`.
 
-- Tables: `courses` (the details, key = group id, written the first time the teacher saves them; breaks are a `jsonb`
-  column), `course_sections`, `course_activities` (deleted with their section) and `course_announcements`. Sections and
+- Tables: `courses` (the details and the banner, key = group id, written the first time the teacher saves either;
+  breaks are a `jsonb` column), `course_sections`, `course_activities` (deleted with their section) and `course_announcements`. Sections and
   activities keep a `position`; the order endpoints rewrite it for the whole list.
 - `CourseAccess` decides who may read (`GET`, the group's teacher or a member student) and who may change (the teacher of
   an active group); the endpoints' policies keep admins (and students, for changes) out with `403`.
 - A student never receives a hidden activity. Ids of another course's sections, activities or announcements are `404`
   even through the teacher's own course.
+- **Uploaded files** (file activities, banners) live in `Media__Root` (`IMediaStorage`, `Common/Storage`); in Docker
+  that is the `core-media` volume at `/app/media`, locally `media/` next to the app (git-ignored). A file is stored as
+  `activities/<random>.<ext>` or `banners/<random>.<ext>`, never under the client's name; the row keeps the key, the
+  original name, size and the type the server chose. The type is decided by `FileTypes` from the extension and the
+  first bytes. Files are removed after their row: a failed delete only leaves a harmless orphan.
+- A file activity is created at the address of the others but as multipart: `CreateFileActivityEndpoint` and
+  `CreateActivityEndpoint` share the route and are told apart by `[Consumes]`. Swagger shows both bodies on one
+  operation (`AlsoConsumesFormAttribute`).
+- Upload requests may be up to 21 MB (`MediaLimits`, the same as nginx's `client_max_body_size`). nginx answers a
+  larger one `413` before core sees it; sent to core directly, core stops reading it and answers `400`.
+- Banners are served by `GET /api/core/media/banners/{name}` without a token, because an `<img>` cannot send one; the
+  random name is the only way to reach the file. `GET /groups` and `GET /me/groups` carry each group's `banner`.
 - PATCH bodies use `Optional<T>` (`Common/Api`): a property that was not sent is told apart from one sent as `null`,
   so `"endsAt": null` can remove a meeting's end. Rules that need the stored activity are checked in the handler and
   reported like validation errors (`Error.InvalidField` → `errors.{Field}`).

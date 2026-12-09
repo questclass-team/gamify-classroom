@@ -10,6 +10,8 @@ namespace QuestClass.Core.Entities
         public const int BodyMaxLength = 20_000;
         public const int UrlMaxLength = 2000;
         public const int PlaceMaxLength = 200;
+        public const int FileNameMaxLength = 255;
+        public const long FileMaxBytes = 20 * 1024 * 1024;
 
         public Guid Id { get; init; } = Guid.CreateVersion7();
 
@@ -42,6 +44,18 @@ namespace QuestClass.Core.Entities
 
         /// <summary>meeting: where it takes place.</summary>
         public string? Place { get; set; }
+
+        /// <summary>file: the storage key of the uploaded file (set exactly for file activities).</summary>
+        public string? FileKey { get; set; }
+
+        /// <summary>file: the name the teacher uploaded it with, shown and used for downloads.</summary>
+        public string? FileName { get; set; }
+
+        /// <summary>file: size in bytes.</summary>
+        public long? FileSize { get; set; }
+
+        /// <summary>file: the type it is served as, decided by the server from its extension and content.</summary>
+        public string? FileContentType { get; set; }
 
         public required DateTimeOffset CreatedAt { get; init; }
 

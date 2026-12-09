@@ -20,9 +20,28 @@ namespace QuestClass.Core.Features.Courses.Shared
                 activity.StartsAt,
                 activity.EndsAt,
                 activity.Place,
-                File: null,
+                activity.FileKey is null
+                    ? null
+                    : new CourseFileResponse(activity.FileName!, activity.FileSize ?? 0, activity.FileContentType!),
                 activity.CreatedAt,
                 activity.UpdatedAt);
+        }
+
+        /// <summary>The course's banner, or null while it has none.</summary>
+        public static CourseBannerResponse? ToBannerResponse(this Course? course)
+        {
+            return course?.BannerKey is null
+                ? null
+                : new CourseBannerResponse(BannerUrl(course.BannerKey), course.BannerFocusX, course.BannerFocusY);
+        }
+
+        /// <summary>
+        /// The public address of a banner image. An image tag sends no access token, so banners are served without
+        /// one; the 128-bit random name is the only way to reach the file.
+        /// </summary>
+        public static string BannerUrl(string bannerKey)
+        {
+            return $"/api/core/media/{bannerKey}";
         }
 
         /// <param name="section">The section.</param>
