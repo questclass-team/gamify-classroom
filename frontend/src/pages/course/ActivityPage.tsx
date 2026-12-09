@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useParams } from 'react-router'
 import {
   downloadActivityFile,
@@ -24,9 +24,11 @@ import {
   VideoIcon,
 } from './courseIcons'
 import { KIND_LABEL } from './courseKinds'
-import { CourseGate, KindTile, Missing } from './CourseParts'
+import { ActPanel, CourseGate, KindTile, Missing } from './CourseParts'
+import { saveBlob } from './saveBlob'
 import { findActivity, putActivity, useCourseOutlet, type CourseOutlet } from './courseState'
 import { ActivityDialog } from './PrzegladEdit'
+import { AssignmentFacts, AssignmentView } from './assignment/AssignmentView'
 
 /** `…/groups/:groupId/aktywnosc/:activityId`: one activity of the course, any kind. */
 export function ActivityPage() {
@@ -55,43 +57,6 @@ export function ActivityPage() {
       }}
     </CourseGate>
   )
-}
-
-/** A titled card on the activity page (the lab's activity Panel). */
-function ActPanel({
-  id,
-  title,
-  action,
-  children,
-}: {
-  id: string
-  title: string
-  action?: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <section aria-labelledby={id} className="blask-panel">
-      <div className="blask-panel-head flex-wrap gap-y-2">
-        <h3 id={id} className="blask-act-panel__title">
-          {title}
-        </h3>
-        {action}
-      </div>
-      <div className="blask-act-panel__body">{children}</div>
-    </section>
-  )
-}
-
-/** Saves a Blob under a name through a temporary link. */
-function saveBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  document.body.append(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 // ---- kinds ----
@@ -305,6 +270,8 @@ function ActivityBody({ course, activity }: { course: Course; activity: CourseAc
       return <FileView groupId={course.groupId} activity={activity} />
     case 'meeting':
       return <MeetingView course={course} activity={activity} />
+    case 'assignment':
+      return <AssignmentView course={course} activity={activity} />
   }
 }
 
@@ -387,6 +354,11 @@ function Activity({
                 {meetingWhen(activity.startsAt, activity.endsAt)}
               </span>
             )}
+            {activity.kind === 'assignment' && activity.dueAt !== null && (
+              <span className="blask-chip blask-chip-light blask-num">
+                Termin: {meetingWhen(activity.dueAt, null)}
+              </span>
+            )}
             {activity.hidden && (
               <span className="blask-chip blask-chip-line">
                 <EyeOffIcon className="size-3.5" />
@@ -440,6 +412,7 @@ function Activity({
                 </dd>
               </div>
             )}
+            {activity.kind === 'assignment' && <AssignmentFacts activity={activity} />}
             {course.canEdit && (
               <div>
                 <dt>Widoczność</dt>

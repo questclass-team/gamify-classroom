@@ -29,6 +29,7 @@ import {
   type CourseAnnouncement,
   type CourseSection,
 } from '../../api/course'
+import { ApiError } from '../../api/client'
 import { apiErrorMessage } from '../../api/errorMessage'
 import { BlaskNotice } from '../../components/blask/BlaskNotice'
 import { Button } from '../../components/blask/Button'
@@ -53,6 +54,7 @@ import {
   type Errors,
   type SectionField,
 } from './courseForm'
+import { AssignmentDialogFields } from './assignment/AssignmentDialogFields'
 import { TrashIcon } from './courseIcons'
 import { KIND_LABEL } from './courseKinds'
 
@@ -66,6 +68,16 @@ import { KIND_LABEL } from './courseKinds'
 const SAVE_ERRORS = {
   400: 'Serwer odrzucił zmiany. Sprawdź pola formularza.',
   404: 'Tego elementu już nie ma w kursie. Odśwież stronę.',
+}
+
+/**
+ * The Polish message of a failed save. `errors.Kind` comes only from a kind the server does not
+ * handle yet: zadania and testy before Core ships SCRUM-44 and SCRUM-46.
+ */
+function saveError(caught: unknown): string {
+  if (caught instanceof ApiError && caught.status === 400 && caught.problem?.errors?.Kind)
+    return 'Ten rodzaj aktywności nie jest jeszcze obsługiwany przez serwer. Pojawi się w kolejnym sprincie.'
+  return apiErrorMessage(caught, SAVE_ERRORS)
 }
 
 function DialogFooter({
@@ -99,7 +111,7 @@ function useSave() {
     try {
       onDone(await request())
     } catch (caught) {
-      setError(apiErrorMessage(caught, SAVE_ERRORS))
+      setError(saveError(caught))
     } finally {
       setSaving(false)
     }
@@ -550,6 +562,9 @@ export function ActivityDialog({
               onChange={(event) => set({ url: event.target.value })}
             />
           </>
+        )}
+        {kind === 'assignment' && (
+          <AssignmentDialogFields draft={draft} errors={errors} set={set} />
         )}
 
         <Checkbox
