@@ -107,6 +107,7 @@ function GroupLayout({ groupId }: { groupId: string }) {
               { to: `${base}/config`, label: 'Punkty i rangi' },
               { to: `${base}/sklep`, label: 'Sklep' },
               { to: `${base}/eksport`, label: 'Eksport' },
+              { to: `${base}/oceny`, label: 'Oceny' },
             ]}
           />
           <Outlet
