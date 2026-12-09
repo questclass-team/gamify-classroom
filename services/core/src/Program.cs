@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using QuestClass.Core.Common.Api;
 using QuestClass.Core.Common.Persistence;
 using QuestClass.Core.Features.Auth;
+using QuestClass.Core.Features.Courses;
 using QuestClass.Core.Features.Groups;
 using QuestClass.Core.Features.Students;
 using QuestClass.Core.Features.Users;
@@ -33,7 +34,8 @@ builder.Services
     .AddAuthFeature()
     .AddUsersFeature()
     .AddGroupsFeature()
-    .AddStudentsFeature();
+    .AddStudentsFeature()
+    .AddCoursesFeature();
 
 var app = builder.Build();
 

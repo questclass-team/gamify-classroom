@@ -23,6 +23,221 @@ namespace QuestClass.Core.Common.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("QuestClass.Core.Entities.Course", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("About")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("about");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("code");
+
+                    b.Property<DateOnly?>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<DateOnly?>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("GroupId")
+                        .HasName("pk_courses");
+
+                    b.ToTable("courses", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_courses_term", "(starts_on IS NULL) = (ends_on IS NULL) AND (ends_on IS NULL OR ends_on >= starts_on)");
+                        });
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.CourseActivity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Body")
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<bool>("Hidden")
+                        .HasColumnType("boolean")
+                        .HasColumnName("hidden");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Place")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("place");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("SectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("section_id");
+
+                    b.Property<DateTimeOffset?>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("summary");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("url");
+
+                    b.HasKey("Id")
+                        .HasName("pk_course_activities");
+
+                    b.HasIndex("SectionId", "Position")
+                        .HasDatabaseName("ix_course_activities_section_id_position");
+
+                    b.ToTable("course_activities", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_course_activities_kind", "kind IN ('page', 'link', 'file', 'meeting')");
+
+                            t.HasCheckConstraint("ck_course_activities_meeting_end", "ends_at IS NULL OR (starts_at IS NOT NULL AND ends_at >= starts_at)");
+
+                            t.HasCheckConstraint("ck_course_activities_title_not_blank", "btrim(title) <> ''");
+                        });
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.CourseAnnouncement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_course_announcements");
+
+                    b.HasIndex("AuthorId")
+                        .HasDatabaseName("ix_course_announcements_author_id");
+
+                    b.HasIndex("GroupId", "CreatedAt")
+                        .HasDatabaseName("ix_course_announcements_group_id_created_at");
+
+                    b.ToTable("course_announcements", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_course_announcements_body_not_blank", "btrim(body) <> ''");
+
+                            t.HasCheckConstraint("ck_course_announcements_title_not_blank", "btrim(title) <> ''");
+                        });
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.CourseSection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("summary");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_course_sections");
+
+                    b.HasIndex("GroupId", "Position")
+                        .HasDatabaseName("ix_course_sections_group_id_position");
+
+                    b.ToTable("course_sections", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_course_sections_title_not_blank", "btrim(title) <> ''");
+                        });
+                });
+
             modelBuilder.Entity("QuestClass.Core.Entities.Group", b =>
                 {
                     b.Property<Guid>("Id")
@@ -230,6 +445,84 @@ namespace QuestClass.Core.Common.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_users_role", "role IN ('student', 'teacher', 'admin')");
                         });
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.Course", b =>
+                {
+                    b.HasOne("QuestClass.Core.Entities.Group", null)
+                        .WithOne()
+                        .HasForeignKey("QuestClass.Core.Entities.Course", "GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_courses_groups_group_id");
+
+                    b.OwnsMany("QuestClass.Core.Entities.CourseBreak", "Breaks", b1 =>
+                        {
+                            b1.Property<Guid>("CourseGroupId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<DateOnly>("EndsOn");
+
+                            b1.Property<string>("Label")
+                                .IsRequired()
+                                .HasMaxLength(60);
+
+                            b1.Property<DateOnly>("StartsOn");
+
+                            b1.HasKey("CourseGroupId", "__synthesizedOrdinal")
+                                .HasName("pk_courses");
+
+                            b1.ToTable("courses", "core");
+
+                            b1
+                                .ToJson("breaks")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CourseGroupId")
+                                .HasConstraintName("fk_courses_courses_course_group_id");
+                        });
+
+                    b.Navigation("Breaks");
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.CourseActivity", b =>
+                {
+                    b.HasOne("QuestClass.Core.Entities.CourseSection", null)
+                        .WithMany()
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_course_activities_course_sections_section_id");
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.CourseAnnouncement", b =>
+                {
+                    b.HasOne("QuestClass.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_course_announcements_users_author_id");
+
+                    b.HasOne("QuestClass.Core.Entities.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_course_announcements_groups_group_id");
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.CourseSection", b =>
+                {
+                    b.HasOne("QuestClass.Core.Entities.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_course_sections_groups_group_id");
                 });
 
             modelBuilder.Entity("QuestClass.Core.Entities.Group", b =>

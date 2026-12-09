@@ -49,7 +49,7 @@ namespace QuestClass.Core.Common.Api
                     Title = "QuestClass Core API",
                     Version = "v1",
                     Description = "Identity and groups: LDAP login, JWT, roles, CSV account import, class groups, " +
-                        "student profiles (nickname, avatar)."
+                        "group courses, student profiles (nickname, avatar)."
                 });
 
                 var xmlDocumentPath = Path.Combine(
@@ -66,6 +66,26 @@ namespace QuestClass.Core.Common.Api
                     Description = "Access token from POST /api/core/auth/login."
                 });
                 options.OperationFilter<AuthorizeOperationFilter>();
+
+                // Optional<T> is a PATCH property that may be left out: in the document it is just T.
+                options.MapType<Optional<string?>>(() => new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String | JsonSchemaType.Null
+                });
+                options.MapType<Optional<bool?>>(() => new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Boolean | JsonSchemaType.Null
+                });
+                options.MapType<Optional<DateTimeOffset?>>(() => new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String | JsonSchemaType.Null,
+                    Format = "date-time"
+                });
+                options.MapType<Optional<Guid?>>(() => new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String | JsonSchemaType.Null,
+                    Format = "uuid"
+                });
             });
             services.AddFluentValidationRulesToSwagger();
         }
