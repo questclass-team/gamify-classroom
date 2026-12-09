@@ -132,14 +132,17 @@ namespace QuestClass.Core.IntegrationTests.Infrastructure
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        /// <summary>Sends the request with an access token of <paramref name="caller"/>; <paramref name="json"/> is the body.</summary>
-        protected Task<HttpResponseMessage> SendAsAsync(User caller, HttpMethod method, string url, object? json = null)
+        /// <summary>
+        /// Sends the request with an access token of <paramref name="caller"/>; <paramref name="body"/> is sent as JSON,
+        /// or as it is when it is already <see cref="HttpContent"/> (a multipart form).
+        /// </summary>
+        protected Task<HttpResponseMessage> SendAsAsync(User caller, HttpMethod method, string url, object? body = null)
         {
             var request = new HttpRequestMessage(method, url);
 
-            if (json is not null)
+            if (body is not null)
             {
-                request.Content = JsonContent.Create(json);
+                request.Content = body as HttpContent ?? JsonContent.Create(body);
             }
 
             UseToken(request, IssueTokenFor(caller));

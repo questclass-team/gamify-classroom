@@ -96,6 +96,10 @@ services:
       Ldap__BaseDn: ${LDAP_BASE_DN:-dc=labs,dc=questclass,dc=test}
       Jwt__Secret: ${JWT_SECRET:?set JWT_SECRET in .env}
       Bootstrap__AdminLogins: ${CORE_ADMIN_LOGINS:-admin}
+      Media__Root: /app/media
+    # Course files and banners survive rebuilds of the image.
+    volumes:
+      - core-media:/app/media
     depends_on:
       core-migrate:
         condition: service_completed_successfully
@@ -160,6 +164,7 @@ services:
       - "${NGINX_PORT:-8080}:80"
 
 volumes:
+  core-media:
   game-media:
   postgres-data:
   ldap-data:

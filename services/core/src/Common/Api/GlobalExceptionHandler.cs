@@ -37,6 +37,32 @@ namespace QuestClass.Core.Common.Api
                 return true;
             }
 
+            // The server refused to read the request, for example a body over the endpoint's size limit (413).
+            if (exception is BadHttpRequestException badRequest)
+            {
+                _logger.LogInformation(
+                    "Request refused with {StatusCode}: {Reason}. Method: {Method}, Path: {Path}",
+                    badRequest.StatusCode,
+                    badRequest.Message,
+                    httpContext.Request.Method,
+                    httpContext.Request.Path);
+
+                httpContext.Response.StatusCode = badRequest.StatusCode;
+
+                return await _problemDetailsService.TryWriteAsync(new ProblemDetailsContext
+                {
+                    HttpContext = httpContext,
+                    Exception = exception,
+                    ProblemDetails = new ProblemDetails
+                    {
+                        Status = badRequest.StatusCode,
+                        Detail = badRequest.StatusCode == StatusCodes.Status413PayloadTooLarge
+                            ? "The request is too large."
+                            : "The request could not be read."
+                    }
+                });
+            }
+
             _logger.LogError(
                 exception,
                 "Unhandled exception while processing {Method} {Path}",
