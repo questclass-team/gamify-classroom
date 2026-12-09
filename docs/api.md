@@ -279,7 +279,7 @@ is missing or belongs to another course. An archived group (SCRUM-68) is still r
 - **Files.** PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, ODT/ODS/ODP, TXT, CSV, ZIP, PNG, JPG/JPEG or WebP, 1 byte to 20 MB,
   a name of ≤ 255 characters. The type is decided by the extension **and the first bytes** (an HTML page named `.pdf`
   is refused), never by the type the browser sends; problems are `400` with `errors.File`. A request over 21 MB is
-  `413`. Downloads are always attachments (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`); a
+  `413` from nginx. Downloads are always attachments (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`); a
   hidden file is `404` for students. Replacing or deleting a file activity, or deleting its section, removes the
   stored file.
 - **Banner.** A PNG, JPEG or WebP image (by its content) of ≤ 2 MB, else `errors.File`; `focusX`/`focusY` are 0–1

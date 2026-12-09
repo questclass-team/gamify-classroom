@@ -305,8 +305,8 @@ The group is the course (SCRUM-42): its teacher edits it, its students read it. 
 - A file activity is created at the address of the others but as multipart: `CreateFileActivityEndpoint` and
   `CreateActivityEndpoint` share the route and are told apart by `[Consumes]`. Swagger shows both bodies on one
   operation (`AlsoConsumesFormAttribute`).
-- Uploads may be up to 21 MB (`MediaLimits`, the same as nginx's `client_max_body_size`); a larger request is `413`
-  (`GlobalExceptionHandler` answers a `BadHttpRequestException` with its own status).
+- Upload requests may be up to 21 MB (`MediaLimits`, the same as nginx's `client_max_body_size`). nginx answers a
+  larger one `413` before core sees it; sent to core directly, core stops reading it and answers `400`.
 - Banners are served by `GET /api/core/media/banners/{name}` without a token, because an `<img>` cannot send one; the
   random name is the only way to reach the file. `GET /groups` and `GET /me/groups` carry each group's `banner`.
 - PATCH bodies use `Optional<T>` (`Common/Api`): a property that was not sent is told apart from one sent as `null`,

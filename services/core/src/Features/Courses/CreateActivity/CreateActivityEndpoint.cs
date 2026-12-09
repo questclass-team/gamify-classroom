@@ -24,7 +24,7 @@ namespace QuestClass.Core.Features.Courses.CreateActivity
         /// <response code="403">The caller is not a teacher.</response>
         /// <response code="404">The group is not the caller's, or the section is not in its course.</response>
         /// <response code="409">The group is archived.</response>
-        /// <response code="413">The request is larger than 21 MB.</response>
+        /// <response code="413">The request is larger than 21 MB (answered by nginx).</response>
         [HttpPost]
         [Consumes("application/json")]
         [AlsoConsumesForm(typeof(CreateFileActivityRequest))]
