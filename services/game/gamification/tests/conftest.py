@@ -21,6 +21,7 @@ def token_factory() -> Callable[..., str]:
         audience: str = "questclass",
         expires_in: int = 300,
         subject: str = "123",
+        name: str | None = None,
     ) -> str:
         now = datetime.now(UTC)
         now_timestamp = int(now.timestamp())
@@ -34,6 +35,8 @@ def token_factory() -> Callable[..., str]:
             "exp": int((now + timedelta(seconds=expires_in)).timestamp()),
             "jti": "gamification-api-test-token",
         }
+        if name is not None:
+            payload["name"] = name
         return jwt.encode(
             payload,
             str(settings.SIMPLE_JWT["SIGNING_KEY"]),

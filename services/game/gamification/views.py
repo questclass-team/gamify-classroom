@@ -23,7 +23,12 @@ from common.core_client import (
 )
 from common.permissions import IsStudent, IsTeacher, IsTeacherOrStudent
 
-from .exports import build_grading_csv, build_students_csv, export_filename
+from .exports import (
+    build_grading_csv,
+    build_history_csv,
+    build_students_csv,
+    export_filename,
+)
 from .models import GroupGameConfiguration
 from .serializers import (
     AwardBadgeSerializer,
@@ -769,3 +774,37 @@ class GroupGradingExportView(APIView):
         group = get_group_details(request, group_id)
         content = build_grading_csv(group_id=group_id, group=group)
         return csv_download(request, content, export_filename(group.name, "zaliczenie"))
+
+
+class GroupHistoryExportView(APIView):
+    permission_classes = (IsAuthenticated, IsTeacher)
+    renderer_classes = (JSONRenderer,)
+    content_negotiation_class = CSVDownloadNegotiation
+
+    @extend_schema(
+        summary="Export group reward and purchase history as CSV",
+        description=(
+            "Downloads every point reward, bonus purchase and badge award of an owned "
+            "group, oldest first. Revoked badges stay in the file with their "
+            "revocation date."
+        ),
+        responses={
+            (200, "application/octet-stream"): OpenApiTypes.BINARY,
+            (200, "text/csv"): OpenApiTypes.BINARY,
+            401: None,
+            403: None,
+            404: None,
+            503: None,
+        },
+    )
+    def get(self, request: Request, group_id: UUID) -> HttpResponse:
+        group = get_group_details(request, group_id)
+        content = build_history_csv(
+            group_id=group_id,
+            group=group,
+            teacher_id=str(request.auth["sub"]),
+            teacher_name=str(
+                request.auth.get("name") or request.auth.get("login") or ""
+            ),
+        )
+        return csv_download(request, content, export_filename(group.name, "historia"))

@@ -9,6 +9,7 @@ from gamification.views import (
     CurrencyIconView,
     GroupGameConfigView,
     GroupGradingExportView,
+    GroupHistoryExportView,
     GroupPurchasesView,
     GroupRankingView,
     GroupRulesView,
@@ -123,5 +124,10 @@ urlpatterns = [
         "groups/<uuid:group_id>/export/grading.csv",
         GroupGradingExportView.as_view(),
         name="group-grading-export",
+    ),
+    path(
+        "groups/<uuid:group_id>/export/history.csv",
+        GroupHistoryExportView.as_view(),
+        name="group-history-export",
     ),
 ]

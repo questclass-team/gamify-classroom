@@ -654,6 +654,31 @@ A purchase keeps its original bonus name and is included even if the offer has s
 time zone). It is empty for ranks and badges. A student without any of these elements has no row;
 if there are no rows, the response contains only the header.
 
+### Group history CSV export
+
+`GET /api/game/groups/{groupId}/export/history.csv` downloads the whole reward history of the group:
+every point reward, bonus purchase and badge award, oldest first. It has the same teacher-only
+access, error responses and encoding as `students.csv`, including for archived groups. The attachment
+is named `<group-slug>-historia-<YYYY-MM-DD>.csv`.
+
+```csv
+Data;Login;Imię i nazwisko;Rodzaj;Punkty;Powód;Przyznał;Cofnięto
+2026-12-01 10:00;akowalska;Anna Kowalska;Punkty;50;Aktywność;Jan Nowak;
+2026-12-01 11:00;akowalska;Anna Kowalska;Odznaka;;Pomocna dłoń;Jan Nowak;2026-12-02 09:00
+2026-12-02 13:00;akowalska;Anna Kowalska;Zakup;-5;Dodatkowa próba;Anna Kowalska;
+```
+
+- `Data` and `Cofnięto` use the application's time zone in the `YYYY-MM-DD HH:MM` format.
+- `Rodzaj` is `Punkty`, `Odznaka` or `Zakup`. A purchase has the negative price in `Punkty` and the bonus
+  name it was bought under in `Powód`; a badge has an empty `Punkty` and its name in `Powód`.
+- A revoked badge stays in the file with its revocation time in `Cofnięto` (FR-16); the column is empty
+  for every other row.
+- `Przyznał` is the downloading teacher's name (the `name` claim of the token) for their own rewards and
+  the student's name for a purchase. It is empty for an account Core no longer lists in the group.
+- Entries of students who left the group stay in the file with an empty login and name.
+- A group without any history returns only the header. Text that could be read as a spreadsheet formula
+  is prefixed with an apostrophe.
+
 ## Local API documentation
 
 After starting Docker Compose, open:
