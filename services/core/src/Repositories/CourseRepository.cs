@@ -20,7 +20,55 @@ namespace QuestClass.Core.Repositories
             return _dbContext.Courses.SingleOrDefaultAsync(course => course.GroupId == groupId, cancellationToken);
         }
 
-        public async Task SaveDetailsAsync(Course details, CancellationToken cancellationToken = default)
+        public Task SaveDetailsAsync(Course details, CancellationToken cancellationToken = default)
+        {
+            return SaveAsync(
+                details,
+                stored =>
+                {
+                    stored.About = details.About;
+                    stored.Code = details.Code;
+                    stored.StartsOn = details.StartsOn;
+                    stored.EndsOn = details.EndsOn;
+                    stored.Breaks = details.Breaks;
+                    stored.UpdatedAt = details.UpdatedAt;
+                },
+                cancellationToken);
+        }
+
+        public Task SaveBannerAsync(Course details, CancellationToken cancellationToken = default)
+        {
+            return SaveAsync(
+                details,
+                stored =>
+                {
+                    stored.BannerKey = details.BannerKey;
+                    stored.BannerFocusX = details.BannerFocusX;
+                    stored.BannerFocusY = details.BannerFocusY;
+                    stored.UpdatedAt = details.UpdatedAt;
+                },
+                cancellationToken);
+        }
+
+        public async Task<IReadOnlyDictionary<Guid, Course>> GetBannersAsync(
+            IReadOnlyCollection<Guid> groupIds,
+            CancellationToken cancellationToken = default)
+        {
+            if (groupIds.Count == 0)
+            {
+                return new Dictionary<Guid, Course>();
+            }
+
+            return await _dbContext.Courses
+                .AsNoTracking()
+                .Where(course => groupIds.Contains(course.GroupId) && course.BannerKey != null)
+                .ToDictionaryAsync(course => course.GroupId, cancellationToken);
+        }
+
+        /// <param name="details">The course row, tracked or new.</param>
+        /// <param name="copyTo">Copies the changed fields onto the row a concurrent first save inserted.</param>
+        /// <param name="cancellationToken">Cancels the save.</param>
+        private async Task SaveAsync(Course details, Action<Course> copyTo, CancellationToken cancellationToken)
         {
             if (_dbContext.Entry(details).State == EntityState.Detached)
             {
@@ -34,15 +82,10 @@ namespace QuestClass.Core.Repositories
             catch (DbUpdateException exception)
                 when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
             {
-                // A concurrent first save inserted the row a moment earlier: overwrite it with these details.
+                // A concurrent first save inserted the row a moment earlier: overwrite only what this save changes.
                 _dbContext.Entry(details).State = EntityState.Detached;
                 var stored = await _dbContext.Courses.SingleAsync(course => course.GroupId == details.GroupId, cancellationToken);
-                stored.About = details.About;
-                stored.Code = details.Code;
-                stored.StartsOn = details.StartsOn;
-                stored.EndsOn = details.EndsOn;
-                stored.Breaks = details.Breaks;
-                stored.UpdatedAt = details.UpdatedAt;
+                copyTo(stored);
                 await _dbContext.SaveChangesAsync(cancellationToken);
             }
         }

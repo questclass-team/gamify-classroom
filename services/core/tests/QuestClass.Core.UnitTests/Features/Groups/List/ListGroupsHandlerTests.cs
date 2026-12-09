@@ -1,5 +1,6 @@
 using NSubstitute;
 using QuestClass.Core.Entities;
+using QuestClass.Core.Features.Courses.Shared;
 using QuestClass.Core.Features.Groups.List;
 using QuestClass.Core.Features.Groups.Shared;
 using QuestClass.Core.Repositories;
@@ -10,11 +11,14 @@ namespace QuestClass.Core.UnitTests.Features.Groups.List
     public sealed class ListGroupsHandlerTests
     {
         private readonly IGroupRepository _groups = Substitute.For<IGroupRepository>();
+        private readonly ICourseRepository _courses = Substitute.For<ICourseRepository>();
         private readonly ListGroupsHandler _handler;
 
         public ListGroupsHandlerTests()
         {
-            _handler = new ListGroupsHandler(_groups);
+            _courses.GetBannersAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+                .Returns(new Dictionary<Guid, Course>());
+            _handler = new ListGroupsHandler(_groups, _courses);
         }
 
         [Fact]
@@ -25,12 +29,24 @@ namespace QuestClass.Core.UnitTests.Features.Groups.List
             var databases = NewGroup("Bazy danych", teacherId);
             _groups.GetByTeacherAsync(teacherId, false, Arg.Any<CancellationToken>())
                 .Returns([new GroupWithStudentCount(algorithms, 12), new GroupWithStudentCount(databases, 0)]);
+            var bannerKey = $"banners/{Guid.NewGuid():N}.png";
+            _courses.GetBannersAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+                .Returns(new Dictionary<Guid, Course>
+                {
+                    [algorithms.Id] = new() { GroupId = algorithms.Id, BannerKey = bannerKey, BannerFocusX = 0.2, BannerFocusY = 0.9, UpdatedAt = DateTimeOffset.UtcNow }
+                });
 
             var result = await _handler.HandleAsync(teacherId, archived: false);
 
             result.Value.ShouldBe([
-                new GroupSummaryResponse(algorithms.Id, "Algorytmy", 12, algorithms.CreatedAt, null),
-                new GroupSummaryResponse(databases.Id, "Bazy danych", 0, databases.CreatedAt, null)
+                new GroupSummaryResponse(
+                    algorithms.Id,
+                    "Algorytmy",
+                    12,
+                    algorithms.CreatedAt,
+                    null,
+                    new CourseBannerResponse($"/api/core/media/{bannerKey}", 0.2, 0.9)),
+                new GroupSummaryResponse(databases.Id, "Bazy danych", 0, databases.CreatedAt, null, Banner: null)
             ]);
         }
 
@@ -45,7 +61,7 @@ namespace QuestClass.Core.UnitTests.Features.Groups.List
 
             var result = await _handler.HandleAsync(teacherId, archived: true);
 
-            result.Value.ShouldBe([new GroupSummaryResponse(archived.Id, "Algorytmy 2026", 30, archived.CreatedAt, archivedAt)]);
+            result.Value.ShouldBe([new GroupSummaryResponse(archived.Id, "Algorytmy 2026", 30, archived.CreatedAt, archivedAt, Banner: null)]);
             await _groups.DidNotReceive().GetByTeacherAsync(teacherId, false, Arg.Any<CancellationToken>());
         }
 

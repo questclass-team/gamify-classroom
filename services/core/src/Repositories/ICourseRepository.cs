@@ -15,6 +15,14 @@ namespace QuestClass.Core.Repositories
         Task SaveDetailsAsync(Course details, CancellationToken cancellationToken = default);
 
         /// <summary>"First Last" of a user, also of a deleted account; empty when the id is unknown.</summary>
+        /// <summary>Saves the banner of a course; a missing course row is created, its details left empty.</summary>
+        Task SaveBannerAsync(Course details, CancellationToken cancellationToken = default);
+
+        /// <summary>The courses with a banner among the given groups, by group id.</summary>
+        Task<IReadOnlyDictionary<Guid, Course>> GetBannersAsync(
+            IReadOnlyCollection<Guid> groupIds,
+            CancellationToken cancellationToken = default);
+
         Task<string> GetDisplayNameAsync(Guid userId, CancellationToken cancellationToken = default);
 
         /// <summary>The group's sections in the teacher's order.</summary>

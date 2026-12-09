@@ -11,10 +11,12 @@ namespace QuestClass.Core.Features.Groups.List
     public sealed class ListGroupsHandler
     {
         private readonly IGroupRepository _groupRepository;
+        private readonly ICourseRepository _courseRepository;
 
-        public ListGroupsHandler(IGroupRepository groupRepository)
+        public ListGroupsHandler(IGroupRepository groupRepository, ICourseRepository courseRepository)
         {
             _groupRepository = groupRepository;
+            _courseRepository = courseRepository;
         }
 
         public async Task<Result<IReadOnlyList<GroupSummaryResponse>>> HandleAsync(
@@ -23,9 +25,14 @@ namespace QuestClass.Core.Features.Groups.List
             CancellationToken cancellationToken = default)
         {
             var groups = await _groupRepository.GetByTeacherAsync(teacherId, archived, cancellationToken);
+            var courses = await _courseRepository.GetBannersAsync(
+                groups.Select(item => item.Group.Id).ToList(),
+                cancellationToken);
 
             return Result<IReadOnlyList<GroupSummaryResponse>>.Success(groups
-                .Select(item => item.Group.ToGroupSummaryResponse(item.StudentCount))
+                .Select(item => item.Group.ToGroupSummaryResponse(
+                    item.StudentCount,
+                    courses.GetValueOrDefault(item.Group.Id)))
                 .ToList());
         }
     }

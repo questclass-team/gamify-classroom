@@ -1,4 +1,5 @@
 using QuestClass.Core.Common.Results;
+using QuestClass.Core.Common.Storage;
 using QuestClass.Core.Features.Courses.Shared;
 using QuestClass.Core.Repositories;
 
@@ -9,15 +10,18 @@ namespace QuestClass.Core.Features.Courses.DeleteActivity
     {
         private readonly CourseAccess _courseAccess;
         private readonly ICourseRepository _courseRepository;
+        private readonly IMediaStorage _mediaStorage;
         private readonly ILogger<DeleteActivityHandler> _logger;
 
         public DeleteActivityHandler(
             CourseAccess courseAccess,
             ICourseRepository courseRepository,
+            IMediaStorage mediaStorage,
             ILogger<DeleteActivityHandler> logger)
         {
             _courseAccess = courseAccess;
             _courseRepository = courseRepository;
+            _mediaStorage = mediaStorage;
             _logger = logger;
         }
 
@@ -42,6 +46,11 @@ namespace QuestClass.Core.Features.Courses.DeleteActivity
             }
 
             await _courseRepository.DeleteActivityAsync(activity, cancellationToken);
+
+            if (activity.FileKey is not null)
+            {
+                _mediaStorage.Delete(activity.FileKey);
+            }
 
             _logger.LogInformation("Course activity deleted. GroupId: {GroupId}, ActivityId: {ActivityId}", groupId, activityId);
 

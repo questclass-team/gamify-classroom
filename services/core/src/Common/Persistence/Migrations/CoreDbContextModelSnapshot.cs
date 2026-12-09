@@ -35,6 +35,19 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("about");
 
+                    b.Property<double>("BannerFocusX")
+                        .HasColumnType("double precision")
+                        .HasColumnName("banner_focus_x");
+
+                    b.Property<double>("BannerFocusY")
+                        .HasColumnType("double precision")
+                        .HasColumnName("banner_focus_y");
+
+                    b.Property<string>("BannerKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("banner_key");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -58,6 +71,8 @@ namespace QuestClass.Core.Common.Persistence.Migrations
 
                     b.ToTable("courses", "core", t =>
                         {
+                            t.HasCheckConstraint("ck_courses_banner_focus", "banner_focus_x BETWEEN 0 AND 1 AND banner_focus_y BETWEEN 0 AND 1");
+
                             t.HasCheckConstraint("ck_courses_term", "(starts_on IS NULL) = (ends_on IS NULL) AND (ends_on IS NULL OR ends_on >= starts_on)");
                         });
                 });
@@ -80,6 +95,25 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                     b.Property<DateTimeOffset?>("EndsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
+
+                    b.Property<string>("FileContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("file_content_type");
+
+                    b.Property<string>("FileKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("file_key");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("file_name");
+
+                    b.Property<long?>("FileSize")
+                        .HasColumnType("bigint")
+                        .HasColumnName("file_size");
 
                     b.Property<bool>("Hidden")
                         .HasColumnType("boolean")
@@ -137,6 +171,8 @@ namespace QuestClass.Core.Common.Persistence.Migrations
 
                     b.ToTable("course_activities", "core", t =>
                         {
+                            t.HasCheckConstraint("ck_course_activities_file", "(kind = 'file') = (file_key IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_course_activities_kind", "kind IN ('page', 'link', 'file', 'meeting')");
 
                             t.HasCheckConstraint("ck_course_activities_meeting_end", "ends_at IS NULL OR (starts_at IS NOT NULL AND ends_at >= starts_at)");

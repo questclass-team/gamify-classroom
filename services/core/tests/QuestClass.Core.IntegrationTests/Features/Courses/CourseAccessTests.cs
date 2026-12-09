@@ -15,6 +15,7 @@ namespace QuestClass.Core.IntegrationTests.Features.Courses
         private Guid _sectionId;
         private Guid _activityId;
         private Guid _announcementId;
+        private Guid _fileActivityId;
 
         public CourseAccessTests(IntegrationTestFixture fixture)
             : base(fixture)
@@ -40,7 +41,13 @@ namespace QuestClass.Core.IntegrationTests.Features.Courses
             ("PUT activity order", "PUT", "/sections/{section}/activities/order", false, "activities"),
             ("POST announcement", "POST", "/announcements", false, new { title = "Tytuł", body = "Treść" }),
             ("PATCH announcement", "PATCH", "/announcements/{announcement}", false, new { title = "Zmiana" }),
-            ("DELETE announcement", "DELETE", "/announcements/{announcement}", false, null)
+            ("DELETE announcement", "DELETE", "/announcements/{announcement}", false, null),
+            ("POST file activity", "POST", "/sections/{section}/activities", false, "file activity form"),
+            ("PUT activity file", "PUT", "/activities/{file}/file", false, "file form"),
+            ("GET activity file", "GET", "/activities/{file}/file", true, null),
+            ("PUT banner", "PUT", "/banner", false, "banner form"),
+            ("PATCH banner", "PATCH", "/banner", false, new { focusX = 0.3, focusY = 0.7 }),
+            ("DELETE banner", "DELETE", "/banner", false, null)
         ];
 
         [Theory]
@@ -86,6 +93,8 @@ namespace QuestClass.Core.IntegrationTests.Features.Courses
             _sectionId = (await CreateSectionAsync("Tydzień 1")).Id;
             _activityId = (await CreatePageAsync(_sectionId, "Strona")).Id;
             _announcementId = (await CreateAnnouncementAsync("Witamy", "Treść")).Id;
+            _fileActivityId = (await CreateFileActivityAsync(_sectionId)).Id;
+            await UploadBannerAsync();
         }
 
         private Task<HttpResponseMessage> SendAsync(
@@ -95,11 +104,15 @@ namespace QuestClass.Core.IntegrationTests.Features.Courses
             var url = CourseUrl + endpoint.Path
                 .Replace("{section}", _sectionId.ToString())
                 .Replace("{activity}", _activityId.ToString())
-                .Replace("{announcement}", _announcementId.ToString());
+                .Replace("{announcement}", _announcementId.ToString())
+                .Replace("{file}", _fileActivityId.ToString());
             var body = endpoint.Body switch
             {
                 "sections" => new { sectionIds = new[] { _sectionId } },
-                "activities" => new { activityIds = new[] { _activityId } },
+                "activities" => new { activityIds = new[] { _activityId, _fileActivityId } },
+                "file activity form" => FileActivityForm("Zadania.pdf", PdfBytes()),
+                "file form" => Form(("Zadania.pdf", PdfBytes(), "application/pdf")),
+                "banner form" => Form(("baner.png", PngBytes(), "image/png")),
                 _ => endpoint.Body
             };
             var method = new HttpMethod(endpoint.Method);
@@ -113,7 +126,7 @@ namespace QuestClass.Core.IntegrationTests.Features.Courses
 
             if (body is not null)
             {
-                request.Content = JsonContent.Create(body);
+                request.Content = body as HttpContent ?? JsonContent.Create(body);
             }
 
             return Client.SendAsync(request);

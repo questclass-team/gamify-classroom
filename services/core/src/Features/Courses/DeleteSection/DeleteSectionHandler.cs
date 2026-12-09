@@ -1,24 +1,28 @@
 using QuestClass.Core.Common.Results;
+using QuestClass.Core.Common.Storage;
 using QuestClass.Core.Entities;
 using QuestClass.Core.Features.Courses.Shared;
 using QuestClass.Core.Repositories;
 
 namespace QuestClass.Core.Features.Courses.DeleteSection
 {
-    /// <summary>Deletes a section with its activities.</summary>
+    /// <summary>Deletes a section with its activities and their stored files.</summary>
     public sealed class DeleteSectionHandler
     {
         private readonly CourseAccess _courseAccess;
         private readonly ICourseRepository _courseRepository;
+        private readonly IMediaStorage _mediaStorage;
         private readonly ILogger<DeleteSectionHandler> _logger;
 
         public DeleteSectionHandler(
             CourseAccess courseAccess,
             ICourseRepository courseRepository,
+            IMediaStorage mediaStorage,
             ILogger<DeleteSectionHandler> logger)
         {
             _courseAccess = courseAccess;
             _courseRepository = courseRepository;
+            _mediaStorage = mediaStorage;
             _logger = logger;
         }
 
@@ -42,7 +46,18 @@ namespace QuestClass.Core.Features.Courses.DeleteSection
                 return Result.Failure(CourseErrors.SectionNotFound());
             }
 
+            // The rows go with the section (cascade); their files are removed once the rows are gone.
+            var fileKeys = (await _courseRepository.GetSectionActivitiesAsync(section.Id, cancellationToken))
+                .Select(activity => activity.FileKey)
+                .OfType<string>()
+                .ToList();
+
             await _courseRepository.DeleteSectionAsync(section, cancellationToken);
+
+            foreach (var key in fileKeys)
+            {
+                _mediaStorage.Delete(key);
+            }
 
             _logger.LogInformation("Course section deleted. GroupId: {GroupId}, SectionId: {SectionId}", groupId, sectionId);
 

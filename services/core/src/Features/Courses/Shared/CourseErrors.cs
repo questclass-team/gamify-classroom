@@ -18,6 +18,11 @@ namespace QuestClass.Core.Features.Courses.Shared
             return Error.NotFound("Courses.ActivityNotFound", "The activity does not exist in this course.");
         }
 
+        public static Error BannerNotFound()
+        {
+            return Error.NotFound("Courses.BannerNotFound", "The course has no banner.");
+        }
+
         public static Error AnnouncementNotFound()
         {
             return Error.NotFound("Courses.AnnouncementNotFound", "The announcement does not exist in this course.");

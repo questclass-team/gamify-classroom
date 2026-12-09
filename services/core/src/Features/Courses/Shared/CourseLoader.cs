@@ -37,7 +37,7 @@ namespace QuestClass.Core.Features.Courses.Shared
                 (details?.Breaks ?? [])
                     .Select(item => new CourseBreakResponse(item.StartsOn, item.EndsOn, item.Label))
                     .ToList(),
-                Banner: null,
+                details.ToBannerResponse(),
                 sections.Select(section => section.ToResponse(bySection[section.Id])).ToList(),
                 announcements.Select(item => item.ToResponse()).ToList(),
                 CanEdit: reader.IsOwner && group.ArchivedAt is null);

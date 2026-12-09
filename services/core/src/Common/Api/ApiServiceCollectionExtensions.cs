@@ -67,6 +67,10 @@ namespace QuestClass.Core.Common.Api
                 });
                 options.OperationFilter<AuthorizeOperationFilter>();
 
+                // A file activity is created at the address of the others, as multipart instead of JSON.
+                options.ResolveConflictingActions(AlsoConsumesFormOperationFilter.ResolveConflict);
+                options.OperationFilter<AlsoConsumesFormOperationFilter>();
+
                 // Optional<T> is a PATCH property that may be left out: in the document it is just T.
                 options.MapType<Optional<string?>>(() => new OpenApiSchema
                 {
