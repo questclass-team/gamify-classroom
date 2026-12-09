@@ -15,6 +15,7 @@ import { EmptyState, LoadingState, Skeleton } from '../../components/blask/State
 import { dateFormat, plural } from '../../format'
 import { useShell } from '../../layout/shellContext'
 import { CourseBanner } from '../course/banner/CourseBanner'
+import { GroupFolders } from '../folders/GroupFolders'
 import { groupNameError, groupSaveError } from './groupName'
 
 const CARD_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,18.75rem),1fr))] gap-5'
@@ -123,13 +124,11 @@ function GroupsList({
     )
   }
   return (
-    <ul className={CARD_GRID} aria-label="Grupy">
-      {state.data.map((group) => (
-        <li key={group.id} className="flex">
-          <GroupCard group={group} />
-        </li>
-      ))}
-    </ul>
+    <GroupFolders
+      groups={state.data}
+      viewKey="qc:groups-view:teacher"
+      renderCard={(group) => <GroupCard group={group} />}
+    />
   )
 }
 

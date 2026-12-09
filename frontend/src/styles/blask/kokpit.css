@@ -1,0 +1,764 @@
+/* Kokpit (ported from the lab's kokpit.css): the page's columns, the Najbliższe line, notes
+   handwritten in Caveat and the full-screen calendar. Prefix blask-. */
+@import '@fontsource-variable/caveat';
+
+@layer components {
+  /* ---- The columns follow the width the content frame has: one column (Najbliższe, Notatki,
+     Kalendarz, Twoje grupy), main + rail with the calendar under Najbliższe, then three. ---- */
+  .blask-kokpit-frame {
+    container: blask-kokpit / inline-size;
+  }
+
+  .blask-kokpit-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  .blask-kokpit-main,
+  .blask-kokpit-side {
+    display: contents;
+  }
+
+  @container blask-kokpit (max-width: 53.999rem) {
+    .blask-kokpit-notes {
+      order: 2;
+    }
+
+    .blask-kokpit-cal {
+      order: 3;
+    }
+
+    .blask-kokpit-groups {
+      order: 4;
+    }
+  }
+
+  @container blask-kokpit (min-width: 54rem) {
+    .blask-kokpit-grid {
+      grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+    }
+
+    .blask-kokpit-main,
+    .blask-kokpit-side {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.25rem;
+      align-content: start;
+      min-width: 0;
+    }
+  }
+
+  @container blask-kokpit (min-width: 74rem) {
+    .blask-kokpit-grid {
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(19rem, 23rem);
+    }
+
+    .blask-kokpit-main {
+      display: contents;
+    }
+  }
+
+  /* ---- Najbliższe: the line ahead of "Teraz" is unlit; nodes by kind. -------------------- */
+  .blask-ray__node[data-state='event'] {
+    background: var(--blask-ray-ring);
+    box-shadow:
+      0 0 0 3px var(--blask-ray-ring),
+      inset 0 0 0 1.5px color-mix(in srgb, var(--color-blask-graphite) 45%, transparent);
+  }
+
+  /* Deadlines (assignments, quizzes) take this one: the outline with a touch more light. */
+  .blask-ray__node[data-state='due'] {
+    background: var(--blask-ray-ring);
+    box-shadow:
+      0 0 0 3px var(--blask-ray-ring),
+      inset 0 0 0 2px var(--color-blask-iris),
+      0 0 8px rgb(108 59 244 / 0.3);
+  }
+
+  /* A deadline's mark in the calendars: the group's light in an iris ring. */
+  :is(.blask-cal-dot, .blask-calfull__dot)[data-due] {
+    box-shadow:
+      0 0 0 1.5px var(--color-blask-white),
+      0 0 0 2.5px var(--color-blask-iris);
+  }
+
+  .blask-agenda-link {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 3px;
+    transition: text-decoration-color 240ms var(--blask-ease);
+  }
+
+  .blask-agenda-link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .blask-hand {
+    font-family: 'Caveat Variable', 'Caveat', cursive;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+
+  /* ---- Note papers: pastel light in five colours, a paler header strip and an accent. ----- */
+  :is(.blask-note, .blask-note-tag, .blask-note-swatch) {
+    --note-ink: #14162b;
+    --note-soft: #4f5472;
+    --note-meta: #454a63;
+    --note-link: #1d29d6;
+    --note-shadow: rgb(29 41 214 / 0.26);
+  }
+
+  :is(.blask-note, .blask-note-tag, .blask-note-swatch)[data-color='peri'] {
+    --note-paper: #dfe5ff;
+    --note-strip: #edf0ff;
+    --note-accent: #2b3bff;
+  }
+
+  :is(.blask-note, .blask-note-tag, .blask-note-swatch)[data-color='lavender'] {
+    --note-paper: #e9e0fe;
+    --note-strip: #f4efff;
+    --note-accent: #6c3bf4;
+  }
+
+  :is(.blask-note, .blask-note-tag, .blask-note-swatch)[data-color='mist'] {
+    --note-paper: #e4e8f2;
+    --note-strip: #f0f2f8;
+    --note-accent: #3d4aa8;
+  }
+
+  :is(.blask-note, .blask-note-tag, .blask-note-swatch)[data-color='rose'] {
+    --note-paper: #f9e1ea;
+    --note-strip: #fdeff4;
+    --note-accent: #c72a5c;
+  }
+
+  :is(.blask-note, .blask-note-tag, .blask-note-swatch)[data-color='azure'] {
+    --note-paper: #d9ecfb;
+    --note-strip: #ebf6fe;
+    --note-accent: #1468b8;
+  }
+
+  /* The evening: the same papers in deep tints, written in pearl. */
+  [data-theme='dark'] :is(.blask-note, .blask-note-tag, .blask-note-swatch) {
+    --note-ink: #fbfaff;
+    --note-soft: #c9cef6;
+    --note-meta: #d6dafb;
+    --note-link: #d0d5ff;
+    --note-shadow: rgb(2 4 24 / 0.75);
+  }
+
+  [data-theme='dark'] :is(.blask-note, .blask-note-tag, .blask-note-swatch)[data-color='peri'] {
+    --note-paper: #2a347f;
+    --note-strip: #343f92;
+    --note-accent: #a5b0ff;
+  }
+
+  [data-theme='dark'] :is(.blask-note, .blask-note-tag, .blask-note-swatch)[data-color='lavender'] {
+    --note-paper: #352a72;
+    --note-strip: #403384;
+    --note-accent: #c2aeff;
+  }
+
+  [data-theme='dark'] :is(.blask-note, .blask-note-tag, .blask-note-swatch)[data-color='mist'] {
+    --note-paper: #252d57;
+    --note-strip: #2e3765;
+    --note-accent: #c3c9f5;
+  }
+
+  [data-theme='dark'] :is(.blask-note, .blask-note-tag, .blask-note-swatch)[data-color='rose'] {
+    --note-paper: #4a2550;
+    --note-strip: #572d5e;
+    --note-accent: #ffa3c2;
+  }
+
+  [data-theme='dark'] :is(.blask-note, .blask-note-tag, .blask-note-swatch)[data-color='azure'] {
+    --note-paper: #173f66;
+    --note-strip: #1d4a76;
+    --note-accent: #86cbff;
+  }
+
+  /* The stage: the fan of papers behind, the top note, the pin; swipeable sideways. */
+  .blask-note-stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    padding: 18px 14px 22px;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .blask-note-stage > * {
+    grid-area: 1 / 1;
+  }
+
+  .blask-note {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 18.5rem);
+    aspect-ratio: 1 / 0.94;
+    border-radius: 3px 3px 7px 4px;
+    background: var(--note-paper);
+    color: var(--note-ink);
+    box-shadow:
+      0 1px 1px rgb(14 16 32 / 0.06),
+      0 18px 28px -16px var(--note-shadow),
+      0 34px 44px -36px rgb(14 16 32 / 0.35);
+  }
+
+  .blask-note[data-note-top] {
+    z-index: 1;
+    cursor: grab;
+  }
+
+  .blask-note[data-note-top]:active {
+    cursor: grabbing;
+  }
+
+  .blask-note--behind {
+    box-shadow: 0 10px 22px -16px var(--note-shadow);
+    transition: background-color 400ms ease;
+  }
+
+  .blask-note--behind-1 {
+    transform: translate(-9px, 9px) rotate(-5deg);
+  }
+
+  .blask-note--behind-2 {
+    transform: translate(10px, 13px) rotate(3.5deg);
+  }
+
+  .blask-note--editing {
+    cursor: auto;
+  }
+
+  .blask-note-stage__pin {
+    z-index: 2;
+    align-self: start;
+    justify-self: center;
+    margin-top: -20px;
+  }
+
+  .blask-note__strip {
+    display: flex;
+    flex: none;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1.75rem;
+    padding: 0.625rem 0.875rem 0.5rem;
+    border-radius: 3px 3px 0 0;
+    background: var(--note-strip);
+    color: var(--note-meta);
+    font-size: 0.8125rem;
+    font-weight: 550;
+  }
+
+  .blask-note__body {
+    display: grid;
+    flex: 1;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+    padding: 0.5rem 1rem 0.875rem;
+  }
+
+  .blask-note__text {
+    align-self: center;
+    overflow: hidden;
+    color: var(--note-ink);
+    font-size: clamp(1.5rem, 1.15rem + 0.7vw, 1.875rem);
+    line-height: 1.12;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .blask-note__soft {
+    color: var(--note-soft);
+  }
+
+  .blask-note__link {
+    display: inline-flex;
+    justify-self: start;
+    align-items: center;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+    color: var(--note-link);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--note-link) 40%, transparent);
+    text-underline-offset: 3px;
+  }
+
+  .blask-note__link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* Done: a hand-drawn strike sweeps through every line and the ink fades to soft. */
+  .blask-strike__line {
+    background-image: linear-gradient(var(--note-accent), var(--note-accent));
+    background-repeat: no-repeat;
+    background-position: 0 60%;
+    background-size: 0% 2.5px;
+  }
+
+  .blask-strike__line[data-done='true'] {
+    background-size: 100% 2.5px;
+    color: var(--note-soft);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .blask-strike__line {
+      transition:
+        background-size 800ms var(--blask-ease),
+        color 400ms ease;
+    }
+  }
+
+  /* Writing on the paper. */
+  .blask-note__input {
+    width: 100%;
+    height: 100%;
+    resize: none;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--note-ink);
+    font-size: clamp(1.5rem, 1.15rem + 0.7vw, 1.875rem);
+    line-height: 1.12;
+    text-align: center;
+    caret-color: var(--note-accent);
+  }
+
+  .blask-note__input::placeholder {
+    color: var(--note-soft);
+    opacity: 0.8;
+  }
+
+  .blask-note__input:focus-visible {
+    outline: 2px dashed var(--note-accent);
+    outline-offset: 2px;
+  }
+
+  .blask-note__input[aria-invalid='true'] {
+    outline: 2px dashed var(--color-blask-raspberry);
+    outline-offset: 2px;
+  }
+
+  /* The list: a mini sticky with the time in handwriting. */
+  .blask-note-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.875rem;
+    width: 100%;
+    padding: 0.5rem;
+    border-radius: 12px;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 240ms ease;
+  }
+
+  .blask-note-row:hover {
+    background: var(--color-blask-mist);
+  }
+
+  .blask-note-row:active {
+    background: var(--color-blask-haze);
+  }
+
+  .blask-note-row[aria-current='true'] {
+    background: var(--color-blask-peri-soft);
+    box-shadow: inset 0 0 0 1px var(--color-blask-haze);
+  }
+
+  .blask-note-tag {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.875rem;
+    height: 2.625rem;
+    border-radius: 2px 2px 5px 3px;
+    background: var(--note-paper);
+    color: var(--note-ink);
+    font-size: 1.125rem;
+    line-height: 1;
+    transform: rotate(-3deg);
+    box-shadow: 0 7px 12px -7px var(--note-shadow);
+  }
+
+  li:nth-child(even) > .blask-note-row .blask-note-tag {
+    transform: rotate(2deg);
+  }
+
+  /* Colour swatches in the editor. */
+  .blask-note-swatch {
+    cursor: pointer;
+  }
+
+  .blask-note-swatch__chip {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 4px 4px 9px 6px;
+    background: var(--note-paper);
+    color: transparent;
+    box-shadow: inset 0 0 0 1px rgb(14 16 32 / 0.08);
+    transition: box-shadow 240ms ease;
+  }
+
+  .blask-note-swatch input:checked + .blask-note-swatch__chip {
+    color: var(--note-accent);
+    box-shadow:
+      0 0 0 2px var(--color-blask-white),
+      0 0 0 4px var(--note-accent);
+  }
+
+  .blask-note-swatch input:focus-visible + .blask-note-swatch__chip {
+    outline: 2px solid var(--blask-focus);
+    outline-offset: 6px;
+  }
+
+  /* Notes inside the calendar: a mini paper in the agenda, a square mark in the grid. */
+  .blask-note.blask-note--mini {
+    display: block;
+    width: 100%;
+    aspect-ratio: auto;
+    border-radius: 3px 3px 6px 4px;
+    box-shadow: 0 8px 16px -12px var(--note-shadow);
+  }
+
+  .blask-note--mini .blask-note__strip {
+    padding: 0.375rem 0.625rem;
+    font-size: 0.75rem;
+  }
+
+  .blask-note-tag.blask-note-tag--dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 1px;
+    box-shadow: inset 0 0 0 1px var(--note-accent);
+  }
+
+  /* ---- The calendar card's days. ---------------------------------------------------------- */
+  .blask-cal-day {
+    display: flex;
+    min-height: 3.5rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.25rem;
+    padding-top: 0.375rem;
+    border-radius: 12px;
+    color: var(--color-blask-ink);
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: background-color 200ms ease;
+  }
+
+  @media (min-width: 640px) {
+    .blask-cal-day {
+      min-height: 4.25rem;
+      align-items: flex-start;
+      padding: 0.5rem 0.5rem 0;
+    }
+  }
+
+  .blask-cal-day:hover {
+    background: var(--color-blask-mist);
+  }
+
+  .blask-cal-day:active {
+    background: var(--color-blask-haze);
+  }
+
+  .blask-cal-day[data-outside] {
+    color: #6b7088;
+  }
+
+  [data-theme='dark'] .blask-cal-day[data-outside] {
+    color: #8f96c8;
+  }
+
+  .blask-cal-day[aria-pressed='true'] {
+    background: var(--color-blask-peri-soft);
+    box-shadow: inset 0 0 0 1.5px var(--color-blask-cobalt);
+  }
+
+  /* Today: the cobalt light on the number, in the card and in the full view. */
+  :is(.blask-cal-day, [data-today]) .blask-cal-num {
+    display: grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    flex: none;
+    place-items: center;
+    border-radius: 999px;
+  }
+
+  [data-today] .blask-cal-num {
+    background: #2b3bff;
+    color: #fbfaff;
+    font-weight: 600;
+    box-shadow:
+      0 0 0 2px var(--color-blask-white),
+      0 0 12px 2px rgb(43 59 255 / 0.35);
+  }
+
+  /* ---- The full-screen calendar: a modal dialog whose panel grows out of the card. -------- */
+  html:has(.blask-calfull[open]) {
+    overflow: hidden;
+  }
+
+  .blask-calfull {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-blask-ink);
+    overflow: hidden;
+  }
+
+  .blask-calfull::backdrop {
+    background: rgb(6 10 43 / 0.3);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .blask-calfull[open]::backdrop {
+      animation: blask-calfull-fade 500ms ease both;
+    }
+  }
+
+  @keyframes blask-calfull-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .blask-calfull__panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--color-blask-paper);
+    will-change: clip-path;
+  }
+
+  .blask-calfull__bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.25rem;
+    padding: 0.875rem 1.5rem;
+    border-bottom: 1px solid var(--color-blask-line);
+    background: color-mix(in srgb, var(--color-blask-white) 88%, transparent);
+    backdrop-filter: blur(14px);
+  }
+
+  .blask-calfull__panel[data-narrow] .blask-calfull__bar {
+    padding: 0.75rem 1rem;
+  }
+
+  .blask-calfull__body {
+    display: grid;
+    flex: 1 0 auto;
+    gap: 1.5rem;
+    padding: 1.25rem 1.5rem 2rem;
+  }
+
+  @media (min-width: 1280px) {
+    .blask-calfull__body {
+      grid-template-columns: minmax(0, 1fr) 21rem;
+    }
+  }
+
+  .blask-calfull__agenda {
+    min-width: 0;
+    padding: 1.25rem;
+    border: 1px solid var(--color-blask-line);
+    border-radius: 20px;
+    background: var(--color-blask-white);
+    align-self: start;
+  }
+
+  /* The phone sheet is a column: the agenda takes its whole width. */
+  .blask-calfull__panel[data-narrow] .blask-calfull__agenda {
+    align-self: stretch;
+    padding: 1rem;
+  }
+
+  .blask-calfull__month {
+    display: grid;
+    flex: 1 0 auto;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 1px;
+    overflow: hidden;
+    border: 1px solid var(--color-blask-line);
+    border-radius: 20px;
+    background: var(--color-blask-line);
+  }
+
+  .blask-calfull__cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-width: 0;
+    min-height: 6.25rem;
+    padding: 0.5rem;
+    background: var(--color-blask-white);
+    color: var(--color-blask-ink);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 200ms ease;
+  }
+
+  .blask-calfull__cell:hover {
+    background: var(--color-blask-mist);
+  }
+
+  .blask-calfull__cell:active {
+    background: var(--color-blask-haze);
+  }
+
+  .blask-calfull__cell:focus-visible {
+    position: relative;
+    z-index: 1;
+    outline-offset: -3px;
+  }
+
+  .blask-calfull__cell[data-outside] {
+    background: color-mix(in srgb, var(--color-blask-paper) 70%, var(--color-blask-white));
+    color: #6b7088;
+  }
+
+  [data-theme='dark'] .blask-calfull__cell[data-outside] {
+    color: #8f96c8;
+  }
+
+  .blask-calfull__cell[aria-pressed='true'] {
+    background: var(--color-blask-peri-soft);
+    box-shadow: inset 0 0 0 1.5px var(--color-blask-cobalt);
+  }
+
+  .blask-calfull__num {
+    display: grid;
+    place-items: center;
+    width: 1.875rem;
+    height: 1.875rem;
+    flex: none;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  [data-today] .blask-calfull__num {
+    background: #2b3bff;
+    color: #fbfaff;
+    box-shadow:
+      0 0 0 2px var(--color-blask-white),
+      0 0 12px 2px rgb(43 59 255 / 0.35);
+  }
+
+  .blask-calfull__item {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    padding: 0.1875rem 0.5rem;
+    border-radius: 7px;
+    color: var(--color-blask-ink);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .blask-calfull__dot {
+    width: 0.375rem;
+    height: 0.375rem;
+    flex: none;
+    border-radius: 999px;
+  }
+
+  .blask-note.blask-calfull__note {
+    display: flex;
+    width: auto;
+    min-width: 0;
+    aspect-ratio: auto;
+    padding: 0.0625rem 0.5rem;
+    border-radius: 2px 2px 5px 3px;
+    font-size: 1rem;
+    line-height: 1.2;
+    box-shadow: 0 5px 10px -8px var(--note-shadow);
+  }
+
+  .blask-note.blask-calfull__note--week {
+    display: block;
+    padding: 0.375rem 0.625rem 0.5rem;
+  }
+
+  .blask-calfull__more {
+    padding: 0 0.5rem;
+    color: var(--color-blask-graphite);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .blask-calfull__week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .blask-calfull__col {
+    min-width: 0;
+    min-height: max(22rem, calc(100dvh - 9.5rem));
+    padding: 0.5rem;
+    border: 1px solid var(--color-blask-line);
+    border-radius: 16px;
+    background: var(--color-blask-white);
+  }
+
+  .blask-calfull__col-head,
+  .blask-calfull__strip-day {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.375rem;
+    border-radius: 12px;
+    color: var(--color-blask-graphite);
+    cursor: pointer;
+    transition: background-color 200ms ease;
+  }
+
+  .blask-calfull__strip-day {
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.5rem 0 0.625rem;
+    color: var(--color-blask-ink);
+  }
+
+  :is(.blask-calfull__col-head, .blask-calfull__strip-day):hover {
+    background: var(--color-blask-mist);
+  }
+
+  :is(.blask-calfull__col-head, .blask-calfull__strip-day)[aria-pressed='true'] {
+    background: var(--color-blask-peri-soft);
+    box-shadow: inset 0 0 0 1.5px var(--color-blask-cobalt);
+    color: var(--color-blask-ink);
+  }
+}

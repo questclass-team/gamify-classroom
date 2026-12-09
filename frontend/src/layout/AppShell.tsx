@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { Link, NavLink, Outlet } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 import { fetchMyProfile } from '../api/student'
 import type { AvatarKey, CurrentUser, Role } from '../api/types'
 import { useApiData } from '../api/useApiData'
@@ -25,14 +25,24 @@ import { AccountMenu } from './AccountMenu'
 import { ShellContext, useShell, type ShellValue } from './shellContext'
 import { StudentProfileContext, type StudentProfileValue } from './studentProfile'
 
-/** The app links of each role; a link stays lit on the pages below it unless `end` is set. */
-const NAV: Record<Role, { to: string; label: string; end?: boolean }[]> = {
+/**
+ * The app links of each role; a link stays lit on the pages below it, and when two links match
+ * (Moje grupy is `/teacher`, Kokpit `/teacher/kokpit`; Import kont `/admin`, Role `/admin/role`)
+ * the longer one wins.
+ */
+const NAV: Record<Role, { to: string; label: string }[]> = {
   admin: [
-    { to: '/admin', label: 'Import kont', end: true },
+    { to: '/admin', label: 'Import kont' },
     { to: '/admin/role', label: 'Role' },
   ],
-  teacher: [{ to: '/teacher', label: 'Moje grupy' }],
-  student: [{ to: '/student', label: 'Moje grupy' }],
+  teacher: [
+    { to: '/teacher/kokpit', label: 'Kokpit' },
+    { to: '/teacher', label: 'Moje grupy' },
+  ],
+  student: [
+    { to: '/student/kokpit', label: 'Kokpit' },
+    { to: '/student', label: 'Moje grupy' },
+  ],
 }
 
 const TOAST_MS = 6000
@@ -93,6 +103,7 @@ function ShellFrame({
   children?: ReactNode
 }) {
   const { logout } = useAuth()
+  const { pathname } = useLocation()
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
   const [asideSlot, setAsideSlot] = useState<HTMLElement | null>(null)
   const [subnavSlot, setSubnavSlot] = useState<HTMLElement | null>(null)
@@ -125,13 +136,23 @@ function ShellFrame({
     }
   }, [])
 
+  const current = NAV[user.role]
+    .filter((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))
+    .reduce<string | null>(
+      (longest, item) => (longest === null || item.to.length > longest.length ? item.to : longest),
+      null,
+    )
   const links = (
     <ul className="flex items-center gap-1">
       {NAV[user.role].map((item) => (
         <li key={item.to} className="flex-none">
-          <NavLink to={item.to} end={item.end} className="blask-navlink">
+          <Link
+            to={item.to}
+            aria-current={item.to === current ? 'page' : undefined}
+            className="blask-navlink"
+          >
             {item.label}
-          </NavLink>
+          </Link>
         </li>
       ))}
     </ul>
