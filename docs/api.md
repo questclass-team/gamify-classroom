@@ -219,6 +219,76 @@ Game checks that a student or teacher belongs to a group by calling `GET /api/co
 caller's token: `200` means they do (a student finds their own id, the token's `sub`, in the list), `401`/`403`/`404`
 that they do not. The same list gives the nicknames and avatars for rankings.
 
+### Course
+
+The group **is** the course (SCRUM-42). Its teacher (the owner) reads and changes it; a student in the group (a member)
+only reads it. The frontend's types are in `frontend/src/api/course.ts`. All paths start with
+`/api/core/groups/{groupId}/course`.
+
+| Endpoint | Who | Request | Success |
+|---|---|---|---|
+| `GET ""` | owner, member | — | `200 Course` |
+| `PUT ""` | owner | `{ about, code, startsOn, endsOn, breaks }` | `200 Course` |
+| `POST /sections` | owner | `{ title, summary? }` | `201 CourseSection` (added at the end) |
+| `PATCH /sections/{sectionId}` | owner | `{ title?, summary? }` | `200 CourseSection` |
+| `DELETE /sections/{sectionId}` | owner | — | `204`, together with its activities |
+| `PUT /sections/order` | owner | `{ sectionIds }` | `200 CourseSection[]` in the new order |
+| `POST /sections/{sectionId}/activities` | owner | JSON `{ kind, title, summary?, hidden?, body?, url?, startsAt?, endsAt?, place? }` | `201 CourseActivity` (added at the end of the section) |
+| `PATCH /activities/{activityId}` | owner | any of the fields above and `sectionId` | `200 CourseActivity` |
+| `PUT /sections/{sectionId}/activities/order` | owner | `{ activityIds }` | `200 CourseActivity[]` in the new order |
+| `DELETE /activities/{activityId}` | owner | — | `204` |
+| `POST /announcements` | owner | `{ title, body }` | `201 CourseAnnouncement` |
+| `PATCH /announcements/{announcementId}` | owner | `{ title?, body? }` | `200 CourseAnnouncement` |
+| `DELETE /announcements/{announcementId}` | owner | — | `204` |
+
+**Access (NFR-02).** `401` without a token; `403` for an admin, and for a student on an endpoint that changes the
+course; `404 Groups.NotFound` when the caller is neither the group's teacher nor a student in it (another teacher's
+group too); `404 Courses.SectionNotFound` / `Courses.ActivityNotFound` / `Courses.AnnouncementNotFound` for an id that
+is missing or belongs to another course. An archived group (SCRUM-68) is still read, but every change answers
+`409 Groups.Archived`, and `canEdit` is false.
+
+**Rules.**
+
+- A course nobody filled in is empty (`about` and `code` are `""`, no term, no sections); reading it writes nothing.
+- `PUT ""` sends every field. Text is trimmed: `about` ≤ 4000, `code` ≤ 40. The term is both dates (`YYYY-MM-DD`) or
+  none, and does not end before it starts (`errors.Term`). At most 10 breaks, each inside the term, not ending before it
+  starts, with a label of ≤ 60 characters; they need the term and are stored by their first day (`errors.Breaks`).
+- Sections: title 1–120, summary ≤ 1000. Activities: title 1–160, summary ≤ 1000. The `kind` is `page`, `link` or
+  `meeting` here (a `file` activity is sent as multipart, see the next branch of SCRUM-42) and never changes. Only the
+  fields of the kind are stored, the others are ignored and come back as `null`:
+  - `page`: `body` ≤ 20 000 characters (plain text);
+  - `link`: `url` required, an `http://` or `https://` address of ≤ 2000 characters;
+  - `meeting`: `startsAt` required, `endsAt` optional and not before the start, `place` ≤ 200, optional `url` (the
+    online room).
+- `PATCH` changes only the properties sent. For a meeting, `"url": null` removes the room and `"endsAt": null` the end;
+  a new end is checked against the stored start. A link's address and a meeting's start cannot be removed (`400`).
+  `sectionId` moves the activity to the end of that section of the same course.
+- The order endpoints take **every** id of the course (sections) or of the section (activities) exactly once; anything
+  else is `400` with `errors.SectionIds` / `errors.ActivityIds`, and nothing changes.
+- Hidden activities are sent only to the owner. Announcements come newest first with the author's name.
+- Validation errors use the field names as keys (`errors.Title`, `errors.Url`, `errors.EndsAt` …).
+
+```json
+// Course
+{
+  "groupId": "<uuid>", "name": "Algorytmy", "teacherName": "Jan Kowalski",
+  "about": "Kurs algorytmów", "code": "ALG-1", "startsOn": "2026-10-01", "endsOn": "2027-01-31",
+  "breaks": [{ "startsOn": "2026-12-22", "endsOn": "2027-01-06", "label": "Ferie świąteczne" }],
+  "banner": null,
+  "sections": [{ "id": "<uuid>", "title": "Tydzień 1", "summary": "", "activities": [CourseActivity] }],
+  "announcements": [{ "id": "<uuid>", "title": "Witamy", "body": "…", "authorName": "Jan Kowalski",
+                      "createdAt": "…", "updatedAt": "…" }],
+  "canEdit": true
+}
+
+// CourseActivity (a meeting)
+{
+  "id": "<uuid>", "sectionId": "<uuid>", "kind": "meeting", "title": "Konsultacje", "summary": "", "hidden": false,
+  "body": null, "url": "https://meet.example/room", "startsAt": "2026-12-16T10:00:00+00:00", "endsAt": null,
+  "place": "Sala 101", "file": null, "createdAt": "…", "updatedAt": "…"
+}
+```
+
 ## Game service
 
 ### `GET /api/game/auth/me/`
@@ -696,8 +766,9 @@ http://localhost:8080/api/game/schema/
 ## Current scope
 
 Core issues the tokens (login, refresh, logout, `/me`), imports accounts and lets the admin grant or take away the
-teacher role, keeps the teachers' groups (renaming and archiving them too) and the students' nicknames and avatars,
-and lists a student's groups and a group's roster; Game verifies the same tokens.
+teacher role, keeps the teachers' groups (renaming and archiving them too), each group's course (details, sections,
+activities, announcements) and the students' nicknames and avatars, and lists a student's groups and a group's roster;
+Game verifies the same tokens.
 Both use the same `JWT_SECRET` (Core: `Jwt__Secret`), issuer `questclass-core`, audience `questclass` and
 `HS256` — checked end to end: a token from Core is accepted by `GET /api/game/auth/me/` with the same user id
 and role.

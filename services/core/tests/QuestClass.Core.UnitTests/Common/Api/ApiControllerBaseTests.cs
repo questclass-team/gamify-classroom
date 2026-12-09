@@ -32,6 +32,20 @@ namespace QuestClass.Core.UnitTests.Common.Api
         }
 
         [Fact]
+        public void HandleFailure_WhenAHandlerRejectsAField_ShouldAnswerLikeTheValidators()
+        {
+            var result = Result.Failure(Error.InvalidField("EndsAt", "The meeting cannot end before it starts."));
+
+            var response = _controller.Handle(result);
+
+            response.StatusCode.ShouldBe(StatusCodes.Status400BadRequest);
+            var problemDetails = response.Value.ShouldBeOfType<ValidationProblemDetails>();
+            problemDetails.Title.ShouldBe("Validation Failed");
+            problemDetails.Errors.ShouldHaveSingleItem().Key.ShouldBe("EndsAt");
+            problemDetails.Errors["EndsAt"].ShouldBe(["The meeting cannot end before it starts."]);
+        }
+
+        [Fact]
         public void HandleFailure_WhenResultIsSuccessful_ShouldThrow()
         {
             Should.Throw<InvalidOperationException>(() => _controller.Handle(Result.Success()));

@@ -23,6 +23,14 @@ namespace QuestClass.Core.Common.Persistence
 
         public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
 
+        public DbSet<Course> Courses => Set<Course>();
+
+        public DbSet<CourseSection> CourseSections => Set<CourseSection>();
+
+        public DbSet<CourseActivity> CourseActivities => Set<CourseActivity>();
+
+        public DbSet<CourseAnnouncement> CourseAnnouncements => Set<CourseAnnouncement>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.HasDefaultSchema(Schema);
