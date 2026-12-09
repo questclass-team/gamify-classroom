@@ -29,6 +29,7 @@ import {
   type CourseAnnouncement,
   type CourseSection,
 } from '../../api/course'
+import { ApiError } from '../../api/client'
 import { apiErrorMessage } from '../../api/errorMessage'
 import { BlaskNotice } from '../../components/blask/BlaskNotice'
 import { Button } from '../../components/blask/Button'
@@ -69,6 +70,16 @@ const SAVE_ERRORS = {
   404: 'Tego elementu już nie ma w kursie. Odśwież stronę.',
 }
 
+/**
+ * The Polish message of a failed save. `errors.Kind` comes only from a kind the server does not
+ * handle yet: zadania and testy before Core ships SCRUM-44 and SCRUM-46.
+ */
+function saveError(caught: unknown): string {
+  if (caught instanceof ApiError && caught.status === 400 && caught.problem?.errors?.Kind)
+    return 'Ten rodzaj aktywności nie jest jeszcze obsługiwany przez serwer. Pojawi się w kolejnym sprincie.'
+  return apiErrorMessage(caught, SAVE_ERRORS)
+}
+
 function DialogFooter({
   saving,
   onCancel,
@@ -100,7 +111,7 @@ function useSave() {
     try {
       onDone(await request())
     } catch (caught) {
-      setError(apiErrorMessage(caught, SAVE_ERRORS))
+      setError(saveError(caught))
     } finally {
       setSaving(false)
     }
