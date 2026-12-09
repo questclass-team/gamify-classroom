@@ -15,6 +15,7 @@ import { ShopPage } from './pages/student/ShopPage'
 import { StudentGroupRoute } from './pages/student/StudentGroupLayout'
 import { GroupAwardsPage } from './pages/teacher/awards/GroupAwardsPage'
 import { GroupConfigPage } from './pages/teacher/GroupConfigPage'
+import { GroupExportPage } from './pages/teacher/export/GroupExportPage'
 import { GroupShopPage } from './pages/teacher/shop/GroupShopPage'
 import { GroupLayoutRoute } from './pages/teacher/GroupLayout'
 import { GroupsPage } from './pages/teacher/GroupsPage'
@@ -60,6 +61,7 @@ export const router = createBrowserRouter([
                   { path: 'config', element: <GroupConfigPage /> },
                   { path: 'awards', element: <GroupAwardsPage /> },
                   { path: 'sklep', element: <GroupShopPage /> },
+                  { path: 'eksport', element: <GroupExportPage /> },
                 ],
               },
             ],

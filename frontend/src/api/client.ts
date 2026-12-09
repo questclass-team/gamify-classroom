@@ -58,6 +58,40 @@ export async function apiBlob(path: string, options: RequestOptions = {}): Promi
   return response.blob()
 }
 
+/** A file download: the body and the name the server gave it (null without Content-Disposition). */
+export interface ApiFile {
+  blob: Blob
+  filename: string | null
+}
+
+/** Like `apiBlob`, plus the file name from the response's Content-Disposition header. */
+export async function apiFile(path: string, options: RequestOptions = {}): Promise<ApiFile> {
+  const response = await request(path, options, 'application/octet-stream')
+  return {
+    blob: await response.blob(),
+    filename: filenameFromDisposition(response.headers.get('Content-Disposition')),
+  }
+}
+
+/**
+ * The file name of a Content-Disposition header: `filename*=utf-8''…` (Polish letters, RFC 5987)
+ * wins over a plain `filename="…"`; null when there is neither.
+ */
+export function filenameFromDisposition(header: string | null): string | null {
+  if (header === null) return null
+  const encoded = header.match(/filename\*\s*=\s*([^']*)'[^']*'([^;]+)/i)
+  if (encoded !== null) {
+    try {
+      return decodeURIComponent(encoded[2].trim())
+    } catch {
+      // A malformed escape: fall back to the plain name.
+    }
+  }
+  const plain = header.match(/filename\s*=\s*(?:"([^"]*)"|([^;]+))/i)
+  const name = (plain?.[1] ?? plain?.[2])?.trim()
+  return name === undefined || name === '' ? null : name
+}
+
 async function request(path: string, options: RequestOptions, accept: string): Promise<Response> {
   const { auth = true } = options
 
