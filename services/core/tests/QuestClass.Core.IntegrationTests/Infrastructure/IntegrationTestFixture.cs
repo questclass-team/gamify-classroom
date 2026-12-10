@@ -55,6 +55,8 @@ namespace QuestClass.Core.IntegrationTests.Infrastructure
 
             await _respawner.ResetAsync(connection);
 
+            Factory.GameRewards.Reset();
+
             // Uploaded files belong to the rows that were just removed.
             if (Directory.Exists(Factory.MediaRoot))
             {

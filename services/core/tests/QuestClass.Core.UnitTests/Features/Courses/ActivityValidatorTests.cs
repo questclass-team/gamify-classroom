@@ -27,8 +27,8 @@ namespace QuestClass.Core.UnitTests.Features.Courses
 
         [Theory]
         [InlineData("file", "A file activity is sent as multipart/form-data.")]
-        [InlineData("assignment", "Kind must be page, link or meeting.")]
-        [InlineData(null, "Kind must be page, link or meeting.")]
+        [InlineData("quiz", "Kind must be page, link, meeting or assignment.")]
+        [InlineData(null, "Kind must be page, link, meeting or assignment.")]
         public void Create_WithAKindNotSentAsJson_ShouldFailUnderKind(string? kind, string message)
         {
             var failure = _create.Validate(Create(kind)).Errors.ShouldHaveSingleItem();
@@ -64,6 +64,57 @@ namespace QuestClass.Core.UnitTests.Features.Courses
         }
 
         [Fact]
+        public void Create_AssignmentWithDeadlineAndPoints_ShouldPass()
+        {
+            var assignment = Create("assignment") with { DueAt = _start, MaxPoints = 1000 };
+
+            _create.Validate(assignment).IsValid.ShouldBeTrue();
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData(0.0)]
+        [InlineData(1001.0)]
+        [InlineData(2.5)]
+        [InlineData(-3.0)]
+        public void Create_AssignmentWithoutWholePointsFrom1To1000_ShouldFailUnderMaxPoints(double? maxPoints)
+        {
+            var assignment = Create("assignment") with { DueAt = _start, MaxPoints = (decimal?)maxPoints };
+
+            var failure = _create.Validate(assignment).Errors.ShouldHaveSingleItem();
+
+            (failure.PropertyName, failure.ErrorMessage)
+                .ShouldBe(("MaxPoints", "Max points must be a whole number from 1 to 1000."));
+        }
+
+        [Fact]
+        public void Create_AssignmentWithoutADeadline_ShouldFailUnderDueAt()
+        {
+            var assignment = Create("assignment") with { MaxPoints = 10 };
+
+            _create.Validate(assignment).Errors.ShouldHaveSingleItem().PropertyName.ShouldBe("DueAt");
+        }
+
+        [Fact]
+        public void Create_PageWithAssignmentFields_ShouldIgnoreThem()
+        {
+            var page = Create("page") with { MaxPoints = 0 };
+
+            _create.Validate(page).IsValid.ShouldBeTrue();
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1001)]
+        [InlineData(7.5)]
+        public void Update_MaxPointsNotWholeFrom1To1000_ShouldFailUnderMaxPoints(double maxPoints)
+        {
+            var request = Update() with { MaxPoints = new Optional<decimal?>((decimal)maxPoints) };
+
+            _update.Validate(request).Errors.ShouldHaveSingleItem().PropertyName.ShouldBe("MaxPoints");
+        }
+
+        [Fact]
         public void Update_WithNothingSent_ShouldPass()
         {
             _update.Validate(Update()).IsValid.ShouldBeTrue();
@@ -94,12 +145,24 @@ namespace QuestClass.Core.UnitTests.Features.Courses
 
         private static CreateActivityRequest Create(string? kind)
         {
-            return new CreateActivityRequest(kind, "Tytuł", null, null, null, null, null, null, null);
+            return new CreateActivityRequest(kind, "Tytuł", null, null, null, null, null, null, null, null, null, null);
         }
 
         private static UpdateActivityRequest Update()
         {
-            return new UpdateActivityRequest(default, default, default, default, default, default, default, default, default);
+            return new UpdateActivityRequest(
+                default,
+                default,
+                default,
+                default,
+                default,
+                default,
+                default,
+                default,
+                default,
+                default,
+                default,
+                default);
         }
     }
 }

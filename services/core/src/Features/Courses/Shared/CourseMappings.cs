@@ -6,7 +6,13 @@ namespace QuestClass.Core.Features.Courses.Shared
     /// <summary>Mappings used by more than one Courses slice.</summary>
     public static class CourseMappings
     {
-        public static CourseActivityResponse ToResponse(this CourseActivity activity)
+        /// <param name="activity">The activity.</param>
+        /// <param name="myResult">assignment, for a student: their own result.</param>
+        /// <param name="submissionCounts">assignment, for the teacher: the group's work on it.</param>
+        public static CourseActivityResponse ToResponse(
+            this CourseActivity activity,
+            ActivityResultResponse? myResult = null,
+            SubmissionCountsResponse? submissionCounts = null)
         {
             return new CourseActivityResponse(
                 activity.Id,
@@ -23,6 +29,11 @@ namespace QuestClass.Core.Features.Courses.Shared
                 activity.FileKey is null
                     ? null
                     : new CourseFileResponse(activity.FileName!, activity.FileSize ?? 0, activity.FileContentType!),
+                activity.DueAt,
+                activity.MaxPoints,
+                activity.LateAllowed,
+                myResult,
+                submissionCounts,
                 activity.CreatedAt,
                 activity.UpdatedAt);
         }
@@ -45,16 +56,12 @@ namespace QuestClass.Core.Features.Courses.Shared
         }
 
         /// <param name="section">The section.</param>
-        /// <param name="activities">Its activities in order, already filtered for the caller.</param>
+        /// <param name="activities">Its activities in order, already filtered for the caller and mapped.</param>
         public static CourseSectionResponse ToResponse(
             this CourseSection section,
-            IEnumerable<CourseActivity> activities)
+            IEnumerable<CourseActivityResponse> activities)
         {
-            return new CourseSectionResponse(
-                section.Id,
-                section.Title,
-                section.Summary,
-                activities.Select(activity => activity.ToResponse()).ToList());
+            return new CourseSectionResponse(section.Id, section.Title, section.Summary, activities.ToList());
         }
 
         public static CourseAnnouncementResponse ToResponse(this CourseAnnouncement announcement, string authorName)

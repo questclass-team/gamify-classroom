@@ -41,16 +41,21 @@ namespace QuestClass.Core.Features.Courses.Shared
     /// <summary>A course activity; the fields of the other kinds are null.</summary>
     /// <param name="Id">Activity id.</param>
     /// <param name="SectionId">The section it is in.</param>
-    /// <param name="Kind">"page", "link", "file" or "meeting".</param>
+    /// <param name="Kind">"page", "link", "file", "meeting" or "assignment".</param>
     /// <param name="Title">Title.</param>
     /// <param name="Summary">Short description, "" when none.</param>
     /// <param name="Hidden">Hidden from students (they never receive it).</param>
-    /// <param name="Body">page: plain text.</param>
+    /// <param name="Body">page: plain text; assignment: the instructions.</param>
     /// <param name="Url">link: the target; meeting: an optional online room.</param>
     /// <param name="StartsAt">meeting: start.</param>
     /// <param name="EndsAt">meeting: optional end.</param>
     /// <param name="Place">meeting: where.</param>
     /// <param name="File">file: name, size and type of the stored file.</param>
+    /// <param name="DueAt">assignment: the deadline.</param>
+    /// <param name="MaxPoints">assignment: the most points, a whole number from 1 to 1000.</param>
+    /// <param name="LateAllowed">assignment: work is still taken after the deadline, marked late.</param>
+    /// <param name="MyResult">assignment, for a student only: where their own work stands.</param>
+    /// <param name="SubmissionCounts">assignment, for the teacher only: how many students handed in and were graded.</param>
     /// <param name="CreatedAt">When it was created.</param>
     /// <param name="UpdatedAt">When it last changed.</param>
     public sealed record CourseActivityResponse(
@@ -66,10 +71,27 @@ namespace QuestClass.Core.Features.Courses.Shared
         DateTimeOffset? EndsAt,
         string? Place,
         CourseFileResponse? File,
+        DateTimeOffset? DueAt,
+        int? MaxPoints,
+        bool? LateAllowed,
+        ActivityResultResponse? MyResult,
+        SubmissionCountsResponse? SubmissionCounts,
         DateTimeOffset CreatedAt,
         DateTimeOffset UpdatedAt);
 
     public sealed record CourseFileResponse(string Name, long Size, string ContentType);
+
+    /// <summary>A student's own result on a gradable activity.</summary>
+    /// <param name="Status">"none", "submitted", "late" or "graded".</param>
+    /// <param name="Points">The grade, null until graded.</param>
+    /// <param name="GradedAt">When it was graded, null until then.</param>
+    public sealed record ActivityResultResponse(string Status, int? Points, DateTimeOffset? GradedAt);
+
+    /// <summary>The work on a gradable activity across the group's current students.</summary>
+    /// <param name="Students">The group's students.</param>
+    /// <param name="Submitted">Students who handed something in, graded or not.</param>
+    /// <param name="Graded">Students with a grade.</param>
+    public sealed record SubmissionCountsResponse(int Students, int Submitted, int Graded);
 
     public sealed record CourseAnnouncementResponse(
         Guid Id,

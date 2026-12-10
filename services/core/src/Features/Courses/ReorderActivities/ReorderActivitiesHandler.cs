@@ -9,11 +9,16 @@ namespace QuestClass.Core.Features.Courses.ReorderActivities
     {
         private readonly CourseAccess _courseAccess;
         private readonly ICourseRepository _courseRepository;
+        private readonly CourseLoader _courseLoader;
 
-        public ReorderActivitiesHandler(CourseAccess courseAccess, ICourseRepository courseRepository)
+        public ReorderActivitiesHandler(
+            CourseAccess courseAccess,
+            ICourseRepository courseRepository,
+            CourseLoader courseLoader)
         {
             _courseAccess = courseAccess;
             _courseRepository = courseRepository;
+            _courseLoader = courseLoader;
         }
 
         public async Task<Result<IReadOnlyList<CourseActivityResponse>>> HandleAsync(
@@ -44,7 +49,7 @@ namespace QuestClass.Core.Features.Courses.ReorderActivities
             var activities = await _courseRepository.GetSectionActivitiesAsync(sectionId, cancellationToken);
 
             return Result<IReadOnlyList<CourseActivityResponse>>.Success(
-                activities.Select(activity => activity.ToResponse()).ToList());
+                await _courseLoader.MapForOwnerAsync(groupId, activities, cancellationToken));
         }
     }
 }

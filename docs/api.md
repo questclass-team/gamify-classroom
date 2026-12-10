@@ -235,7 +235,7 @@ only reads it. The frontend's types are in `frontend/src/api/course.ts`. All pat
 | `PATCH /sections/{sectionId}` | owner | `{ title?, summary? }` | `200 CourseSection` |
 | `DELETE /sections/{sectionId}` | owner | — | `204`, together with its activities |
 | `PUT /sections/order` | owner | `{ sectionIds }` | `200 CourseSection[]` in the new order |
-| `POST /sections/{sectionId}/activities` | owner | JSON `{ kind, title, summary?, hidden?, body?, url?, startsAt?, endsAt?, place? }`, or multipart `kind=file`, `file`, `title`, `summary?`, `hidden?` | `201 CourseActivity` (added at the end of the section) |
+| `POST /sections/{sectionId}/activities` | owner | JSON `{ kind, title, summary?, hidden?, body?, url?, startsAt?, endsAt?, place?, dueAt?, maxPoints?, lateAllowed? }`, or multipart `kind=file`, `file`, `title`, `summary?`, `hidden?` | `201 CourseActivity` (added at the end of the section) |
 | `PATCH /activities/{activityId}` | owner | any of the JSON fields above and `sectionId` | `200 CourseActivity` |
 | `PUT /activities/{activityId}/file` | owner | multipart `file` | `200 CourseActivity` with the new file |
 | `GET /activities/{activityId}/file` | owner, member | — | `200`, the file as an attachment under its uploaded name |
@@ -262,15 +262,19 @@ is missing or belongs to another course. An archived group (SCRUM-68) is still r
   none, and does not end before it starts (`errors.Term`). At most 10 breaks, each inside the term, not ending before it
   starts, with a label of ≤ 60 characters; they need the term and are stored by their first day (`errors.Breaks`).
 - Sections: title 1–120, summary ≤ 1000. Activities: title 1–160, summary ≤ 1000. The `kind` is `page`, `link`,
-  `meeting` (JSON) or `file` (multipart) and never changes. Only the fields of the kind are stored, the others are
+  `meeting`, `assignment` (JSON) or `file` (multipart) and never changes. Only the fields of the kind are stored, the others are
   ignored and come back as `null`:
   - `page`: `body` ≤ 20 000 characters (plain text);
   - `link`: `url` required, an `http://` or `https://` address of ≤ 2000 characters;
   - `meeting`: `startsAt` required, `endsAt` optional and not before the start, `place` ≤ 200, optional `url` (the
     online room);
-  - `file`: `file` is `{ name, size, contentType }` of the uploaded file.
+  - `file`: `file` is `{ name, size, contentType }` of the uploaded file;
+  - `assignment` (SCRUM-44): `body` the instructions (≤ 20 000), `dueAt` required, `maxPoints` a whole number 1–1000,
+    `lateAllowed` (`false` when left out). See [Course assignments](#course-assignments).
 - `PATCH` changes only the properties sent. For a meeting, `"url": null` removes the room and `"endsAt": null` the end;
-  a new end is checked against the stored start. A link's address and a meeting's start cannot be removed (`400`).
+  a new end is checked against the stored start. A link's address, a meeting's start and an assignment's `dueAt`,
+  `maxPoints` and `lateAllowed` cannot be removed (`400`); `maxPoints` cannot go below a grade already given
+  (`errors.MaxPoints`).
   `sectionId` moves the activity to the end of that section of the same course.
 - The order endpoints take **every** id of the course (sections) or of the section (activities) exactly once; anything
   else is `400` with `errors.SectionIds` / `errors.ActivityIds`, and nothing changes.
@@ -304,7 +308,8 @@ is missing or belongs to another course. An archived group (SCRUM-68) is still r
 {
   "id": "<uuid>", "sectionId": "<uuid>", "kind": "meeting", "title": "Konsultacje", "summary": "", "hidden": false,
   "body": null, "url": "https://meet.example/room", "startsAt": "2026-12-16T10:00:00+00:00", "endsAt": null,
-  "place": "Sala 101", "file": null, "createdAt": "…", "updatedAt": "…"
+  "place": "Sala 101", "file": null, "dueAt": null, "maxPoints": null, "lateAllowed": null, "myResult": null,
+  "submissionCounts": null, "createdAt": "…", "updatedAt": "…"
 }
 
 // CourseActivity (a file): GET …/activities/{id}/file downloads it
@@ -312,7 +317,81 @@ is missing or belongs to another course. An archived group (SCRUM-68) is still r
   "id": "<uuid>", "sectionId": "<uuid>", "kind": "file", "title": "Sylabus", "summary": "", "hidden": false,
   "body": null, "url": null, "startsAt": null, "endsAt": null, "place": null,
   "file": { "name": "Sylabus 2026.pdf", "size": 182044, "contentType": "application/pdf" },
+  "dueAt": null, "maxPoints": null, "lateAllowed": null, "myResult": null, "submissionCounts": null,
   "createdAt": "…", "updatedAt": "…"
+}
+
+// CourseActivity (an assignment) as the student sees it; the teacher gets "myResult": null and
+// "submissionCounts": { "students": 24, "submitted": 18, "graded": 10 }
+{
+  "id": "<uuid>", "sectionId": "<uuid>", "kind": "assignment", "title": "Historyjki użytkownika", "summary": "",
+  "hidden": false, "body": "Napisz pięć historyjek…", "url": null, "startsAt": null, "endsAt": null, "place": null,
+  "file": null, "dueAt": "2026-12-18T22:59:00+00:00", "maxPoints": 10, "lateAllowed": false,
+  "myResult": { "status": "graded", "points": 8, "gradedAt": "…" }, "submissionCounts": null,
+  "createdAt": "…", "updatedAt": "…"
+}
+```
+
+### Course assignments
+
+A student hands in work for an `assignment` activity and the group's teacher grades it (SCRUM-44). The frontend's
+types are in `frontend/src/api/assignments.ts`. All paths start with
+`/api/core/groups/{groupId}/course/activities/{activityId}`.
+
+| Endpoint | Who | Request | Success |
+|---|---|---|---|
+| `GET /submission` | member | — | `200 Submission`, the caller's own work (`status: "none"` before the first hand-in) |
+| `PUT /submission` | member | multipart `text?`, `files*`, `keepFileIds*` | `200 Submission` |
+| `DELETE /submission` | member | — | `204` |
+| `GET /submission/files/{fileId}` | member | — | `200`, the caller's own file as an attachment |
+| `GET /submissions` | owner | — | `200 SubmissionRow[]`, one row for every student now in the group, by name |
+| `GET /submissions/{studentId}/files/{fileId}` | owner | — | `200`, the student's file as an attachment |
+| `PUT /submissions/{studentId}/grade` | owner | `{ points, feedback? }` | `200 SubmissionRow` |
+
+**Access (NFR-02).** As for the course: `401` without a token; `404 Groups.NotFound` outside the group;
+`404 Courses.ActivityNotFound` for an activity that is missing, of another course, not an assignment, or hidden from
+a student. The member endpoints are `403` for teachers and admins, the owner endpoints `403` for students and admins.
+A student reaches only their own work. `404 Assignments.StudentNotFound` for a `studentId` not in the group,
+`404 Assignments.FileNotFound` for a file that is not part of that work. In an archived group the work is still read,
+but handing in, withdrawing and grading answer `409 Groups.Archived`.
+
+**Rules.**
+
+- `PUT /submission` replaces the whole hand-in: the answer `text` (trimmed, ≤ 20 000 characters) and the files, which
+  are the stored files whose ids come in `keepFileIds` plus the new `files`, at most 5 together. A file to keep that
+  is not part of the work, more than 5 files, or a file that is refused is `400 errors.Files` (each message starts
+  with the file's name). Files follow the course rules (types by content, ≤ 20 MB each); a request over 101 MB is `413`
+  from nginx. Work with neither text nor a file is `400 errors.Submission`. Dropped files are removed from storage.
+- Each hand-in sets `submittedAt`. `status` is `none` (nothing handed in), `submitted`, `late` (handed in after
+  `dueAt`) or `graded`; moving the deadline changes `late` and the status with it.
+- After `dueAt` an assignment without `lateAllowed` takes no hand-ins or withdrawals: `409 Assignments.Closed`. Graded
+  work no longer changes: `409 Assignments.Graded`. `DELETE /submission` with nothing handed in is
+  `404 Assignments.SubmissionNotFound`.
+- A grade is `points`, a whole number from 0 to the assignment's `maxPoints` (`errors.Points`), and `feedback` of
+  ≤ 2000 characters (trimmed). It can be changed, and it can be given without a hand-in (missing work, usually 0).
+- Two changes to the same work at once: the second is `409 Assignments.ChangedMeanwhile` and changes nothing.
+- **Game points.** A grade above 0 also gives the student that many points in Game, once: a regrade sends only a
+  raise over the points already given and never takes points back. `grade.rewardedPoints` is what Game has
+  received; when Game is unavailable the grade is still saved, and the next save of the grade sends the rest. Until
+  the internal Game endpoint (SCRUM-103) exists, Core sends nothing and `rewardedPoints` stays `0`.
+- `submissionCounts` in the course counts the students now in the group, how many of them handed something in
+  (graded or not) and how many are graded. Work of a student who left the group is kept but not listed.
+- Deleting an assignment, or its section, deletes the work and its stored files.
+
+```json
+// Submission (GET/PUT /submission)
+{
+  "studentId": "<uuid>", "status": "submitted", "submittedAt": "2026-12-17T20:41:12.123456+00:00", "late": false,
+  "text": "Odpowiedź…",
+  "files": [{ "id": "<uuid>", "name": "historyjki.pdf", "size": 182044, "contentType": "application/pdf" }],
+  "grade": null
+}
+
+// SubmissionRow (GET /submissions, PUT …/grade): a Submission with the student's name and login
+{
+  "studentId": "<uuid>", "studentName": "Katarzyna Wójcik", "studentLogin": "kwojcik", "status": "graded",
+  "submittedAt": "…", "late": false, "text": "…", "files": [],
+  "grade": { "points": 8, "feedback": "Dobrze.", "gradedAt": "…", "gradedBy": "Jan Kowalski", "rewardedPoints": 8 }
 }
 ```
 
@@ -794,7 +873,7 @@ http://localhost:8080/api/game/schema/
 
 Core issues the tokens (login, refresh, logout, `/me`), imports accounts and lets the admin grant or take away the
 teacher role, keeps the teachers' groups (renaming and archiving them too), each group's course (details, banner, sections,
-activities with uploaded files, announcements) and the students' nicknames and avatars, and lists a student's groups and a group's roster;
+activities with uploaded files, announcements, assignments with hand-ins and grades) and the students' nicknames and avatars, and lists a student's groups and a group's roster;
 Game verifies the same tokens.
 Both use the same `JWT_SECRET` (Core: `Jwt__Secret`), issuer `questclass-core`, audience `questclass` and
 `HS256` — checked end to end: a token from Core is accepted by `GET /api/game/auth/me/` with the same user id

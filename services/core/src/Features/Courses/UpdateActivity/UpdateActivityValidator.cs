@@ -6,7 +6,8 @@ namespace QuestClass.Core.Features.Courses.UpdateActivity
 {
     /// <summary>
     /// Checks what can be checked without the stored activity. The rules that depend on its kind (a link needs its
-    /// address, a meeting its start, the end after the start) are checked by <see cref="UpdateActivityHandler"/>.
+    /// address, a meeting its start, the end after the start, an assignment its deadline and a maximum not below its
+    /// grades) are checked by <see cref="UpdateActivityHandler"/>.
     /// </summary>
     public sealed class UpdateActivityValidator : AbstractValidator<UpdateActivityRequest>
     {
@@ -28,8 +29,14 @@ namespace QuestClass.Core.Features.Courses.UpdateActivity
                 .When(request => request.Hidden.IsSet);
 
             RuleFor(request => request.Body.Value)
-                .OptionalText(CourseActivity.BodyMaxLength, "The page text")
+                .OptionalText(CourseActivity.BodyMaxLength, "The text")
                 .OverridePropertyName("Body");
+
+            RuleFor(request => request.MaxPoints.Value)
+                .Must(AssignmentRules.IsMaxPoints)
+                .WithMessage(AssignmentRules.MaxPointsMessage)
+                .OverridePropertyName("MaxPoints")
+                .When(request => request.MaxPoints.Value is not null);
 
             RuleFor(request => request.Url.Value)
                 .Cascade(CascadeMode.Stop)
