@@ -44,7 +44,12 @@ if [ -z "$(ls -A "$data")" ]; then
         printf 'dn: %s\nobjectClass: dcObject\nobjectClass: organization\ndc: %s\no: QuestClass test LABS\n\n' \
             "$LDAP_BASE_DN" "$top_dc"
         printf 'dn: ou=people,%s\nobjectClass: organizationalUnit\nou: people\n\n' "$LDAP_BASE_DN"
-        people_ldif "$seed/sample-import.csv" "$seed/ldap-only.csv"
+        # Extra account files mounted into seed/extra/ (e.g. by load/compose.yml) are seeded too.
+        set -- "$seed/sample-import.csv" "$seed/ldap-only.csv"
+        for extra in "$seed"/extra/*.csv; do
+            [ -f "$extra" ] && set -- "$@" "$extra"
+        done
+        people_ldif "$@"
     } > /tmp/seed.ldif
     # A half-written database would be skipped on the next start, so wipe it on failure.
     if ! slapadd -f "$conf" -l /tmp/seed.ldif; then
