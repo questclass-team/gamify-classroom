@@ -6,22 +6,25 @@ using QuestClass.Core.Repositories;
 
 namespace QuestClass.Core.Features.Courses.DeleteSection
 {
-    /// <summary>Deletes a section with its activities and their stored files.</summary>
+    /// <summary>Deletes a section with its activities and their stored files (assignments' hand-ins too).</summary>
     public sealed class DeleteSectionHandler
     {
         private readonly CourseAccess _courseAccess;
         private readonly ICourseRepository _courseRepository;
+        private readonly IAssignmentRepository _assignmentRepository;
         private readonly IMediaStorage _mediaStorage;
         private readonly ILogger<DeleteSectionHandler> _logger;
 
         public DeleteSectionHandler(
             CourseAccess courseAccess,
             ICourseRepository courseRepository,
+            IAssignmentRepository assignmentRepository,
             IMediaStorage mediaStorage,
             ILogger<DeleteSectionHandler> logger)
         {
             _courseAccess = courseAccess;
             _courseRepository = courseRepository;
+            _assignmentRepository = assignmentRepository;
             _mediaStorage = mediaStorage;
             _logger = logger;
         }
@@ -47,9 +50,13 @@ namespace QuestClass.Core.Features.Courses.DeleteSection
             }
 
             // The rows go with the section (cascade); their files are removed once the rows are gone.
-            var fileKeys = (await _courseRepository.GetSectionActivitiesAsync(section.Id, cancellationToken))
+            var activities = await _courseRepository.GetSectionActivitiesAsync(section.Id, cancellationToken);
+            var fileKeys = activities
                 .Select(activity => activity.FileKey)
                 .OfType<string>()
+                .Concat(await _assignmentRepository.GetFileKeysAsync(
+                    activities.Select(activity => activity.Id).ToList(),
+                    cancellationToken))
                 .ToList();
 
             await _courseRepository.DeleteSectionAsync(section, cancellationToken);

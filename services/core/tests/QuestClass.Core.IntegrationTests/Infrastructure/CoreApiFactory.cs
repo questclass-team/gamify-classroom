@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using QuestClass.Core.Common.Game;
 using QuestClass.Core.Features.Auth.Shared.Ldap;
 
 namespace QuestClass.Core.IntegrationTests.Infrastructure
@@ -21,6 +22,9 @@ namespace QuestClass.Core.IntegrationTests.Infrastructure
 
         /// <summary>Uploaded files of this test run; removed with the factory.</summary>
         public string MediaRoot { get; } = Path.Combine(Path.GetTempPath(), $"questclass-media-{Guid.NewGuid():N}");
+
+        /// <summary>Stands in for Game's rewards endpoint; cleared between tests.</summary>
+        public FakeGameRewards GameRewards { get; } = new();
 
         public CoreApiFactory(string connectionString)
         {
@@ -47,6 +51,9 @@ namespace QuestClass.Core.IntegrationTests.Infrastructure
             {
                 services.RemoveAll<ILdapAuthenticator>();
                 services.AddSingleton<ILdapAuthenticator, FakeLdapAuthenticator>();
+
+                services.RemoveAll<IGameRewards>();
+                services.AddSingleton<IGameRewards>(GameRewards);
             });
         }
 

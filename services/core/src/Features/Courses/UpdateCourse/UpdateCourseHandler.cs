@@ -60,7 +60,7 @@ namespace QuestClass.Core.Features.Courses.UpdateCourse
             await _courseRepository.SaveDetailsAsync(details, cancellationToken);
 
             return Result<CourseResponse>.Success(
-                await _courseLoader.LoadAsync(new CourseReader(access.Value, IsOwner: true), cancellationToken));
+                await _courseLoader.LoadAsync(new CourseReader(access.Value, teacherId, IsOwner: true), cancellationToken));
         }
     }
 }

@@ -5,22 +5,25 @@ using QuestClass.Core.Repositories;
 
 namespace QuestClass.Core.Features.Courses.DeleteActivity
 {
-    /// <summary>Deletes an activity of the teacher's course.</summary>
+    /// <summary>Deletes an activity of the teacher's course with its stored files (an assignment's hand-ins too).</summary>
     public sealed class DeleteActivityHandler
     {
         private readonly CourseAccess _courseAccess;
         private readonly ICourseRepository _courseRepository;
+        private readonly IAssignmentRepository _assignmentRepository;
         private readonly IMediaStorage _mediaStorage;
         private readonly ILogger<DeleteActivityHandler> _logger;
 
         public DeleteActivityHandler(
             CourseAccess courseAccess,
             ICourseRepository courseRepository,
+            IAssignmentRepository assignmentRepository,
             IMediaStorage mediaStorage,
             ILogger<DeleteActivityHandler> logger)
         {
             _courseAccess = courseAccess;
             _courseRepository = courseRepository;
+            _assignmentRepository = assignmentRepository;
             _mediaStorage = mediaStorage;
             _logger = logger;
         }
@@ -45,11 +48,19 @@ namespace QuestClass.Core.Features.Courses.DeleteActivity
                 return Result.Failure(CourseErrors.ActivityNotFound());
             }
 
-            await _courseRepository.DeleteActivityAsync(activity, cancellationToken);
+            // The hand-ins go with the row (cascade); the files are removed once the rows are gone.
+            var fileKeys = (await _assignmentRepository.GetFileKeysAsync([activity.Id], cancellationToken)).ToList();
 
             if (activity.FileKey is not null)
             {
-                _mediaStorage.Delete(activity.FileKey);
+                fileKeys.Add(activity.FileKey);
+            }
+
+            await _courseRepository.DeleteActivityAsync(activity, cancellationToken);
+
+            foreach (var key in fileKeys)
+            {
+                _mediaStorage.Delete(key);
             }
 
             _logger.LogInformation("Course activity deleted. GroupId: {GroupId}, ActivityId: {ActivityId}", groupId, activityId);

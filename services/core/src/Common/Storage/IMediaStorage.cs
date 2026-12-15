@@ -24,5 +24,6 @@ namespace QuestClass.Core.Common.Storage
     {
         public const string Activities = "activities";
         public const string Banners = "banners";
+        public const string Submissions = "submissions";
     }
 }

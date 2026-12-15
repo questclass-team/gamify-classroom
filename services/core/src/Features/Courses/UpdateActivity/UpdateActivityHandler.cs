@@ -10,15 +10,21 @@ namespace QuestClass.Core.Features.Courses.UpdateActivity
     {
         private readonly CourseAccess _courseAccess;
         private readonly ICourseRepository _courseRepository;
+        private readonly IAssignmentRepository _assignmentRepository;
+        private readonly CourseLoader _courseLoader;
         private readonly TimeProvider _timeProvider;
 
         public UpdateActivityHandler(
             CourseAccess courseAccess,
             ICourseRepository courseRepository,
+            IAssignmentRepository assignmentRepository,
+            CourseLoader courseLoader,
             TimeProvider timeProvider)
         {
             _courseAccess = courseAccess;
             _courseRepository = courseRepository;
+            _assignmentRepository = assignmentRepository;
+            _courseLoader = courseLoader;
             _timeProvider = timeProvider;
         }
 
@@ -50,7 +56,9 @@ namespace QuestClass.Core.Features.Courses.UpdateActivity
                 return Result<CourseActivityResponse>.Failure(CourseErrors.SectionNotFound());
             }
 
-            var kindError = ApplyKindFields(activity, request);
+            var kindError = activity.Kind == ActivityKinds.Assignment
+                ? await ApplyAssignmentFieldsAsync(activity, request, cancellationToken)
+                : ApplyKindFields(activity, request);
 
             if (kindError is not null)
             {
@@ -80,7 +88,61 @@ namespace QuestClass.Core.Features.Courses.UpdateActivity
             activity.UpdatedAt = _timeProvider.GetUtcNow();
             await _courseRepository.SaveChangesAsync(cancellationToken);
 
-            return Result<CourseActivityResponse>.Success(activity.ToResponse());
+            return Result<CourseActivityResponse>.Success(
+                await _courseLoader.LoadActivityAsync(groupId, activity, cancellationToken));
+        }
+
+        private async Task<Error?> ApplyAssignmentFieldsAsync(
+            CourseActivity activity,
+            UpdateActivityRequest request,
+            CancellationToken cancellationToken)
+        {
+            if (request.DueAt.IsSet && request.DueAt.Value is null)
+            {
+                return Error.InvalidField("DueAt", AssignmentRules.DueAtRequired);
+            }
+
+            if (request.MaxPoints.IsSet && request.MaxPoints.Value is null)
+            {
+                return Error.InvalidField("MaxPoints", AssignmentRules.MaxPointsMessage);
+            }
+
+            if (request.LateAllowed.IsSet && request.LateAllowed.Value is null)
+            {
+                return Error.InvalidField("LateAllowed", AssignmentRules.LateAllowedRequired);
+            }
+
+            if (request.MaxPoints.IsSet)
+            {
+                var maxPoints = (int)request.MaxPoints.Value!.Value;
+                var highest = await _assignmentRepository.GetHighestPointsAsync(activity.Id, cancellationToken);
+
+                if (maxPoints < highest)
+                {
+                    return Error.InvalidField(
+                        "MaxPoints",
+                        $"A grade of {highest} points is already given; the maximum cannot be lower.");
+                }
+
+                activity.MaxPoints = maxPoints;
+            }
+
+            if (request.Body.IsSet)
+            {
+                activity.Body = CourseText.Clean(request.Body.Value);
+            }
+
+            if (request.DueAt.IsSet)
+            {
+                activity.DueAt = request.DueAt.Value;
+            }
+
+            if (request.LateAllowed.IsSet)
+            {
+                activity.LateAllowed = request.LateAllowed.Value;
+            }
+
+            return null;
         }
 
         /// <summary>Applies the sent fields of the activity's own kind; an error when the result would be invalid.</summary>

@@ -5,20 +5,23 @@ using QuestClass.Core.Repositories;
 
 namespace QuestClass.Core.Features.Courses.CreateActivity
 {
-    /// <summary>Adds a page, link or meeting at the end of a section of the teacher's course.</summary>
+    /// <summary>Adds a page, link, meeting or assignment at the end of a section of the teacher's course.</summary>
     public sealed class CreateActivityHandler
     {
         private readonly CourseAccess _courseAccess;
         private readonly ICourseRepository _courseRepository;
+        private readonly CourseLoader _courseLoader;
         private readonly TimeProvider _timeProvider;
 
         public CreateActivityHandler(
             CourseAccess courseAccess,
             ICourseRepository courseRepository,
+            CourseLoader courseLoader,
             TimeProvider timeProvider)
         {
             _courseAccess = courseAccess;
             _courseRepository = courseRepository;
+            _courseLoader = courseLoader;
             _timeProvider = timeProvider;
         }
 
@@ -53,7 +56,7 @@ namespace QuestClass.Core.Features.Courses.CreateActivity
                 Title = CourseText.Clean(request.Title),
                 Summary = CourseText.Clean(request.Summary),
                 Hidden = request.Hidden ?? false,
-                Body = kind == ActivityKinds.Page ? CourseText.Clean(request.Body) : null,
+                Body = kind is ActivityKinds.Page or ActivityKinds.Assignment ? CourseText.Clean(request.Body) : null,
                 Url = kind switch
                 {
                     ActivityKinds.Link => request.Url!.Trim(),
@@ -63,13 +66,17 @@ namespace QuestClass.Core.Features.Courses.CreateActivity
                 StartsAt = kind == ActivityKinds.Meeting ? request.StartsAt : null,
                 EndsAt = kind == ActivityKinds.Meeting ? request.EndsAt : null,
                 Place = kind == ActivityKinds.Meeting ? CourseText.Clean(request.Place) : null,
+                DueAt = kind == ActivityKinds.Assignment ? request.DueAt : null,
+                MaxPoints = kind == ActivityKinds.Assignment ? (int)request.MaxPoints!.Value : null,
+                LateAllowed = kind == ActivityKinds.Assignment ? request.LateAllowed ?? false : null,
                 CreatedAt = now,
                 UpdatedAt = now
             };
 
             await _courseRepository.AddActivityAsync(activity, cancellationToken);
 
-            return Result<CourseActivityResponse>.Success(activity.ToResponse());
+            return Result<CourseActivityResponse>.Success(
+                await _courseLoader.LoadActivityAsync(groupId, activity, cancellationToken));
         }
     }
 }

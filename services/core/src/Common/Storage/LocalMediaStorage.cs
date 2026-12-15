@@ -95,7 +95,7 @@ namespace QuestClass.Core.Common.Storage
             return Path.Combine(_root, key.Replace('/', Path.DirectorySeparatorChar));
         }
 
-        [GeneratedRegex("^(activities|banners)/[0-9a-f]{32}\\.[a-z0-9]{1,5}$")]
+        [GeneratedRegex("^(activities|banners|submissions)/[0-9a-f]{32}\\.[a-z0-9]{1,5}$")]
         private static partial Regex KeyPattern();
     }
 }

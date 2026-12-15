@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using QuestClass.Core.Common.Api;
+using QuestClass.Core.Common.Game;
 using QuestClass.Core.Common.Persistence;
 using QuestClass.Core.Common.Storage;
+using QuestClass.Core.Features.Assignments;
 using QuestClass.Core.Features.Auth;
 using QuestClass.Core.Features.Courses;
 using QuestClass.Core.Features.Groups;
@@ -33,11 +35,13 @@ builder.Services
     .AddApi()
     .AddPersistence()
     .AddMedia()
+    .AddGame()
     .AddAuthFeature()
     .AddUsersFeature()
     .AddGroupsFeature()
     .AddStudentsFeature()
-    .AddCoursesFeature();
+    .AddCoursesFeature()
+    .AddAssignmentsFeature();
 
 var app = builder.Build();
 
