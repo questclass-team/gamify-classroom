@@ -31,6 +31,10 @@ namespace QuestClass.Core.Common.Persistence
 
         public DbSet<CourseAnnouncement> CourseAnnouncements => Set<CourseAnnouncement>();
 
+        public DbSet<AssignmentSubmission> AssignmentSubmissions => Set<AssignmentSubmission>();
+
+        public DbSet<SubmissionFile> SubmissionFiles => Set<SubmissionFile>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.HasDefaultSchema(Schema);

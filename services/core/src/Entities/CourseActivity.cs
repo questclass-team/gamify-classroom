@@ -12,6 +12,7 @@ namespace QuestClass.Core.Entities
         public const int PlaceMaxLength = 200;
         public const int FileNameMaxLength = 255;
         public const long FileMaxBytes = 20 * 1024 * 1024;
+        public const int AssignmentMaxPoints = 1000;
 
         public Guid Id { get; init; } = Guid.CreateVersion7();
 
@@ -30,7 +31,7 @@ namespace QuestClass.Core.Entities
         /// <summary>Order in the section, from 0; equal positions fall back to the creation order.</summary>
         public int Position { get; set; }
 
-        /// <summary>page: plain text.</summary>
+        /// <summary>page: plain text; assignment: the instructions, plain text.</summary>
         public string? Body { get; set; }
 
         /// <summary>link: the target (required); meeting: an optional online room.</summary>
@@ -57,6 +58,15 @@ namespace QuestClass.Core.Entities
         /// <summary>file: the type it is served as, decided by the server from its extension and content.</summary>
         public string? FileContentType { get; set; }
 
+        /// <summary>assignment: the deadline (required).</summary>
+        public DateTimeOffset? DueAt { get; set; }
+
+        /// <summary>assignment: the most points, a whole number from 1 to <see cref="AssignmentMaxPoints"/>.</summary>
+        public int? MaxPoints { get; set; }
+
+        /// <summary>assignment: work is still taken after <see cref="DueAt"/>, marked late.</summary>
+        public bool? LateAllowed { get; set; }
+
         public required DateTimeOffset CreatedAt { get; init; }
 
         public required DateTimeOffset UpdatedAt { get; set; }
@@ -69,7 +79,8 @@ namespace QuestClass.Core.Entities
         public const string Link = "link";
         public const string File = "file";
         public const string Meeting = "meeting";
+        public const string Assignment = "assignment";
 
-        public static IReadOnlyList<string> All { get; } = [Page, Link, File, Meeting];
+        public static IReadOnlyList<string> All { get; } = [Page, Link, File, Meeting, Assignment];
     }
 }

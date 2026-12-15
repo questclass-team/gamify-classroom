@@ -14,9 +14,11 @@ namespace QuestClass.Core.Features.Courses.CreateActivity
     public sealed class CreateActivityEndpoint : ApiControllerBase
     {
         /// <summary>
-        /// Adds an activity at the end of a section (the group's teacher only). A page, link or meeting is sent as
-        /// JSON (fields of the other kinds are ignored); a file as multipart/form-data with <c>kind=file</c>, the file
-        /// (PDF, document, sheet, presentation, text, ZIP or image, at most 20 MB), title, summary and hidden.
+        /// Adds an activity at the end of a section (the group's teacher only). A page, link, meeting or assignment is
+        /// sent as JSON (fields of the other kinds are ignored); a file as multipart/form-data with <c>kind=file</c>,
+        /// the file (PDF, document, sheet, presentation, text, ZIP or image, at most 20 MB), title, summary and hidden.
+        /// An assignment needs <c>dueAt</c> and <c>maxPoints</c> (1–1000); its work is handed in and graded through
+        /// <c>…/activities/{activityId}/submission(s)</c>.
         /// </summary>
         /// <response code="201">The new activity.</response>
         /// <response code="400">Invalid kind or fields (errors keyed by field; <c>errors.File</c> for the file).</response>

@@ -47,6 +47,18 @@ namespace QuestClass.Core.UnitTests.Common.Storage
         }
 
         [Theory]
+        [InlineData(MediaFolders.Activities)]
+        [InlineData(MediaFolders.Banners)]
+        [InlineData(MediaFolders.Submissions)]
+        public async Task SaveAsync_InEveryFolderOfTheService_ShouldOpenAgain(string folder)
+        {
+            var key = await _storage.SaveAsync(folder, "txt", new MemoryStream("Praca"u8.ToArray()));
+
+            key.ShouldStartWith($"{folder}/");
+            _storage.OpenRead(key).ShouldNotBeNull().Dispose();
+        }
+
+        [Theory]
         [InlineData("../appsettings.json")]
         [InlineData("activities/../../secret.pdf")]
         [InlineData("activities\0123456789abcdef0123456789abcdef.pdf")]

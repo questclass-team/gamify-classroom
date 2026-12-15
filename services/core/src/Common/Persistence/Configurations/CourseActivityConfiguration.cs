@@ -16,10 +16,15 @@ namespace QuestClass.Core.Common.Persistence.Configurations
                     tableBuilder.HasCheckConstraint(
                         "ck_course_activities_kind",
                         $"kind IN ('{ActivityKinds.Page}', '{ActivityKinds.Link}', '{ActivityKinds.File}', " +
-                        $"'{ActivityKinds.Meeting}')");
+                        $"'{ActivityKinds.Meeting}', '{ActivityKinds.Assignment}')");
                     tableBuilder.HasCheckConstraint(
                         "ck_course_activities_file",
                         $"(kind = '{ActivityKinds.File}') = (file_key IS NOT NULL)");
+                    tableBuilder.HasCheckConstraint(
+                        "ck_course_activities_assignment",
+                        $"kind <> '{ActivityKinds.Assignment}' OR " +
+                        "(due_at IS NOT NULL AND late_allowed IS NOT NULL AND " +
+                        $"max_points BETWEEN 1 AND {CourseActivity.AssignmentMaxPoints})");
                     tableBuilder.HasCheckConstraint(
                         "ck_course_activities_meeting_end",
                         "ends_at IS NULL OR (starts_at IS NOT NULL AND ends_at >= starts_at)");

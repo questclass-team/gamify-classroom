@@ -23,6 +23,72 @@ namespace QuestClass.Core.Common.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("QuestClass.Core.Entities.AssignmentSubmission", b =>
+                {
+                    b.Property<Guid>("ActivityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activity_id");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<string>("Feedback")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("feedback");
+
+                    b.Property<DateTimeOffset?>("GradedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("graded_at");
+
+                    b.Property<Guid?>("GradedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("graded_by_id");
+
+                    b.Property<int?>("Points")
+                        .HasColumnType("integer")
+                        .HasColumnName("points");
+
+                    b.Property<int>("RewardedPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("rewarded_points");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("text");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("ActivityId", "StudentId")
+                        .HasName("pk_assignment_submissions");
+
+                    b.HasIndex("GradedById")
+                        .HasDatabaseName("ix_assignment_submissions_graded_by_id");
+
+                    b.HasIndex("StudentId")
+                        .HasDatabaseName("ix_assignment_submissions_student_id");
+
+                    b.ToTable("assignment_submissions", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_assignment_submissions_grade", "(points IS NULL) = (graded_at IS NULL) AND (points IS NULL) = (feedback IS NULL) AND (points IS NULL OR points >= 0)");
+
+                            t.HasCheckConstraint("ck_assignment_submissions_handed_in_or_graded", "submitted_at IS NOT NULL OR points IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_assignment_submissions_rewarded_points", "rewarded_points >= 0");
+                        });
+                });
+
             modelBuilder.Entity("QuestClass.Core.Entities.Course", b =>
                 {
                     b.Property<Guid>("GroupId")
@@ -92,6 +158,10 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTimeOffset?>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
                     b.Property<DateTimeOffset?>("EndsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
@@ -124,6 +194,14 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("kind");
+
+                    b.Property<bool?>("LateAllowed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("late_allowed");
+
+                    b.Property<int?>("MaxPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_points");
 
                     b.Property<string>("Place")
                         .HasMaxLength(200)
@@ -171,9 +249,11 @@ namespace QuestClass.Core.Common.Persistence.Migrations
 
                     b.ToTable("course_activities", "core", t =>
                         {
+                            t.HasCheckConstraint("ck_course_activities_assignment", "kind <> 'assignment' OR (due_at IS NOT NULL AND late_allowed IS NOT NULL AND max_points BETWEEN 1 AND 1000)");
+
                             t.HasCheckConstraint("ck_course_activities_file", "(kind = 'file') = (file_key IS NOT NULL)");
 
-                            t.HasCheckConstraint("ck_course_activities_kind", "kind IN ('page', 'link', 'file', 'meeting')");
+                            t.HasCheckConstraint("ck_course_activities_kind", "kind IN ('page', 'link', 'file', 'meeting', 'assignment')");
 
                             t.HasCheckConstraint("ck_course_activities_meeting_end", "ends_at IS NULL OR (starts_at IS NOT NULL AND ends_at >= starts_at)");
 
@@ -394,6 +474,55 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                     b.ToTable("refresh_tokens", "core");
                 });
 
+            modelBuilder.Entity("QuestClass.Core.Entities.SubmissionFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActivityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activity_id");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("name");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_assignment_submission_files");
+
+                    b.HasIndex("ActivityId", "StudentId", "AddedAt")
+                        .HasDatabaseName("ix_assignment_submission_files_activity_id_student_id_added_at");
+
+                    b.ToTable("assignment_submission_files", "core");
+                });
+
             modelBuilder.Entity("QuestClass.Core.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -481,6 +610,29 @@ namespace QuestClass.Core.Common.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_users_role", "role IN ('student', 'teacher', 'admin')");
                         });
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.AssignmentSubmission", b =>
+                {
+                    b.HasOne("QuestClass.Core.Entities.CourseActivity", null)
+                        .WithMany()
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_assignment_submissions_course_activities_activity_id");
+
+                    b.HasOne("QuestClass.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("GradedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_assignment_submissions_users_graded_by_id");
+
+                    b.HasOne("QuestClass.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_assignment_submissions_users_student_id");
                 });
 
             modelBuilder.Entity("QuestClass.Core.Entities.Course", b =>
@@ -596,6 +748,21 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_refresh_tokens_users_user_id");
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.SubmissionFile", b =>
+                {
+                    b.HasOne("QuestClass.Core.Entities.AssignmentSubmission", null)
+                        .WithMany("Files")
+                        .HasForeignKey("ActivityId", "StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_assignment_submission_files_assignment_submissions_activity");
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.AssignmentSubmission", b =>
+                {
+                    b.Navigation("Files");
                 });
 #pragma warning restore 612, 618
         }

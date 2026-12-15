@@ -15,7 +15,8 @@ namespace QuestClass.Core.Features.Courses.UpdateActivity
         /// <summary>
         /// Changes an activity (the group's teacher only): only the properties sent change, fields of other kinds are
         /// ignored, and <c>sectionId</c> moves it to the end of that section. For a meeting, <c>null</c> removes the
-        /// room (<c>url</c>) and the end (<c>endsAt</c>).
+        /// room (<c>url</c>) and the end (<c>endsAt</c>). An assignment's <c>maxPoints</c> cannot go below a grade
+        /// already given.
         /// </summary>
         /// <response code="200">The activity after the change.</response>
         /// <response code="400">Invalid fields (errors keyed by field).</response>

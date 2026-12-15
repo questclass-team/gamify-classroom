@@ -39,7 +39,7 @@ namespace QuestClass.Core.Features.Courses.Shared
 
             return group is null
                 ? Result<CourseReader>.Failure(GroupErrors.RosterNotFound())
-                : Result<CourseReader>.Success(new CourseReader(group, IsOwner: callerRole == Role.Teacher));
+                : Result<CourseReader>.Success(new CourseReader(group, callerId, IsOwner: callerRole == Role.Teacher));
         }
 
         /// <summary>The group when <paramref name="teacherId"/> owns it and it is not archived.</summary>
@@ -62,6 +62,7 @@ namespace QuestClass.Core.Features.Courses.Shared
     }
 
     /// <param name="Group">The group of the course.</param>
+    /// <param name="CallerId">The calling user.</param>
     /// <param name="IsOwner">True for its teacher, false for a student in it.</param>
-    public sealed record CourseReader(Group Group, bool IsOwner);
+    public sealed record CourseReader(Group Group, Guid CallerId, bool IsOwner);
 }

@@ -172,7 +172,7 @@ a required setting is missing or invalid.
 | `RateLimiting__LoginPermitsPerMinute` | no (20) | login attempts per client IP per minute |
 | `RefreshToken__SessionLifetimeHours` | no (8), 1–8 | how long a login session lasts; refreshing does not extend it |
 | `RefreshToken__ReuseGracePeriodSeconds` | no (30), 0–300 | a just-rotated cookie arriving again within this time is not treated as theft |
-| `Media__Root` | no (`media`, next to the app) | `/app/media` — directory of uploaded course files and banners (the `core-media` volume in Docker) |
+| `Media__Root` | no (`media`, next to the app) | `/app/media` — directory of uploaded course files, banners and hand-ins (the `core-media` volume in Docker) |
 
 ## Authentication
 
@@ -299,7 +299,7 @@ The group is the course (SCRUM-42): its teacher edits it, its students read it. 
   even through the teacher's own course.
 - **Uploaded files** (file activities, banners) live in `Media__Root` (`IMediaStorage`, `Common/Storage`); in Docker
   that is the `core-media` volume at `/app/media`, locally `media/` next to the app (git-ignored). A file is stored as
-  `activities/<random>.<ext>` or `banners/<random>.<ext>`, never under the client's name; the row keeps the key, the
+  `activities/<random>.<ext>`, `banners/<random>.<ext>` or `submissions/<random>.<ext>`, never under the client's name; the row keeps the key, the
   original name, size and the type the server chose. The type is decided by `FileTypes` from the extension and the
   first bytes. Files are removed after their row: a failed delete only leaves a harmless orphan.
 - A file activity is created at the address of the others but as multipart: `CreateFileActivityEndpoint` and
@@ -312,6 +312,27 @@ The group is the course (SCRUM-42): its teacher edits it, its students read it. 
 - PATCH bodies use `Optional<T>` (`Common/Api`): a property that was not sent is told apart from one sent as `null`,
   so `"endsAt": null` can remove a meeting's end. Rules that need the stored activity are checked in the handler and
   reported like validation errors (`Error.InvalidField` → `errors.{Field}`).
+
+## Course assignments (`…/course/activities/{activityId}/submission(s)`)
+
+An `assignment` activity takes students' work and the teacher's grades (SCRUM-44). Shapes and status codes:
+[`docs/api.md`](../../docs/api.md#course-assignments); the frontend contract is `frontend/src/api/assignments.ts`.
+
+- Tables: `assignment_submissions` (key = activity id + student id; the hand-in and the grade in one row) and
+  `assignment_submission_files`. Both go with their activity. The assignment's own fields (`due_at`, `max_points`,
+  `late_allowed`) are columns of `course_activities`, required for that kind by a check constraint.
+- `AssignmentAccess` reuses `CourseAccess`: the student endpoints are for members, the list, downloads and grades for
+  the group's teacher. `SubmissionRules` holds the two locks (graded work, the deadline without late work), and
+  `SubmissionStatuses` derives `none`/`submitted`/`late`/`graded`, so moving the deadline needs no data change.
+- Hand-in files are stored as `submissions/<random>.<ext>` with the course file rules. A hand-in may carry 5 files of
+  20 MB, so its request limit is 101 MB (`MediaLimits.SubmissionRequestMaxBytes` and its own nginx `location`).
+- Concurrent changes to one work use PostgreSQL's `xmin` as a concurrency token (`Version`); the loser gets
+  `409 Assignments.ChangedMeanwhile`. Times are stored at microsecond precision (`DatabaseTime`), so a response shows
+  what later reads return.
+- **Game points.** After a grade is saved, `AssignmentRewards` sends Game the points above `rewarded_points` through
+  `IGameRewards` (`Common/Game`), keyed by `assignment:{activity}:{student}:{points}` so a retry is not counted twice,
+  and records what Game took. Until Game's internal endpoint (SCRUM-103) exists the port is `DisabledGameRewards`,
+  which sends nothing; integration tests replace it with `FakeGameRewards`.
 
 ## Student profile, student groups and roster
 

@@ -9,10 +9,11 @@ namespace QuestClass.Core.Features.Courses.CreateActivity
         public CreateActivityValidator()
         {
             RuleFor(request => request.Kind)
-                .Must(kind => kind is ActivityKinds.Page or ActivityKinds.Link or ActivityKinds.Meeting)
+                .Must(kind => kind is ActivityKinds.Page or ActivityKinds.Link or ActivityKinds.Meeting
+                    or ActivityKinds.Assignment)
                 .WithMessage(request => request.Kind == ActivityKinds.File
                     ? "A file activity is sent as multipart/form-data."
-                    : "Kind must be page, link or meeting.");
+                    : "Kind must be page, link, meeting or assignment.");
 
             RuleFor(request => request.Title).RequiredText(CourseActivity.TitleMaxLength, "The title");
             RuleFor(request => request.Summary).OptionalText(CourseActivity.SummaryMaxLength, "The summary");
@@ -20,6 +21,19 @@ namespace QuestClass.Core.Features.Courses.CreateActivity
             When(request => request.Kind == ActivityKinds.Page, () =>
             {
                 RuleFor(request => request.Body).OptionalText(CourseActivity.BodyMaxLength, "The page text");
+            });
+
+            When(request => request.Kind == ActivityKinds.Assignment, () =>
+            {
+                RuleFor(request => request.Body).OptionalText(CourseActivity.BodyMaxLength, "The instructions");
+
+                RuleFor(request => request.DueAt)
+                    .NotNull()
+                    .WithMessage(AssignmentRules.DueAtRequired);
+
+                RuleFor(request => request.MaxPoints)
+                    .Must(AssignmentRules.IsMaxPoints)
+                    .WithMessage(AssignmentRules.MaxPointsMessage);
             });
 
             When(request => request.Kind == ActivityKinds.Link, () =>
