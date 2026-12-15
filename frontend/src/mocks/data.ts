@@ -1,4 +1,11 @@
-import type { AvatarKey, Badge, CurrentUser, GroupGameConfig, GroupStory } from '../api/types'
+import type {
+  AvatarKey,
+  Badge,
+  CurrentUser,
+  GroupActivity,
+  GroupGameConfig,
+  GroupStory,
+} from '../api/types'
 
 export interface MockGroup {
   id: string
@@ -170,6 +177,19 @@ export const mockStories = new Map<string, GroupStory>([
         'Za laboratoria, przeglądy sprintów i pomoc innym oddziałom zdobywasz złote monety. Z monetami rośnie Twoja ranga: od Nowicjusza przez Giermka do Rycerza, a odznaki pokazują, w czym jesteś najlepszy.\n\n' +
         'Na koniec semestru prowadzący przelicza rangi i odznaki na bonusy na zaliczeniu – szczegóły przy każdej randze i odznace.',
     },
+  ],
+])
+
+/** Typical activities with a default reward per group (FR-13, SCRUM-79), sorted by name. */
+export const mockActivities = new Map<string, GroupActivity[]>([
+  [
+    'g-1',
+    [
+      { id: 1, name: 'Aktywność na zajęciach', points: 5 },
+      { id: 2, name: 'Pomoc innej drużynie', points: 15 },
+      { id: 3, name: 'Przegląd kodu', points: 20 },
+      { id: 4, name: 'Zadanie przy tablicy', points: 10 },
+    ],
   ],
 ])
 

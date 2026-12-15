@@ -13,6 +13,8 @@ import {
   MAX_RANKS,
   RANK_NAME_MAX_LENGTH,
   RANK_THRESHOLD_MAX,
+  STORY_DESCRIPTION_MAX_LENGTH,
+  STORY_NAME_MAX_LENGTH,
   type GroupGameConfig,
 } from '../../api/types'
 import { useApiData } from '../../api/useApiData'
@@ -35,6 +37,7 @@ import {
 } from './gameConfigValidation'
 import { useGroup } from './groupContext'
 import { RankPath } from './RankPath'
+import { ActivitiesPanel } from './ActivitiesPanel'
 
 const SAVE_ERRORS = {
   400: 'Serwer odrzucił konfigurację. Sprawdź nazwy, progi i plik ikony.',
@@ -57,6 +60,8 @@ function toDraft(config: GroupGameConfig): GameConfigDraft {
       purpose: rank.purpose ?? '',
       consequence: rank.consequence ?? '',
     })),
+    storyName: config.story?.name ?? '',
+    storyDescription: config.story?.description ?? '',
   }
 }
 
@@ -90,7 +95,17 @@ export function GroupConfigPage() {
       </BlaskNotice>
     )
   }
-  return <ConfigForm groupId={group.id} initial={state.data} readOnly={group.archivedAt !== null} />
+  const readOnly = group.archivedAt !== null
+  return (
+    <div className="flex flex-col gap-6">
+      <ConfigForm groupId={group.id} initial={state.data} readOnly={readOnly} />
+      <ActivitiesPanel
+        groupId={group.id}
+        currency={{ name: state.data.currencyName, iconUrl: state.data.currencyIconUrl }}
+        readOnly={readOnly}
+      />
+    </div>
+  )
 }
 
 const LAYOUT = 'grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]'
@@ -131,6 +146,8 @@ function ConfigForm({
       : (errors.currencyName ? 1 : 0) +
         (errors.currencyPurpose ? 1 : 0) +
         (errors.currencyConsequence ? 1 : 0) +
+        (errors.storyName ? 1 : 0) +
+        (errors.storyDescription ? 1 : 0) +
         (errors.list ? 1 : 0) +
         Object.values(errors.ranks).reduce((sum, row) => sum + Object.keys(row).length, 0)
   const currencyLabel = draft.currencyName.trim() || 'punkty'
@@ -241,7 +258,7 @@ function ConfigForm({
       setSavedIconUrl(saved.currencyIconUrl)
       setSubmitted(false)
       setDirty(false)
-      notify('Zapisano punkty i rangi.')
+      notify('Zapisano fabułę, punkty i rangi.')
     } catch (caught) {
       // The icon may already be stored even if saving the rest failed.
       if (storedIconUrl !== savedIconUrl) {
@@ -263,6 +280,43 @@ function ConfigForm({
     <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
       <fieldset disabled={readOnly} className={`${LAYOUT} min-w-0`}>
         <div className="flex min-w-0 flex-col gap-6">
+          <Panel title="Fabuła">
+            <div className="flex flex-col gap-5">
+              <p className="blask-copy max-w-[62ch] text-blask-graphite">
+                Historia, w którą wpisuje się grywalizacja grupy. Studenci zobaczą ją na stronie
+                grupy i w „Zasadach”. Oba pola są opcjonalne; puste oznaczają grupę bez fabuły.
+              </p>
+              <TextField
+                label="Nazwa fabuły"
+                placeholder="np. Zakon Rycerzy Czystego Kodu"
+                maxLength={STORY_NAME_MAX_LENGTH}
+                counter={{ length: draft.storyName.length, max: STORY_NAME_MAX_LENGTH }}
+                value={draft.storyName}
+                error={errors?.storyName}
+                className="max-w-md"
+                onChange={(event) =>
+                  edit((current) => ({ ...current, storyName: event.target.value }))
+                }
+              />
+              <TextArea
+                label="Opis fabuły"
+                placeholder="Kim są studenci w tej historii, o co walczą i co zdobywają po drodze. Akapity oddziel pustą linią."
+                rows={6}
+                maxLength={STORY_DESCRIPTION_MAX_LENGTH}
+                counter={{
+                  length: draft.storyDescription.length,
+                  max: STORY_DESCRIPTION_MAX_LENGTH,
+                }}
+                value={draft.storyDescription}
+                error={errors?.storyDescription}
+                className="max-w-3xl"
+                onChange={(event) =>
+                  edit((current) => ({ ...current, storyDescription: event.target.value }))
+                }
+              />
+            </div>
+          </Panel>
+
           <Panel title="Waluta">
             <div className="flex flex-col gap-6">
               <p className="blask-copy max-w-[62ch] text-blask-graphite">

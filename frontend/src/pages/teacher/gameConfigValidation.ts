@@ -6,6 +6,9 @@ import {
   MAX_RANKS,
   RANK_NAME_MAX_LENGTH,
   RANK_THRESHOLD_MAX,
+  STORY_DESCRIPTION_MAX_LENGTH,
+  STORY_NAME_MAX_LENGTH,
+  type GroupStory,
   type UpdateGameConfigRequest,
 } from '../../api/types'
 
@@ -27,6 +30,9 @@ export interface GameConfigDraft {
   /** What the currency gives on the course (FR-19); may stay empty. */
   currencyConsequence: string
   ranks: RankDraft[]
+  /** The group's story (FR-09); both empty = no story. */
+  storyName: string
+  storyDescription: string
 }
 
 export type RankErrors = {
@@ -40,6 +46,8 @@ export interface GameConfigErrors {
   currencyName?: string
   currencyPurpose?: string
   currencyConsequence?: string
+  storyName?: string
+  storyDescription?: string
   /** Keyed by RankDraft.key. */
   ranks: Record<string, RankErrors>
   list?: string
@@ -88,6 +96,10 @@ export function validateGameConfig(draft: GameConfigDraft): ValidationResult {
     errors.currencyConsequence = currencyConsequenceError
   }
 
+  const story = validateStory(draft.storyName, draft.storyDescription)
+  if (story.name !== undefined) errors.storyName = story.name
+  if (story.description !== undefined) errors.storyDescription = story.description
+
   if (draft.ranks.length > MAX_RANKS) errors.list = `Grupa może mieć najwyżej ${MAX_RANKS} rang.`
 
   const ranks: UpdateGameConfigRequest['ranks'] = []
@@ -132,6 +144,8 @@ export function validateGameConfig(draft: GameConfigDraft): ValidationResult {
     errors.currencyName === undefined &&
     errors.currencyPurpose === undefined &&
     errors.currencyConsequence === undefined &&
+    errors.storyName === undefined &&
+    errors.storyDescription === undefined &&
     errors.list === undefined &&
     Object.keys(errors.ranks).length === 0
   if (!valid) return { valid: false, errors }
@@ -142,8 +156,32 @@ export function validateGameConfig(draft: GameConfigDraft): ValidationResult {
       currencyPurpose: draft.currencyPurpose.trim(),
       currencyConsequence: draft.currencyConsequence.trim(),
       ranks: ranks.toSorted((a, b) => a.threshold - b.threshold),
+      story: story.value,
     },
   }
+}
+
+/**
+ * The story is optional: both fields empty means no story (null). A description needs a name;
+ * the name is the title students see on the group page and in "Zasady".
+ */
+export function validateStory(
+  rawName: string,
+  rawDescription: string,
+): { value: GroupStory | null; name?: string; description?: string } {
+  const name = rawName.trim()
+  const description = rawDescription.trim()
+  const result: { value: GroupStory | null; name?: string; description?: string } = {
+    value: name === '' && description === '' ? null : { name, description },
+  }
+  if (name === '' && description !== '') result.name = 'Nazwij fabułę albo usuń jej opis.'
+  else if (name.length > STORY_NAME_MAX_LENGTH) {
+    result.name = `Nazwa fabuły może mieć najwyżej ${STORY_NAME_MAX_LENGTH} znaków.`
+  }
+  if (description.length > STORY_DESCRIPTION_MAX_LENGTH) {
+    result.description = `Opis fabuły może mieć najwyżej ${STORY_DESCRIPTION_MAX_LENGTH} znaków.`
+  }
+  return result
 }
 
 /** Error message for an unsupported currency icon, or null when the file can be uploaded. */

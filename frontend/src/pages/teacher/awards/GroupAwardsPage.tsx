@@ -8,24 +8,34 @@ import {
   fetchStudentBadges,
   revokeBadge,
 } from '../../../api/badges'
+import { fetchActivities } from '../../../api/activities'
 import { fetchGameConfig } from '../../../api/gameConfig'
 import { mapLimited } from '../../../api/mapLimited'
-import { awardPoints, fetchRewardHistory, fetchStudentProgress } from '../../../api/rewards'
+import {
+  awardPoints,
+  fetchRewardHistory,
+  fetchStudentProgress,
+  revokeReward,
+} from '../../../api/rewards'
 import type {
   AwardPointsRequest,
   BadgeAward,
   GroupDetail,
   GroupGameConfig,
   GroupStudent,
+  RewardHistoryItem,
 } from '../../../api/types'
+import { REVOKE_REASON_MAX_LENGTH } from '../../../api/types'
 import { useApiData } from '../../../api/useApiData'
 import { useAuth } from '../../../auth/authContext'
 import { BlaskConfirmDialog } from '../../../components/blask/BlaskConfirmDialog'
 import { BlaskNotice } from '../../../components/blask/BlaskNotice'
 import { Button, LinkButton } from '../../../components/blask/Button'
+import { TextArea } from '../../../components/blask/Field'
 import { EmptyState, LoadingState } from '../../../components/blask/States'
 import type { Currency } from '../../../components/blask/CurrencyMark'
 import { rankForBalance } from '../../../components/blask/ranks'
+import { revokeConflictText, revokeReasonError } from '../activityForm'
 import { useGroup } from '../groupContext'
 import { AwardPanel, type BadgeChoice } from './AwardPanel'
 import {
@@ -44,6 +54,10 @@ const POINTS_ERRORS = {
 }
 const BADGE_ERRORS = {
   404: 'Ta osoba nie należy już do grupy albo odznaka została usunięta.',
+}
+const REVOKE_REWARD_ERRORS = {
+  400: 'Serwer odrzucił powód. Napisz go jeszcze raz, krócej.',
+  404: 'Tej nagrody już nie ma albo osoba opuściła grupę.',
 }
 const CREATE_BADGE_ERRORS = {
   400: 'Serwer odrzucił odznakę. Sprawdź nazwę, opis i ikonę.',
@@ -128,7 +142,18 @@ function AwardsWorkspace({ group, config }: { group: GroupDetail; config: GroupG
   // Where focus goes once the revoke dialog has closed (the page is inert while it is open).
   const focusAfterRevoke = useRef<string | null>(null)
 
+  const [pendingReward, setPendingReward] = useState<RewardHistoryItem | null>(null)
+  const [revokeReason, setRevokeReason] = useState('')
+  const [revokeTried, setRevokeTried] = useState(false)
+  const [revokingReward, setRevokingReward] = useState(false)
+  const [rewardError, setRewardError] = useState<string | null>(null)
+
   const loadBadges = useCallback((signal: AbortSignal) => fetchBadges(group.id, signal), [group.id])
+  const loadActivities = useCallback(
+    (signal: AbortSignal) => fetchActivities(group.id, signal),
+    [group.id],
+  )
+  const { state: activities } = useApiData(loadActivities)
   const { state: badges, reload: reloadBadges, update: updateBadges } = useApiData(loadBadges)
 
   // Requests started by clicks are aborted when the page goes away.
@@ -343,6 +368,48 @@ function AwardsWorkspace({ group, config }: { group: GroupDetail; config: GroupG
     }
   }
 
+  function startRevokeReward(reward: RewardHistoryItem) {
+    setRevokeReason('')
+    setRevokeTried(false)
+    setRewardError(null)
+    setPendingReward(reward)
+  }
+
+  async function confirmRevokeReward() {
+    if (pendingReward === null) return
+    const reward = pendingReward
+    setRevokeTried(true)
+    if (revokeReasonError(revokeReason) !== null) return
+    setRevokingReward(true)
+    setRewardError(null)
+    try {
+      const revokedReward = await revokeReward(group.id, reward.studentId, reward.id, {
+        reason: revokeReason.trim(),
+      })
+      updateDetail(reward.studentId, (ready) => ({
+        ...ready,
+        rewards: ready.rewards.map((item) => (item.id === reward.id ? revokedReward : item)),
+      }))
+      setProgress((current) => {
+        const known = current[reward.studentId]
+        if (known?.status !== 'ready') return current
+        const balance = known.balance - reward.points
+        const rank = rankForBalance(balance, config.ranks)
+        return { ...current, [reward.studentId]: { status: 'ready', balance, rank } }
+      })
+      setRevoked({
+        studentId: reward.studentId,
+        text: `Cofnięto nagrodę ${reward.points}: „${reward.reason || 'bez uzasadnienia'}”.`,
+      })
+      setPendingReward(null)
+      focusAfterRevoke.current = `award-detail-${reward.studentId}-badges`
+    } catch (error) {
+      setRewardError(revokeConflictText(error) ?? apiErrorMessage(error, REVOKE_REWARD_ERRORS))
+    } finally {
+      setRevokingReward(false)
+    }
+  }
+
   const recipients = students
     .filter((student) => selected.has(student.id))
     .map((student) => student.displayName)
@@ -381,6 +448,7 @@ function AwardsWorkspace({ group, config }: { group: GroupDetail; config: GroupG
                     setPendingRevoke(award)
                   }
             }
+            onRevokeReward={archived ? undefined : startRevokeReward}
           />
         )}
       />
@@ -391,6 +459,7 @@ function AwardsWorkspace({ group, config }: { group: GroupDetail; config: GroupG
           recipients={recipients}
           badges={badges}
           onReloadBadges={reloadBadges}
+          activities={activities}
           busy={busy}
           result={result}
           onDismissResult={() => setResult(null)}
@@ -422,6 +491,46 @@ function AwardsWorkspace({ group, config }: { group: GroupDetail; config: GroupG
             straci odznakę „{pendingRevoke.badge.name}”. Zniknie ona z listy odznak i z historii
             nagród. W razie potrzeby możesz przyznać ją ponownie.
           </p>
+        )}
+      </BlaskConfirmDialog>
+
+      <BlaskConfirmDialog
+        open={pendingReward !== null}
+        title="Cofnąć nagrodę?"
+        confirmLabel="Cofnij nagrodę"
+        busyLabel="Cofanie…"
+        busy={revokingReward}
+        error={rewardError}
+        onConfirm={confirmRevokeReward}
+        onClose={() => {
+          setPendingReward(null)
+          const target = focusAfterRevoke.current
+          focusAfterRevoke.current = null
+          if (target !== null) document.getElementById(target)?.focus()
+        }}
+      >
+        {pendingReward !== null && (
+          <div className="flex flex-col gap-4">
+            <p>
+              <strong className="font-semibold text-blask-ink">
+                {students.find((student) => student.id === pendingReward.studentId)?.displayName ??
+                  'Ta osoba'}
+              </strong>{' '}
+              straci {pendingReward.points} {currency.name} za „
+              {pendingReward.reason || 'nagrodę bez uzasadnienia'}”. Nagroda zostanie w historii
+              jako cofnięta, z datą i powodem – student zobaczy je w Kronice.
+            </p>
+            <TextArea
+              label="Powód cofnięcia"
+              placeholder="np. Przyznane omyłkowo – punkty należały się innej osobie."
+              rows={3}
+              maxLength={REVOKE_REASON_MAX_LENGTH}
+              counter={{ length: revokeReason.length, max: REVOKE_REASON_MAX_LENGTH }}
+              value={revokeReason}
+              error={revokeTried ? (revokeReasonError(revokeReason) ?? undefined) : undefined}
+              onChange={(event) => setRevokeReason(event.target.value)}
+            />
+          </div>
         )}
       </BlaskConfirmDialog>
     </div>

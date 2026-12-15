@@ -1,5 +1,10 @@
 import { apiRequest } from './client'
-import type { AwardPointsRequest, RewardHistoryItem, StudentProgress } from './types'
+import type {
+  AwardPointsRequest,
+  RevokeRewardRequest,
+  RewardHistoryItem,
+  StudentProgress,
+} from './types'
 
 /** A reward as the game service sends it before SCRUM-80, without the revoke fields. */
 export type RewardBody = Omit<RewardHistoryItem, 'revokedAt' | 'revokeReason'> &
@@ -44,6 +49,21 @@ export async function awardPoints(
 ): Promise<RewardHistoryItem> {
   return withRevoke(
     await apiRequest<RewardBody>(`${studentUrl(groupId, studentId)}/rewards`, {
+      method: 'POST',
+      json: request,
+    }),
+  )
+}
+
+/** Takes a reward back with the teacher's reason (FR-16), PROPOSED for SCRUM-80. */
+export async function revokeReward(
+  groupId: string,
+  studentId: string,
+  rewardId: number,
+  request: RevokeRewardRequest,
+): Promise<RewardHistoryItem> {
+  return withRevoke(
+    await apiRequest<RewardBody>(`${studentUrl(groupId, studentId)}/rewards/${rewardId}/revoke`, {
       method: 'POST',
       json: request,
     }),

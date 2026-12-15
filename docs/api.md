@@ -922,6 +922,32 @@ Data;Login;Imię i nazwisko;Rodzaj;Punkty;Powód;Przyznał;Cofnięto
 - A group without any history returns only the header. Text that could be read as a spreadsheet formula
   is prefixed with an apostrophe.
 
+### Proposed: story, typical activities and revoking rewards (SCRUM-79, SCRUM-80)
+
+Not implemented yet: the contract the frontend (SCRUM-81, SCRUM-82) uses with MSW mocks until the game
+service has it. Every endpoint is for the teacher who owns the group (401/403/404 like the others).
+
+- **Story (FR-09):** `GET`/`PUT /api/game/groups/{groupId}/config` gain `story`:
+  `{ "name": "Zakon Rycerzy Czystego Kodu", "description": "…" }` or `null` (no story; `PUT` with `null`
+  removes it). `name` 1–60 characters, `description` at most 2000 (may be `""`), both trimmed. The same
+  object is `story` in `GET …/rules` for students.
+- **Typical activities (FR-13):** `GET /api/game/groups/{groupId}/activities` returns
+  `[{ "id": 4, "name": "Zadanie przy tablicy", "points": 10 }]` sorted by name. `POST` the same URL with
+  `{ "name", "points" }` → `201`; `PUT …/activities/{activityId}` → `200`; `DELETE` → `204`. `400` for a
+  name outside 1–60 characters, a name repeated in the group (case-insensitive), `points` outside
+  `1..2147483647` or more than 20 activities. Awarding an activity is an ordinary
+  `POST …/students/{studentId}/rewards` with its `points` and its `name` as the `reason`, so deleting an
+  activity leaves the history as it is.
+- **Revoking a reward (FR-16, NFR-04):**
+  `POST /api/game/groups/{groupId}/students/{studentId}/rewards/{rewardId}/revoke` with
+  `{ "reason": "Przyznane omyłkowo" }` (1–200 characters) returns the reward with `revokedAt` and
+  `revokeReason` set. The reward stays in every history (also `…/me` and the CSV exports) but no longer
+  counts in the balance. `404` for a reward of another student or group; `409` with
+  `{ "detail", "code" }` where `code` is `already_revoked`, `purchase` (a purchase entry, refunds are not
+  part of FR-16) or `insufficient_balance` (the balance would drop below zero because the student has
+  already spent the points). Every reward item gains `revokedAt` and `revokeReason`, both `null` while it
+  stands.
+
 ## Local API documentation
 
 After starting Docker Compose, open:

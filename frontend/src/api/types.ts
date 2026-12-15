@@ -279,6 +279,8 @@ export interface GroupGameConfig {
   currencyConsequence?: string
   /** Sorted by threshold, ascending. */
   ranks: Rank[]
+  /** PROPOSED for SCRUM-79 (FR-09): the group's story; missing or null until it is named. */
+  story?: GroupStory | null
 }
 
 /**
@@ -291,6 +293,8 @@ export interface UpdateGameConfigRequest {
   currencyPurpose: string
   currencyConsequence: string
   ranks: Required<Rank>[]
+  /** PROPOSED for SCRUM-79: null removes the story. */
+  story: GroupStory | null
 }
 
 /**
@@ -541,6 +545,9 @@ export interface GroupStory {
   description: string
 }
 
+export const STORY_NAME_MAX_LENGTH = 60
+export const STORY_DESCRIPTION_MAX_LENGTH = 2000
+
 /**
  * GET /api/game/groups/{groupId}/rules -> GroupRules, for the owning teacher or a member student:
  * every gamification element of the group with the teacher's note. 401/403 (admin), 404 when the
@@ -612,4 +619,42 @@ export interface BonusRequest {
 export interface GroupPurchase extends Purchase {
   /** Core id of the student who bought it. */
   studentId: string
+}
+
+// ---- game service: typical activities and taking rewards back (PROPOSED for SCRUM-79/80) ----
+
+export const ACTIVITY_NAME_MAX_LENGTH = 60
+export const MAX_ACTIVITIES = 20
+
+/**
+ * A typical activity of the group with its default reward (FR-13), e.g. "Zadanie przy tablicy" for
+ * 10. GET /api/game/groups/{groupId}/activities -> GroupActivity[] (by name), teacher who owns the
+ * group only. POST the same URL with ActivityRequest -> 201 GroupActivity; PUT and DELETE
+ * …/activities/{activityId} -> GroupActivity / 204. 400 for an empty or too long name, a repeated
+ * name in the group, points outside 1..POINTS_MAX or more than MAX_ACTIVITIES activities.
+ * Awarding one is an ordinary POST …/rewards with its points and its name as the reason.
+ */
+export interface GroupActivity {
+  id: number
+  name: string
+  points: number
+}
+
+export interface ActivityRequest {
+  name: string
+  points: number
+}
+
+export const REVOKE_REASON_MAX_LENGTH = 200
+
+/**
+ * POST /api/game/groups/{groupId}/students/{studentId}/rewards/{rewardId}/revoke -> the reward with
+ * `revokedAt` and `revokeReason` set (FR-16). The reward stays in the history but no longer counts
+ * in the balance. 400 for an empty or too long reason, 404 for a reward of another student or
+ * group, 409 `{ detail, code: "already_revoked" }`, 409 `{ detail, code: "insufficient_balance" }`
+ * when the balance would drop below zero (NFR-04: the student has already spent the points), and
+ * 409 `{ detail, code: "purchase" }` for a purchase entry (refunds are not part of FR-16).
+ */
+export interface RevokeRewardRequest {
+  reason: string
 }

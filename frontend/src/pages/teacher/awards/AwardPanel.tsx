@@ -10,6 +10,7 @@ import {
   type Badge,
   type BadgeIcon,
   type CreateBadgeRequest,
+  type GroupActivity,
 } from '../../../api/types'
 import type { LoadState } from '../../../api/useApiData'
 import { BadgeMark } from '../../../components/blask/BadgeMark'
@@ -45,6 +46,8 @@ interface AwardPanelProps {
   recipients: string[]
   badges: LoadState<Badge[]>
   onReloadBadges: () => void
+  /** The group's typical activities (FR-13), each awarded with one click. */
+  activities: LoadState<GroupActivity[]>
   /** Progress of the running batch; null when idle. */
   busy: { done: number; total: number } | null
   result: BulkSummary | null
@@ -191,11 +194,12 @@ function focusFirstInvalid(form: HTMLFormElement | null) {
   )
 }
 
-function PointsForm({ currency, recipients, busy, onAwardPoints }: AwardPanelProps) {
+function PointsForm({ currency, recipients, busy, activities, onAwardPoints }: AwardPanelProps) {
   const formRef = useRef<HTMLFormElement>(null)
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
   const [submitted, setSubmitted] = useState(false)
+  const [quickTried, setQuickTried] = useState(false)
 
   const validation = validatePointsAward({ amount, reason }, recipients.length)
   const errors: PointsErrors = submitted && !validation.valid ? validation.errors : {}
@@ -216,9 +220,49 @@ function PointsForm({ currency, recipients, busy, onAwardPoints }: AwardPanelPro
     }
   }
 
+  /** One click: the activity's points with its name as the reason, for every selected student. */
+  function awardActivity(activity: GroupActivity) {
+    if (busy !== null) return
+    setQuickTried(true)
+    if (recipients.length === 0) return
+    setQuickTried(false)
+    void onAwardPoints({ points: activity.points, reason: activity.name })
+  }
+
+  const selectionError =
+    errors.selection ??
+    (quickTried && recipients.length === 0
+      ? 'Zaznacz na liście co najmniej jedną osobę.'
+      : undefined)
+  const quick = activities.status === 'ready' ? activities.data : []
+
   return (
     <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
-      <Recipients names={recipients} error={errors.selection} />
+      <Recipients names={recipients} error={selectionError} />
+
+      {quick.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p id="award-activities" className="blask-label">
+            Typowe aktywności
+          </p>
+          <div role="group" aria-labelledby="award-activities" className="flex flex-wrap gap-1.5">
+            {quick.map((activity) => (
+              <button
+                key={activity.id}
+                type="button"
+                className="blask-pill"
+                aria-disabled={busy !== null || undefined}
+                aria-label={`Przyznaj ${activity.points} za „${activity.name}”`}
+                onClick={() => awardActivity(activity)}
+              >
+                {activity.name}
+                <span className="blask-num font-semibold">+{activity.points}</span>
+              </button>
+            ))}
+          </div>
+          <p className="blask-hint">Kliknięcie od razu przyznaje nagrodę zaznaczonym osobom.</p>
+        </div>
+      )}
 
       <Field
         id="award-amount"
