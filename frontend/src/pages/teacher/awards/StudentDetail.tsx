@@ -7,6 +7,7 @@ import { Amount, CurrencyMark, type Currency } from '../../../components/blask/C
 import { UndoIcon } from '../../../components/blask/icons'
 import { RankProgress } from '../../../components/blask/RankProgress'
 import { dateFormat, dateTimeFormat } from '../../../format'
+import { canRevoke } from '../activityForm'
 import { historyMeta } from './awardHistory'
 
 export type ProgressState =
@@ -34,6 +35,8 @@ interface StudentDetailProps {
   onRetry: () => void
   /** Without it badges cannot be revoked (an archived group). */
   onRevoke?: (award: BadgeAward) => void
+  /** Takes a point reward back (FR-16); without it rewards cannot be revoked. */
+  onRevokeReward?: (reward: RewardHistoryItem) => void
 }
 
 /** One student's balance, rank progress, active badges (with revoke) and award history. */
@@ -49,6 +52,7 @@ export function StudentDetail({
   revoked,
   onRetry,
   onRevoke,
+  onRevokeReward,
 }: StudentDetailProps) {
   return (
     <div
@@ -152,9 +156,11 @@ export function StudentDetail({
           {detail.status === 'ready' && (
             <History
               detail={detail}
+              studentName={student.displayName}
               currency={currency}
               currentUserId={currentUserId}
               freshKeys={freshKeys}
+              onRevokeReward={onRevokeReward}
             />
           )}
         </section>
@@ -165,14 +171,18 @@ export function StudentDetail({
 
 function History({
   detail,
+  studentName,
   currency,
   currentUserId,
   freshKeys,
+  onRevokeReward,
 }: {
   detail: Extract<DetailState, { status: 'ready' }>
+  studentName: string
   currency: Currency
   currentUserId: string
   freshKeys: ReadonlySet<string>
+  onRevokeReward?: (reward: RewardHistoryItem) => void
 }) {
   const entries = mergeHistory(detail.rewards, detail.badges)
   if (entries.length === 0) {
@@ -225,12 +235,21 @@ function History({
             )}
           </span>
           {entry.kind === 'points' ? (
-            <Amount
-              value={entry.points}
-              currency={currency}
-              signed
-              className={`pt-px font-semibold ${entry.revokedAt !== null ? 'text-blask-graphite line-through decoration-1' : ''}`}
-            />
+            <span className="flex flex-col items-end gap-1">
+              <Amount
+                value={entry.points}
+                currency={currency}
+                signed
+                className={`pt-px font-semibold ${entry.revokedAt !== null ? 'text-blask-graphite line-through decoration-1' : ''}`}
+              />
+              {onRevokeReward !== undefined && (
+                <RevokeRewardButton
+                  reward={detail.rewards.find((reward) => reward.id === entry.id)}
+                  studentName={studentName}
+                  onRevoke={onRevokeReward}
+                />
+              )}
+            </span>
           ) : (
             <span className="flex items-center gap-1.5 pt-px text-[0.8125rem] text-blask-graphite">
               <BadgeMark icon={entry.badge.icon} size={22} />
@@ -240,6 +259,30 @@ function History({
         </li>
       ))}
     </ol>
+  )
+}
+
+function RevokeRewardButton({
+  reward,
+  studentName,
+  onRevoke,
+}: {
+  reward: RewardHistoryItem | undefined
+  studentName: string
+  onRevoke: (reward: RewardHistoryItem) => void
+}) {
+  if (reward === undefined || !canRevoke(reward)) return null
+  const label = reward.reason === '' ? 'nagrodę bez uzasadnienia' : `„${reward.reason}”`
+  return (
+    <button
+      type="button"
+      className="blask-btn blask-btn-sm blask-btn-quiet"
+      aria-label={`Cofnij ${label} (${reward.points}): ${studentName}`}
+      onClick={() => onRevoke(reward)}
+    >
+      <UndoIcon className="size-3.5" />
+      Cofnij
+    </button>
   )
 }
 

@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { RULE_TEXT_MAX_LENGTH, CURRENCY_ICON_MAX_BYTES, RANK_THRESHOLD_MAX } from '../../api/types'
-import { currencyIconError, validateGameConfig, type RankDraft } from './gameConfigValidation'
+import {
+  RULE_TEXT_MAX_LENGTH,
+  CURRENCY_ICON_MAX_BYTES,
+  RANK_THRESHOLD_MAX,
+  STORY_DESCRIPTION_MAX_LENGTH,
+  STORY_NAME_MAX_LENGTH,
+} from '../../api/types'
+import {
+  currencyIconError,
+  validateGameConfig,
+  validateStory,
+  type RankDraft,
+} from './gameConfigValidation'
 
 function rank(
   key: string,
@@ -15,6 +26,8 @@ function rank(
 describe('validateGameConfig', () => {
   it('accepts a valid config, trims names and sorts ranks by threshold', () => {
     const result = validateGameConfig({
+      storyName: '',
+      storyDescription: '',
       currencyPurpose: '',
       currencyConsequence: '',
       currencyName: '  Złote monety ',
@@ -27,6 +40,7 @@ describe('validateGameConfig', () => {
     expect(result).toEqual({
       valid: true,
       request: {
+        story: null,
         currencyName: 'Złote monety',
         currencyPurpose: '',
         currencyConsequence: '',
@@ -42,6 +56,8 @@ describe('validateGameConfig', () => {
   it('accepts a config without ranks', () => {
     expect(
       validateGameConfig({
+        storyName: '',
+        storyDescription: '',
         currencyPurpose: '',
         currencyConsequence: '',
         currencyName: 'Punkty',
@@ -58,6 +74,8 @@ describe('validateGameConfig', () => {
     [String(RANK_THRESHOLD_MAX + 1), `Próg może wynosić najwyżej ${RANK_THRESHOLD_MAX}.`],
   ])('rejects threshold %j', (threshold, message) => {
     const result = validateGameConfig({
+      storyName: '',
+      storyDescription: '',
       currencyPurpose: '',
       currencyConsequence: '',
       currencyName: 'Punkty',
@@ -68,6 +86,8 @@ describe('validateGameConfig', () => {
 
   it('accepts the boundary thresholds 0 and the maximum', () => {
     const result = validateGameConfig({
+      storyName: '',
+      storyDescription: '',
       currencyPurpose: '',
       currencyConsequence: '',
       currencyName: 'Punkty',
@@ -78,6 +98,8 @@ describe('validateGameConfig', () => {
 
   it('flags only the later rank when a threshold repeats', () => {
     const result = validateGameConfig({
+      storyName: '',
+      storyDescription: '',
       currencyPurpose: '',
       currencyConsequence: '',
       currencyName: 'Punkty',
@@ -91,6 +113,8 @@ describe('validateGameConfig', () => {
 
   it('treats rank names case-insensitively when checking duplicates', () => {
     const result = validateGameConfig({
+      storyName: '',
+      storyDescription: '',
       currencyPurpose: '',
       currencyConsequence: '',
       currencyName: 'Punkty',
@@ -104,6 +128,8 @@ describe('validateGameConfig', () => {
 
   it('requires the currency name and rank names', () => {
     const result = validateGameConfig({
+      storyName: '',
+      storyDescription: '',
       currencyPurpose: '',
       currencyConsequence: '',
       currencyName: '   ',
@@ -119,6 +145,8 @@ describe('validateGameConfig', () => {
 describe('validateGameConfig: notes (FR-19)', () => {
   it('trims the currency and rank notes into the request', () => {
     const result = validateGameConfig({
+      storyName: '',
+      storyDescription: '',
       currencyName: 'Punkty',
       currencyPurpose: ' Nagradza systematyczną pracę ',
       currencyConsequence: '  100 pkt = +0,5 do oceny ',
@@ -136,6 +164,7 @@ describe('validateGameConfig: notes (FR-19)', () => {
     expect(result).toEqual({
       valid: true,
       request: {
+        story: null,
         currencyName: 'Punkty',
         currencyPurpose: 'Nagradza systematyczną pracę',
         currencyConsequence: '100 pkt = +0,5 do oceny',
@@ -155,6 +184,8 @@ describe('validateGameConfig: notes (FR-19)', () => {
   it('accepts notes of exactly the maximum length', () => {
     const text = 'x'.repeat(RULE_TEXT_MAX_LENGTH)
     const result = validateGameConfig({
+      storyName: '',
+      storyDescription: '',
       currencyName: 'Punkty',
       currencyPurpose: text,
       currencyConsequence: text,
@@ -167,6 +198,8 @@ describe('validateGameConfig: notes (FR-19)', () => {
     const text = 'x'.repeat(RULE_TEXT_MAX_LENGTH + 1)
     const message = `Opis może mieć najwyżej ${RULE_TEXT_MAX_LENGTH} znaków.`
     const result = validateGameConfig({
+      storyName: '',
+      storyDescription: '',
       currencyName: 'Punkty',
       currencyPurpose: text,
       currencyConsequence: text,
@@ -198,5 +231,41 @@ describe('currencyIconError', () => {
       type: 'image/png',
     })
     expect(currencyIconError(big)).toMatch(/za duży/)
+  })
+})
+
+describe('validateStory', () => {
+  it('is null when both fields are empty', () => {
+    expect(validateStory('  ', '\n')).toEqual({ value: null })
+  })
+
+  it('trims the name and the description', () => {
+    expect(validateStory(' Zakon ', ' Każda drużyna…\n\n')).toEqual({
+      value: { name: 'Zakon', description: 'Każda drużyna…' },
+    })
+    expect(validateStory('Zakon', '')).toEqual({ value: { name: 'Zakon', description: '' } })
+  })
+
+  it('needs a name for a description and keeps both within their limits', () => {
+    expect(validateStory('', 'Opis').name).toBe('Nazwij fabułę albo usuń jej opis.')
+    expect(validateStory('x'.repeat(STORY_NAME_MAX_LENGTH + 1), '').name).toMatch(/najwyżej 60/)
+    expect(
+      validateStory('Zakon', 'x'.repeat(STORY_DESCRIPTION_MAX_LENGTH + 1)).description,
+    ).toMatch(/najwyżej 2000/)
+  })
+
+  it('makes the whole config invalid', () => {
+    const result = validateGameConfig({
+      storyName: '',
+      storyDescription: 'Opis bez nazwy',
+      currencyName: 'Punkty',
+      currencyPurpose: '',
+      currencyConsequence: '',
+      ranks: [],
+    })
+    expect(result).toEqual({
+      valid: false,
+      errors: { ranks: {}, storyName: 'Nazwij fabułę albo usuń jej opis.' },
+    })
   })
 })

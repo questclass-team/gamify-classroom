@@ -16,7 +16,12 @@ import {
   BONUS_NAME_MAX_LENGTH,
   BONUS_PRICE_MAX,
   RANK_THRESHOLD_MAX,
+  REVOKE_REASON_MAX_LENGTH,
   REWARD_REASON_MAX_LENGTH,
+  ACTIVITY_NAME_MAX_LENGTH,
+  MAX_ACTIVITIES,
+  STORY_DESCRIPTION_MAX_LENGTH,
+  STORY_NAME_MAX_LENGTH,
   RANKING_BY,
   STUDENT_SEARCH_MIN_LENGTH,
   USER_IMPORT_CSV_HEADER,
@@ -62,8 +67,10 @@ import {
   MOCK_PASSWORD,
   mockAvatars,
   mockBadgeAwards,
+  mockActivities,
   mockBadges,
   mockGameConfigs,
+  mockStories,
   mockGroups,
   mockLdapOnlyLogins,
   mockNicknames,
@@ -425,7 +432,10 @@ export const handlers = [
     await delay(250)
     const group = ownGroup(request, params.groupId)
     if (group instanceof Response) return group
-    return HttpResponse.json(mockGameConfigs.get(group.id) ?? DEFAULT_GAME_CONFIG)
+    return HttpResponse.json({
+      ...(mockGameConfigs.get(group.id) ?? DEFAULT_GAME_CONFIG),
+      story: mockStories.get(group.id) ?? null,
+    } satisfies GroupGameConfig)
   }),
 
   http.put('/api/game/groups/:groupId/config', async ({ request, params }) => {
@@ -448,7 +458,11 @@ export const handlers = [
           rank.threshold < 0 ||
           rank.threshold > RANK_THRESHOLD_MAX,
       ) ||
-      new Set(thresholds).size !== thresholds.length
+      new Set(thresholds).size !== thresholds.length ||
+      (body.story != null &&
+        (body.story.name.trim() === '' ||
+          body.story.name.trim().length > STORY_NAME_MAX_LENGTH ||
+          body.story.description.trim().length > STORY_DESCRIPTION_MAX_LENGTH))
     if (invalid) return problem(400, 'Bad Request', 'Invalid currency name or rank thresholds.')
     const config: GroupGameConfig = {
       currencyName: body.currencyName.trim(),
@@ -464,7 +478,15 @@ export const handlers = [
         .toSorted((a, b) => a.threshold - b.threshold),
     }
     mockGameConfigs.set(group.id, config)
-    return HttpResponse.json(config)
+    // SCRUM-79: the story is saved with the configuration; null removes it.
+    if (body.story == null) mockStories.delete(group.id)
+    else {
+      mockStories.set(group.id, {
+        name: body.story.name.trim(),
+        description: body.story.description.trim(),
+      })
+    }
+    return HttpResponse.json({ ...config, story: mockStories.get(group.id) ?? null })
   }),
 
   http.put('/api/game/groups/:groupId/config/currency-icon', async ({ request, params }) => {
@@ -563,6 +585,109 @@ export const handlers = [
       return HttpResponse.json(toRewardItem(saved), { status: 201 })
     },
   ),
+
+  // SCRUM-80: the teacher takes a reward back with a reason; it stays in the history.
+  http.post(
+    '/api/game/groups/:groupId/students/:studentId/rewards/:rewardId/revoke',
+    async ({ request, params }) => {
+      await delay(300)
+      const member = gameMember(request, params.groupId, params.studentId)
+      if (member instanceof Response) return member
+      const saved = mockRewards.find(
+        (item) =>
+          item.id === Number(params.rewardId) &&
+          item.groupId === member.group.id &&
+          item.studentId === member.studentId,
+      )
+      if (saved === undefined) return gameError(404, { detail: 'Not found.' })
+      const { reason } = (await request.json()) as { reason?: unknown }
+      if (
+        typeof reason !== 'string' ||
+        reason.trim() === '' ||
+        reason.trim().length > REVOKE_REASON_MAX_LENGTH
+      ) {
+        return gameError(400, { reason: ['This field may not be blank.'] })
+      }
+      if (saved.revokedAt !== null) {
+        return gameError(409, { detail: 'Reward already revoked.', code: 'already_revoked' })
+      }
+      if (saved.awardedBy === saved.studentId) {
+        return gameError(409, { detail: 'A purchase cannot be revoked.', code: 'purchase' })
+      }
+      if (balanceOf(member.group.id, member.studentId) - saved.points < 0) {
+        return gameError(409, {
+          detail: 'The balance would drop below zero.',
+          code: 'insufficient_balance',
+        })
+      }
+      saved.revokedAt = new Date().toISOString()
+      saved.revokeReason = reason.trim()
+      return HttpResponse.json(toRewardItem(saved))
+    },
+  ),
+
+  // SCRUM-79: typical activities with a default reward (FR-13).
+  http.get('/api/game/groups/:groupId/activities', async ({ request, params }) => {
+    await delay(250)
+    const owned = gameGroup(request, params.groupId)
+    if (owned instanceof Response) return owned
+    return HttpResponse.json(mockActivities.get(owned.group.id) ?? [])
+  }),
+
+  http.post('/api/game/groups/:groupId/activities', async ({ request, params }) => {
+    await delay(300)
+    const owned = gameGroup(request, params.groupId)
+    if (owned instanceof Response) return owned
+    const list = mockActivities.get(owned.group.id) ?? []
+    const body = await request.json()
+    const invalid = activityError(body, list, null)
+    if (invalid !== null) return invalid
+    if (list.length >= MAX_ACTIVITIES) {
+      return gameError(400, { detail: `A group can have at most ${MAX_ACTIVITIES} activities.` })
+    }
+    const { name, points } = body as { name: string; points: number }
+    const created = { id: nextId([...mockActivities.values()].flat()), name: name.trim(), points }
+    mockActivities.set(
+      owned.group.id,
+      [...list, created].toSorted((a, b) => a.name.localeCompare(b.name, 'pl')),
+    )
+    return HttpResponse.json(created, { status: 201 })
+  }),
+
+  http.put('/api/game/groups/:groupId/activities/:activityId', async ({ request, params }) => {
+    await delay(300)
+    const owned = gameGroup(request, params.groupId)
+    if (owned instanceof Response) return owned
+    const list = mockActivities.get(owned.group.id) ?? []
+    const id = Number(params.activityId)
+    if (!list.some((item) => item.id === id)) return gameError(404, { detail: 'Not found.' })
+    const body = await request.json()
+    const invalid = activityError(body, list, id)
+    if (invalid !== null) return invalid
+    const { name, points } = body as { name: string; points: number }
+    const saved = { id, name: name.trim(), points }
+    mockActivities.set(
+      owned.group.id,
+      list
+        .map((item) => (item.id === id ? saved : item))
+        .toSorted((a, b) => a.name.localeCompare(b.name, 'pl')),
+    )
+    return HttpResponse.json(saved)
+  }),
+
+  http.delete('/api/game/groups/:groupId/activities/:activityId', async ({ request, params }) => {
+    await delay(250)
+    const owned = gameGroup(request, params.groupId)
+    if (owned instanceof Response) return owned
+    const list = mockActivities.get(owned.group.id) ?? []
+    const id = Number(params.activityId)
+    if (!list.some((item) => item.id === id)) return gameError(404, { detail: 'Not found.' })
+    mockActivities.set(
+      owned.group.id,
+      list.filter((item) => item.id !== id),
+    )
+    return new HttpResponse(null, { status: 204 })
+  }),
 
   http.get('/api/game/groups/:groupId/badges', async ({ request, params }) => {
     await delay(250)
@@ -1075,6 +1200,35 @@ function rankingEntries(group: MockGroup, by: RankingBy, caller: CurrentUser): R
     if (index === 0 || primary(rows[index - 1]) !== primary(rows[index])) position = index + 1
     return { position, nickname, avatar, balance, rank, badgeCount, isMe }
   })
+}
+
+/** DRF-like 400 for an activity body, or null when it is valid. `id`: the one being edited. */
+function activityError(
+  body: unknown,
+  list: readonly { id: number; name: string }[],
+  id: number | null,
+): Response | null {
+  const { name, points } = (body ?? {}) as { name?: unknown; points?: unknown }
+  if (
+    typeof name !== 'string' ||
+    name.trim() === '' ||
+    name.trim().length > ACTIVITY_NAME_MAX_LENGTH
+  ) {
+    return gameError(400, { name: ['Enter a name of 1–60 characters.'] })
+  }
+  const key = name.trim().toLocaleLowerCase('pl')
+  if (list.some((item) => item.id !== id && item.name.toLocaleLowerCase('pl') === key)) {
+    return gameError(400, { name: ['An activity with this name already exists.'] })
+  }
+  if (
+    typeof points !== 'number' ||
+    !Number.isInteger(points) ||
+    points < 1 ||
+    points > POINTS_MAX
+  ) {
+    return gameError(400, { points: [`Ensure this value is between 1 and ${POINTS_MAX}.`] })
+  }
+  return null
 }
 
 function gameError(status: number, body: GameErrorBody) {
