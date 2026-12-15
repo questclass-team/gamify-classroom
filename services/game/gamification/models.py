@@ -1,6 +1,7 @@
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Lower
 
 CURRENCY_NAME_MAX_LENGTH = 30
 RANK_NAME_MAX_LENGTH = 40
@@ -16,6 +17,10 @@ BONUS_NAME_MAX_LENGTH = 40
 BONUS_DESCRIPTION_MAX_LENGTH = 200
 BONUS_LIMIT_MAX = 10_000
 RULE_TEXT_MAX_LENGTH = 300
+STORY_NAME_MAX_LENGTH = 60
+STORY_DESCRIPTION_MAX_LENGTH = 2000
+ACTIVITY_NAME_MAX_LENGTH = 60
+MAX_ACTIVITIES = 20
 
 
 class GroupGameConfiguration(models.Model):
@@ -35,6 +40,12 @@ class GroupGameConfiguration(models.Model):
         null=True,
         blank=True,
     )
+    story_name = models.CharField(
+        max_length=STORY_NAME_MAX_LENGTH, blank=True, default=""
+    )
+    story_description = models.CharField(
+        max_length=STORY_DESCRIPTION_MAX_LENGTH, blank=True, default=""
+    )
     created_at = models.DateTimeField(
         auto_now_add=True,
     )
@@ -44,6 +55,37 @@ class GroupGameConfiguration(models.Model):
 
     def __str__(self) -> str:
         return f"Configuration for group {self.group_id}"
+
+    @property
+    def story(self) -> dict[str, str] | None:
+        if not self.story_name:
+            return None
+        return {"name": self.story_name, "description": self.story_description}
+
+
+class GroupActivity(models.Model):
+    configuration = models.ForeignKey(
+        GroupGameConfiguration,
+        on_delete=models.CASCADE,
+        related_name="activities",
+    )
+    name = models.CharField(max_length=ACTIVITY_NAME_MAX_LENGTH)
+    points = models.IntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(POINTS_MAX)],
+    )
+
+    class Meta:
+        ordering = (Lower("name"), "id")
+        constraints = [  # noqa: RUF012
+            models.UniqueConstraint(
+                fields=("configuration", "name"),
+                name="unique_group_activity_name",
+            ),
+            models.CheckConstraint(
+                condition=Q(points__gte=1, points__lte=POINTS_MAX),
+                name="group_activity_points_in_range",
+            ),
+        ]
 
 
 class Rank(models.Model):

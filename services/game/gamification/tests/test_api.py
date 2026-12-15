@@ -61,6 +61,7 @@ def test_get_returns_default_configuration(
         "currencyPurpose": "",
         "currencyConsequence": "",
         "ranks": [],
+        "story": None,
     }
 
 
@@ -96,6 +97,7 @@ def test_put_updates_and_sorts_configuration(
             {"name": "Giermek", "threshold": 100, "purpose": "", "consequence": ""},
             {"name": "Rycerz", "threshold": 300, "purpose": "", "consequence": ""},
         ],
+        "story": None,
     }
 
     configuration = GroupGameConfiguration.objects.get(group_id=GROUP_ID)
