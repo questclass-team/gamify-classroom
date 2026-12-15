@@ -84,6 +84,7 @@ import { courseHandlers, mockCourseBanner } from './course'
 import { exportHandlers } from './exports'
 import { assignmentHandlers } from './assignments'
 import { quizHandlers } from './quizzes'
+import { gradeHandlers } from './grades'
 import { mockGroupRules } from './rules'
 import { importUsersFromCsv } from './userImport'
 
@@ -928,6 +929,7 @@ export const handlers = [
   ...exportHandlers,
   ...assignmentHandlers,
   ...quizHandlers,
+  ...gradeHandlers,
 ]
 
 /** The shop's student checks: a student token (401/403 otherwise) and membership (404). */

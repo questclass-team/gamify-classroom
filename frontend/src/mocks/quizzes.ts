@@ -504,6 +504,29 @@ function viewQuiz(activity: CourseActivity, viewer: ActivityViewer): CourseActiv
 
 activityHooks.view.push(viewQuiz)
 
+/**
+ * A student's counted result in a quiz for the gradebook (mocks/grades.ts): the score by the
+ * quiz's grading and the attempt it comes from (the best one, the earliest among equals, or the
+ * last one), closing expired attempts first like every other read.
+ */
+export function quizStanding(
+  activity: CourseActivity,
+  group: MockGroup,
+  studentId: string,
+): { points: number | null; attemptId: string | null; submittedAt: string | null } {
+  const quiz = quizOf(activity.id)
+  closeExpired(quiz, activity, group)
+  const done = attemptsOf(quiz, studentId).filter(
+    (attempt) => attempt.submittedAt !== null && attempt.points !== null,
+  )
+  if (done.length === 0) return { points: null, attemptId: null, submittedAt: null }
+  const counted =
+    activity.quiz!.grading === 'last'
+      ? done.at(-1)!
+      : done.reduce((best, attempt) => (attempt.points! > best.points! ? attempt : best))
+  return { points: counted.points, attemptId: counted.id, submittedAt: counted.submittedAt }
+}
+
 // ---- seed: a quiz in g-1 (Scrum w praktyce), open this week, taken by a few students ----
 
 function seed() {

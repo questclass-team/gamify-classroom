@@ -56,7 +56,8 @@ function putWork(activityId: string, studentId: string, work: StoredWork) {
   byStudent.set(studentId, work)
 }
 
-function toSubmission(activity: CourseActivity, studentId: string): Submission {
+/** A student's work on an assignment as the contract shows it (also read by mocks/grades.ts). */
+export function toSubmission(activity: CourseActivity, studentId: string): Submission {
   const work = workOf(activity.id, studentId)
   const submittedAt = work?.submittedAt ?? null
   const grade = work?.grade ?? null
@@ -77,7 +78,8 @@ function toSubmission(activity: CourseActivity, studentId: string): Submission {
   }
 }
 
-function studentsOf(groupId: string): { id: string; name: string; login: string }[] {
+/** The group's students, sorted by name (also read by mocks/grades.ts). */
+export function studentsOf(groupId: string): { id: string; name: string; login: string }[] {
   const group = mockGroups.find((item) => item.id === groupId)
   return (group?.members ?? [])
     .flatMap(({ studentId }) => {

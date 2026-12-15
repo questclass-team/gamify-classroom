@@ -1,4 +1,5 @@
-import { useCallback, useState, type CSSProperties, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import {
   FEEDBACK_MAX_LENGTH,
   downloadSubmissionFile,
@@ -23,6 +24,7 @@ import { longDateTime, meetingWhen } from '../courseDates'
 import { formatSize, hasErrors, type Errors } from '../courseForm'
 import { DownloadIcon, PaperclipIcon } from '../courseIcons'
 import { putActivity, useCourseOutlet } from '../courseState'
+import type { OpenWorkState } from '../grades/openWork'
 import { saveBlob } from '../saveBlob'
 import {
   checkGrade,
@@ -134,7 +136,18 @@ function Submissions({
   const { notify } = useShell()
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
-  const [dialog, setDialog] = useState({ open: false, studentId: '', key: 0 })
+  const location = useLocation()
+  const navigate = useNavigate()
+  // Opened from a gradebook cell: that student's work in the dialog, once (not after a reload).
+  const fromGradebook = (location.state as OpenWorkState | null)?.gradeStudentId
+  const [dialog, setDialog] = useState(() =>
+    rows.some((row) => row.studentId === fromGradebook)
+      ? { open: true, studentId: fromGradebook!, key: 1 }
+      : { open: false, studentId: '', key: 0 },
+  )
+  useEffect(() => {
+    if (fromGradebook !== undefined) navigate(location.pathname, { replace: true, state: null })
+  }, [fromGradebook, navigate, location.pathname])
   const max = activity.maxPoints ?? 0
   const counts = tally(rows)
   const graded = rows.flatMap((row) => (row.grade === null ? [] : [row.grade.points]))
