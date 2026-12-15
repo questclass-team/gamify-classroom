@@ -45,6 +45,28 @@ def service_token(settings):
 
 
 @pytest.mark.usefixtures("service_token", "export_core")
+def test_retry_does_not_restore_revoked_course_points(api_client, token_factory):
+    first = api_client.post(reward_url(), QUIZ_AWARD, format="json", **SERVICE_HEADER)
+    assert first.status_code == 201
+    url = reverse(
+        "game:revoke-reward",
+        kwargs={
+            "group_id": GROUP_ID,
+            "student_id": ME_ID,
+            "reward_id": first.json()["id"],
+        },
+    )
+    headers = auth_header(token_factory(role="teacher", subject=TEACHER_ID))
+    revoked = api_client.post(url, {"reason": "Błąd oceny"}, format="json", **headers)
+    assert revoked.status_code == 200
+    retry = api_client.post(reward_url(), QUIZ_AWARD, format="json", **SERVICE_HEADER)
+    assert retry.status_code == 200
+    assert retry.json() == revoked.json()
+    assert StudentProgress.objects.get().balance == 0
+    assert PointReward.objects.count() == 1
+
+
+@pytest.mark.usefixtures("service_token", "export_core")
 def test_internal_award_reaches_student_history_and_export_without_game_config(
     api_client, token_factory
 ):
@@ -61,6 +83,8 @@ def test_internal_award_reaches_student_history_and_export_without_game_config(
         "studentId": ME_ID,
         "awardedBy": "core",
         "createdAt": reward["createdAt"],
+        "revokedAt": None,
+        "revokeReason": None,
     }
     assert reward["createdAt"]
     assert not GroupGameConfiguration.objects.exists()

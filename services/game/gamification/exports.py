@@ -211,6 +211,7 @@ def build_history_csv(
         reason,
         awarded_by,
         bonus_name,
+        revoked_at,
     ) in rewards.values_list(
         "created_at",
         "id",
@@ -219,11 +220,19 @@ def build_history_csv(
         "reason",
         "awarded_by",
         "purchase__bonus_name",
+        "revoked_at",
     ):
         if bonus_name is not None:
             row = (student_id, "Zakup", points, bonus_name, person(awarded_by), "")
         else:
-            row = (student_id, "Punkty", points, reason, person(awarded_by), "")
+            row = (
+                student_id,
+                "Punkty",
+                points,
+                reason,
+                person(awarded_by),
+                csv_datetime(revoked_at),
+            )
         entries.append((created_at, 0, pk, row))
 
     awards = BadgeAward.objects.filter(badge__group_id=str(group_id))

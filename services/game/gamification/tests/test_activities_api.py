@@ -250,6 +250,35 @@ def test_batch_uses_saved_defaults_and_keeps_history_after_deleting_template(
         assert progress.json()["balance"] == 10
 
 
+def test_revoking_one_batch_reward_does_not_affect_other_students(
+    api_client, teacher, activity
+):
+    awarded = api_client.post(
+        activity_url("award", activity_id=activity["id"]),
+        {"studentIds": [ME_ID, ANNA_ID]},
+        format="json",
+        **teacher,
+    )
+    assert awarded.status_code == 201
+    mine, other = awarded.json()
+    url = reverse(
+        "game:revoke-reward",
+        kwargs={"group_id": GROUP_ID, "student_id": ME_ID, "reward_id": mine["id"]},
+    )
+    response = api_client.post(url, {"reason": "Pomyłka"}, format="json", **teacher)
+    assert response.status_code == 200
+    assert response.json()["revokedAt"]
+    for student_id, balance, reward in [
+        (ME_ID, 0, response.json()),
+        (ANNA_ID, 10, other),
+    ]:
+        kwargs = {"group_id": GROUP_ID, "student_id": student_id}
+        progress = reverse("game:student-progress", kwargs=kwargs)
+        history = reverse("game:student-rewards", kwargs=kwargs)
+        assert api_client.get(progress, **teacher).json()["balance"] == balance
+        assert api_client.get(history, **teacher).json() == [reward]
+
+
 @pytest.mark.parametrize(
     ("student_ids", "expected"),
     [([], 400), ([ME_ID, ME_ID], 400), (["invalid"], 400), ([ME_ID, OUTSIDER_ID], 404)],
