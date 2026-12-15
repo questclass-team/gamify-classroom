@@ -279,7 +279,7 @@ export interface GroupGameConfig {
   currencyConsequence?: string
   /** Sorted by threshold, ascending. */
   ranks: Rank[]
-  /** PROPOSED for SCRUM-79 (FR-09): the group's story; missing or null until it is named. */
+  /** SCRUM-79 (FR-09): the group's story; missing or null until it is named. */
   story?: GroupStory | null
 }
 
@@ -293,7 +293,7 @@ export interface UpdateGameConfigRequest {
   currencyPurpose: string
   currencyConsequence: string
   ranks: Required<Rank>[]
-  /** PROPOSED for SCRUM-79: null removes the story. */
+  /** SCRUM-79: null removes the story. */
   story: GroupStory | null
 }
 
@@ -536,7 +536,7 @@ export interface RuleNote {
 }
 
 /**
- * The group's story (fabuła, FR-09), PROPOSED for SCRUM-79: set by the teacher in the group's
+ * The group's story (fabuła, FR-09), SCRUM-79: set by the teacher in the group's
  * game configuration. `name` 1–60 characters, `description` at most 2000, plain text with
  * paragraphs separated by blank lines ("" = no description).
  */
@@ -621,7 +621,7 @@ export interface GroupPurchase extends Purchase {
   studentId: string
 }
 
-// ---- game service: typical activities and taking rewards back (PROPOSED for SCRUM-79/80) ----
+// ---- game service: typical activities and taking rewards back (SCRUM-79/80) ----
 
 export const ACTIVITY_NAME_MAX_LENGTH = 60
 export const MAX_ACTIVITIES = 20

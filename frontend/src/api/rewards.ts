@@ -55,7 +55,7 @@ export async function awardPoints(
   )
 }
 
-/** Takes a reward back with the teacher's reason (FR-16), PROPOSED for SCRUM-80. */
+/** Takes a reward back with the teacher's reason (FR-16), SCRUM-80. */
 export async function revokeReward(
   groupId: string,
   studentId: string,

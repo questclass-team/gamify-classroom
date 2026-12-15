@@ -586,7 +586,7 @@ export const handlers = [
     },
   ),
 
-  // SCRUM-80 (proposed): the teacher takes a reward back with a reason; it stays in the history.
+  // SCRUM-80: the teacher takes a reward back with a reason; it stays in the history.
   http.post(
     '/api/game/groups/:groupId/students/:studentId/rewards/:rewardId/revoke',
     async ({ request, params }) => {
@@ -626,7 +626,7 @@ export const handlers = [
     },
   ),
 
-  // SCRUM-79 (proposed): typical activities with a default reward (FR-13).
+  // SCRUM-79: typical activities with a default reward (FR-13).
   http.get('/api/game/groups/:groupId/activities', async ({ request, params }) => {
     await delay(250)
     const owned = gameGroup(request, params.groupId)

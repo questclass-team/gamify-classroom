@@ -1,7 +1,7 @@
 import { apiRequest } from './client'
 import type { ActivityRequest, GroupActivity } from './types'
 
-// Typical activities with a default reward (FR-13), PROPOSED for SCRUM-79.
+// Typical activities with a default reward (FR-13), SCRUM-79.
 
 function activitiesUrl(groupId: string): string {
   return `/api/game/groups/${encodeURIComponent(groupId)}/activities`
