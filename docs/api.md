@@ -457,7 +457,8 @@ Returns the saved configuration, or the defaults when the group has not been con
       "purpose": "Za regularne oddawanie laboratoriów",
       "consequence": "Zwolnienie z jednej kartkówki"
     }
-  ]
+  ],
+  "story": null
 }
 ```
 
@@ -474,6 +475,11 @@ sorted by threshold.
 
 Omitted notes keep their previous values for the currency and for ranks with unchanged name and threshold.
 Use `""` to clear a note. New ranks default to empty notes.
+
+The configuration also returns `story` (FR-09): `{ "name": "Zakon Rycerzy", "description": "…" }` or `null`
+when no story has been set. Send this object in the `PUT` request to replace the story, or send `null` to
+remove it. Omitting `story` keeps the current value. The name is 1–60 characters and the description is up
+to 2000 characters (defaults to `""`); both are trimmed. Students see the same story in `GET …/rules`.
 
 #### `PUT /api/game/groups/{groupId}/config/currency-icon`
 
@@ -788,6 +794,35 @@ for purchase history. Errors: `400` invalid input, `401` missing or invalid JWT,
 `404` group or bonus not found under the supplied IDs (including archived bonuses on `PATCH`),
 and `503` Core unavailable.
 
+### Typical group activities (FR-13)
+
+The owning teacher can save a default point reward for each typical activity in the group. Activity IDs are
+integers. Use a teacher JWT and the group's UUID.
+
+| Endpoint | Request | Success |
+|---|---|---|
+| `GET /api/game/groups/{groupId}/activities` | — | `200`, activity templates sorted by name (or `[]`) |
+| `POST /api/game/groups/{groupId}/activities` | `{ "name": "Zadanie przy tablicy", "points": 10 }` | `201`, `{ "id": 4, "name": "Zadanie przy tablicy", "points": 10 }` |
+| `PUT /api/game/groups/{groupId}/activities/{activityId}` | Both `name` and `points` | `200`, the updated template |
+| `DELETE /api/game/groups/{groupId}/activities/{activityId}` | — | `204` |
+| `POST /api/game/groups/{groupId}/activities/{activityId}/award` | `{ "studentIds": ["<uuid>", "<uuid>"] }` | `201`, reward history items in student request order |
+
+Names are trimmed, 1–60 characters long, and unique per group, ignoring case. A group can have at most
+20 templates. Points must be a JSON integer from 1 to 2,147,483,647.
+
+The SCRUM-81 frontend uses `POST /api/game/groups/{groupId}/students/{studentId}/rewards` once per selected
+student, sending the template's `points` and its `name` as `reason`. Each student is handled independently.
+
+For a single transaction across the whole selection, clients can instead use the `/award` endpoint above.
+It requires a non-empty list of distinct student UUIDs and reads the points and reason from the saved
+template. Game verifies that every selected student is in the group before creating the ordinary rewards
+and updating all balances. If any student's balance would overflow, nobody in the request receives points.
+A successful `POST` creates new rewards. Editing or deleting a template leaves existing rewards in history.
+
+Errors: `400` invalid input, duplicate template name, template limit or balance overflow; `401` missing or invalid
+JWT; `403` non-teacher; `404` missing/foreign group, template not in the group, or student outside the group;
+`503` Core unavailable.
+
 ### Group gamification rules
 
 `GET /api/game/groups/{groupId}/rules` returns the rules for the entire group, not just elements the caller earned.
@@ -801,13 +836,15 @@ to check access. This endpoint does not change any data.
   "badges": [{ "id": 2, "name": "Pomocna dłoń", "icon": "medal", "description": "", "purpose": "Za pomoc", "consequence": "" }],
   "bonuses": [
     { "id": 3, "name": "Dodatkowa próba", "description": "", "price": 50, "limit": 1, "purpose": "", "consequence": "Jedna poprawa" }
-  ]
+  ],
+  "story": { "name": "Zakon Rycerzy", "description": "…" }
 }
 ```
 
 Ranks are sorted by threshold. Badges and non-archived bonuses are sorted oldest first; a bonus with `limit: 0`
 is still shown. With no saved configuration, the currency is `Punkty` with no icon and empty notes, and `ranks`
 is empty. An empty note is returned as `""`; consequences are explanatory text, not automatic grade changes.
+`story` is `null` if the group has no story.
 
 Returns `200`, `401` without a valid JWT, `403` for an admin, `404` for a missing group or a caller outside the
 group, and `503` when Core is unavailable.

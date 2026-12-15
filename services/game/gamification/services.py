@@ -11,11 +11,13 @@ from common.core_client import RosterMember
 from .models import (
     CURRENCY_ICON_CONTENT_TYPES,
     CURRENCY_ICON_MAX_BYTES,
+    MAX_ACTIVITIES,
     POINTS_MAX,
     Badge,
     BadgeAward,
     Bonus,
     BonusPurchase,
+    GroupActivity,
     GroupGameConfiguration,
     PointReward,
     Rank,
@@ -32,6 +34,18 @@ class BalanceLimitError(Exception):
 
 
 class RewardSourceConflictError(Exception):
+    pass
+
+
+class ActivityNotFoundError(Exception):
+    pass
+
+
+class ActivityNameExistsError(Exception):
+    pass
+
+
+class ActivityLimitReachedError(Exception):
     pass
 
 
@@ -70,8 +84,20 @@ class RankInput(TypedDict):
     consequence: NotRequired[str]
 
 
+class StoryInput(TypedDict):
+    name: str
+    description: str
+
+
 def get_group_game_config(*, group_id: UUID) -> GroupGameConfiguration:
     configuration, _ = GroupGameConfiguration.objects.get_or_create(
+        group_id=str(group_id)
+    )
+    return configuration
+
+
+def _lock_group_game_config(group_id: UUID) -> GroupGameConfiguration:
+    configuration, _ = GroupGameConfiguration.objects.select_for_update().get_or_create(
         group_id=str(group_id)
     )
     return configuration
@@ -85,10 +111,9 @@ def update_group_game_config(
     ranks: list[RankInput],
     currency_purpose: str | None = None,
     currency_consequence: str | None = None,
+    story: StoryInput | None = None,
 ) -> GroupGameConfiguration:
-    configuration, _ = GroupGameConfiguration.objects.select_for_update().get_or_create(
-        group_id=str(group_id)
-    )
+    configuration = _lock_group_game_config(group_id)
     configuration.currency_name = currency_name
     fields = ["currency_name", "updated_at"]
     if currency_purpose is not None:
@@ -97,6 +122,10 @@ def update_group_game_config(
     if currency_consequence is not None:
         configuration.currency_consequence = currency_consequence
         fields.append("currency_consequence")
+    if story is not None:
+        configuration.story_name = story["name"]
+        configuration.story_description = story["description"]
+        fields.extend(("story_name", "story_description"))
     configuration.save(update_fields=fields)
 
     # The current API identifies a rank by its name and threshold, not by a client-supplied ID.
@@ -259,6 +288,83 @@ def award_course_points(
     return reward, created
 
 
+def list_group_activities(*, group_id: UUID) -> QuerySet[GroupActivity]:
+    return GroupActivity.objects.filter(configuration__group_id=str(group_id))
+
+
+def _get_activity(
+    activities: QuerySet[GroupActivity], activity_id: int
+) -> GroupActivity:
+    try:
+        return activities.get(pk=activity_id)
+    except GroupActivity.DoesNotExist as exc:
+        raise ActivityNotFoundError from exc
+
+
+def _ensure_activity_name_available(
+    activities: QuerySet[GroupActivity], name: str
+) -> None:
+    # Callers lock the group configuration before checking, so this also works
+    # for concurrent writes and does not rely on the database's Unicode collation.
+    name_key = name.casefold()
+    existing = activities.order_by().values_list("name", flat=True)
+    if any(saved_name.casefold() == name_key for saved_name in existing):
+        raise ActivityNameExistsError
+
+
+@transaction.atomic
+def create_activity(*, group_id: UUID, name: str, points: int) -> GroupActivity:
+    configuration = _lock_group_game_config(group_id)
+    activities = configuration.activities.all()
+    if activities.count() >= MAX_ACTIVITIES:
+        raise ActivityLimitReachedError
+    _ensure_activity_name_available(activities, name)
+    return configuration.activities.create(name=name, points=points)
+
+
+@transaction.atomic
+def update_activity(
+    *, group_id: UUID, activity_id: int, name: str, points: int
+) -> GroupActivity:
+    configuration = _lock_group_game_config(group_id)
+    activities = configuration.activities.all()
+    activity = _get_activity(activities, activity_id)
+    _ensure_activity_name_available(activities.exclude(pk=activity.pk), name)
+    activity.name = name
+    activity.points = points
+    activity.save(update_fields=("name", "points"))
+    return activity
+
+
+@transaction.atomic
+def delete_activity(*, group_id: UUID, activity_id: int) -> None:
+    configuration = _lock_group_game_config(group_id)
+    _get_activity(configuration.activities.all(), activity_id).delete()
+
+
+@transaction.atomic
+def award_activity(
+    *,
+    group_id: UUID,
+    activity_id: int,
+    student_ids: list[UUID],
+    awarded_by: str,
+) -> list[PointReward]:
+    activity = _get_activity(list_group_activities(group_id=group_id), activity_id)
+    # Lock balances in the same order even when two batches list students differently.
+    rewards = {
+        student_id: award_points(
+            group_id=group_id,
+            student_id=student_id,
+            points=activity.points,
+            reason=activity.name,
+            awarded_by=awarded_by,
+        )
+        for student_id in sorted(student_ids)
+    }
+    return [rewards[student_id] for student_id in student_ids]
+
+
 @transaction.atomic
 def create_badge(
     *,
@@ -409,6 +515,7 @@ def get_group_rules(*, group_id: UUID) -> dict[str, object]:
         "ranks": ranks,
         "badges": list_group_badges(group_id=group_id),
         "bonuses": list_group_bonuses(group_id=group_id),
+        "story": configuration.story,
     }
 
 

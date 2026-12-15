@@ -3,6 +3,7 @@ from uuid import UUID
 from rest_framework import serializers
 
 from .models import (
+    ACTIVITY_NAME_MAX_LENGTH,
     BONUS_DESCRIPTION_MAX_LENGTH,
     BONUS_LIMIT_MAX,
     BONUS_NAME_MAX_LENGTH,
@@ -14,14 +15,17 @@ from .models import (
     REWARD_REASON_MAX_LENGTH,
     REWARD_SOURCE_KEY_MAX_LENGTH,
     RULE_TEXT_MAX_LENGTH,
+    STORY_DESCRIPTION_MAX_LENGTH,
+    STORY_NAME_MAX_LENGTH,
     Badge,
     BadgeAward,
     Bonus,
     BonusPurchase,
+    GroupActivity,
     PointReward,
     Rank,
 )
-from .services import RANKING_BY_POINTS, RANKING_CRITERIA
+from .services import RANKING_BY_POINTS, RANKING_CRITERIA, StoryInput
 
 
 class RankSerializer(serializers.ModelSerializer):
@@ -66,6 +70,13 @@ class UpdateRankSerializer(RuleNotesSerializer):
     )
 
 
+class GroupStorySerializer(serializers.Serializer):
+    name = StrictCharField(max_length=STORY_NAME_MAX_LENGTH)
+    description = StrictCharField(
+        max_length=STORY_DESCRIPTION_MAX_LENGTH, allow_blank=True, default=""
+    )
+
+
 class UpdateGameConfigSerializer(serializers.Serializer):
     currencyName = serializers.CharField(
         source="currency_name",
@@ -75,6 +86,13 @@ class UpdateGameConfigSerializer(serializers.Serializer):
     currencyPurpose = RuleNoteField(source="currency_purpose")
     currencyConsequence = RuleNoteField(source="currency_consequence")
     ranks = UpdateRankSerializer(many=True)
+    story = GroupStorySerializer(required=False, allow_null=True)
+
+    def validate_story(self, value: StoryInput | None) -> StoryInput:
+        # Null clears the story; omitting the field leaves it untouched for older clients.
+        if value is None:
+            return {"name": "", "description": ""}
+        return value
 
     def validate_currencyName(self, value: str) -> str:
         value = value.strip()
@@ -116,6 +134,7 @@ class GroupGameConfigSerializer(serializers.Serializer):
         source="currency_consequence", read_only=True
     )
     ranks = ConfiguredRankSerializer(many=True, read_only=True)
+    story = GroupStorySerializer(read_only=True, allow_null=True)
 
     def get_currency_icon_url(self, instance) -> str | None:
         if not instance.currency_icon:
@@ -161,6 +180,7 @@ class GroupRulesSerializer(serializers.Serializer):
     ranks = RankRuleSerializer(many=True, read_only=True)
     badges = BadgeRuleSerializer(many=True, read_only=True)
     bonuses = BonusRuleSerializer(many=True, read_only=True)
+    story = GroupStorySerializer(read_only=True, allow_null=True)
 
 
 class StrictIntegerField(serializers.IntegerField):
@@ -196,6 +216,29 @@ class AwardCoursePointsSerializer(AwardPointsSerializer):
             raise serializers.ValidationError(
                 'Expected a teacher UUID or "core".'
             ) from exc
+
+
+class ActivityRequestSerializer(serializers.Serializer):
+    name = StrictCharField(max_length=ACTIVITY_NAME_MAX_LENGTH)
+    points = StrictIntegerField(min_value=1, max_value=POINTS_MAX)
+
+
+class GroupActivitySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GroupActivity
+        fields = ("id", "name", "points")
+        read_only_fields = fields
+
+
+class AwardActivitySerializer(serializers.Serializer):
+    studentIds = serializers.ListField(
+        child=serializers.UUIDField(), source="student_ids", allow_empty=False
+    )
+
+    def validate_studentIds(self, value: list[UUID]) -> list[UUID]:
+        if len(set(value)) != len(value):
+            raise serializers.ValidationError("Student IDs must be unique.")
+        return value
 
 
 class StudentProgressSerializer(serializers.Serializer):

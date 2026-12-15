@@ -36,8 +36,10 @@ from .exports import (
     build_students_csv,
     export_filename,
 )
-from .models import GroupGameConfiguration
+from .models import MAX_ACTIVITIES, GroupGameConfiguration
 from .serializers import (
+    ActivityRequestSerializer,
+    AwardActivitySerializer,
     AwardBadgeSerializer,
     AwardCoursePointsSerializer,
     AwardPointsSerializer,
@@ -47,6 +49,7 @@ from .serializers import (
     CreateBadgeSerializer,
     CreateBonusSerializer,
     CurrencyIconResponseSerializer,
+    GroupActivitySerializer,
     GroupGameConfigSerializer,
     GroupPurchaseSerializer,
     GroupRankingSerializer,
@@ -60,6 +63,9 @@ from .serializers import (
     UpdateGameConfigSerializer,
 )
 from .services import (
+    ActivityLimitReachedError,
+    ActivityNameExistsError,
+    ActivityNotFoundError,
     BadgeAlreadyAwardedError,
     BadgeAwardNotFoundError,
     BadgeNotFoundError,
@@ -71,11 +77,14 @@ from .services import (
     PurchaseNotFoundError,
     RewardSourceConflictError,
     archive_bonus,
+    award_activity,
     award_badge,
     award_course_points,
     award_points,
+    create_activity,
     create_badge,
     create_bonus,
+    delete_activity,
     delete_currency_icon,
     get_group_game_config,
     get_group_ranking,
@@ -83,6 +92,7 @@ from .services import (
     get_reward_history,
     get_student_group_state,
     get_student_progress,
+    list_group_activities,
     list_group_badges,
     list_group_bonuses,
     list_group_purchases,
@@ -91,6 +101,7 @@ from .services import (
     purchase_bonus,
     redeem_purchase,
     revoke_badge,
+    update_activity,
     update_badge,
     update_bonus,
     update_group_game_config,
@@ -580,6 +591,118 @@ class GroupRulesView(APIView):
             find_calling_student(request, roster)
         rules = get_group_rules(group_id=group_id)
         return Response(GroupRulesSerializer(rules).data)
+
+
+class ActivityListCreateView(APIView):
+    permission_classes = (IsAuthenticated, IsTeacher)
+    parser_classes = (JSONParser,)
+
+    @extend_schema(
+        responses=GroupActivitySerializer(many=True),
+        summary="List a group's activity templates",
+    )
+    def get(self, request: Request, group_id: UUID) -> Response:
+        ensure_group_access(request, group_id)
+        activities = list_group_activities(group_id=group_id)
+        return Response(GroupActivitySerializer(activities, many=True).data)
+
+    @extend_schema(
+        request=ActivityRequestSerializer,
+        responses={201: GroupActivitySerializer},
+        summary="Create an activity template",
+    )
+    def post(self, request: Request, group_id: UUID) -> Response:
+        ensure_group_access(request, group_id)
+        serializer = ActivityRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            activity = create_activity(group_id=group_id, **serializer.validated_data)
+        except ActivityNameExistsError as exc:
+            raise ValidationError(
+                {"name": "This activity name is already in use."}
+            ) from exc
+        except ActivityLimitReachedError as exc:
+            raise ValidationError(
+                {"detail": f"A group can have at most {MAX_ACTIVITIES} activities."}
+            ) from exc
+        return Response(
+            GroupActivitySerializer(activity).data, status=status.HTTP_201_CREATED
+        )
+
+
+class ActivityDetailView(APIView):
+    permission_classes = (IsAuthenticated, IsTeacher)
+    parser_classes = (JSONParser,)
+
+    @extend_schema(
+        request=ActivityRequestSerializer,
+        responses={200: GroupActivitySerializer},
+        summary="Replace an activity template",
+    )
+    def put(self, request: Request, group_id: UUID, activity_id: int) -> Response:
+        ensure_group_access(request, group_id)
+        serializer = ActivityRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            activity = update_activity(
+                group_id=group_id, activity_id=activity_id, **serializer.validated_data
+            )
+        except ActivityNotFoundError as exc:
+            raise NotFound("Activity not found.") from exc
+        except ActivityNameExistsError as exc:
+            raise ValidationError(
+                {"name": "This activity name is already in use."}
+            ) from exc
+        return Response(GroupActivitySerializer(activity).data)
+
+    @extend_schema(responses={204: None}, summary="Delete an activity template")
+    def delete(self, request: Request, group_id: UUID, activity_id: int) -> Response:
+        ensure_group_access(request, group_id)
+        try:
+            delete_activity(group_id=group_id, activity_id=activity_id)
+        except ActivityNotFoundError as exc:
+            raise NotFound("Activity not found.") from exc
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ActivityAwardView(APIView):
+    permission_classes = (IsAuthenticated, IsTeacher)
+    parser_classes = (JSONParser,)
+
+    @extend_schema(
+        request=AwardActivitySerializer,
+        responses={201: RewardHistoryItemSerializer(many=True)},
+        summary="Award an activity's points to a group of students",
+    )
+    def post(self, request: Request, group_id: UUID, activity_id: int) -> Response:
+        roster = get_group_roster(request, group_id)
+        serializer = AwardActivitySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        student_ids = serializer.validated_data["student_ids"]
+        roster_ids = {member.student_id for member in roster}
+        if not {str(student_id) for student_id in student_ids}.issubset(roster_ids):
+            raise NotFound("A selected student is not in this group.")
+
+        try:
+            rewards = award_activity(
+                group_id=group_id,
+                activity_id=activity_id,
+                student_ids=student_ids,
+                awarded_by=str(request.auth["sub"]),
+            )
+        except ActivityNotFoundError as exc:
+            raise NotFound("Activity not found.") from exc
+        except BalanceLimitError as exc:
+            raise ValidationError(
+                {
+                    "points": "Award would exceed the balance limit for a selected student."
+                }
+            ) from exc
+        return Response(
+            RewardHistoryItemSerializer(rewards, many=True).data,
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class BonusListCreateView(APIView):

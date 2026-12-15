@@ -179,7 +179,63 @@ def test_rules_enforce_access_and_do_not_create_default_configuration(
         "ranks": [],
         "badges": [],
         "bonuses": [],
+        "story": None,
     }
+    assert not GroupGameConfiguration.objects.exists()
+
+
+def test_story_is_shared_with_students_and_null_removes_it(
+    api_client, token_factory, core
+):
+    teacher = auth_header(token_factory(role="teacher"))
+    student = auth_header(token_factory(role="student", subject=MEMBER))
+    config_url = group_url("group-game-config")
+    rules_url = group_url("group-rules")
+    base = {"currencyName": "Punkty", "ranks": []}
+    story = {"name": "Zakon", "description": "Pierwszy rozdział\n\nDrugi rozdział"}
+    response = api_client.put(
+        config_url,
+        base
+        | {"story": {"name": "  Zakon  ", "description": f" {story['description']} "}},
+        format="json",
+        **teacher,
+    )
+    assert response.status_code == 200
+    assert response.json()["story"] == story
+    assert api_client.get(config_url, **teacher).json()["story"] == story
+    assert api_client.get(rules_url, **student).json()["story"] == story
+
+    legacy = api_client.put(config_url, base, format="json", **teacher)
+    assert legacy.status_code == 200
+    assert legacy.json()["story"] == story
+
+    cleared = api_client.put(
+        config_url, base | {"story": None}, format="json", **teacher
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["story"] is None
+    assert api_client.get(rules_url, **student).json()["story"] is None
+
+
+@pytest.mark.parametrize(
+    "story",
+    [
+        {"name": "  "},
+        {"name": "x" * 61},
+        {"name": "Zakon", "description": "x" * 2001},
+        {"name": 123},
+        {"name": "Zakon", "description": 123},
+    ],
+)
+def test_config_rejects_an_invalid_story(api_client, token_factory, core, story):
+    response = api_client.put(
+        group_url("group-game-config"),
+        {"currencyName": "Punkty", "ranks": [], "story": story},
+        format="json",
+        **auth_header(token_factory(role="teacher")),
+    )
+    assert response.status_code == 400
+    assert "story" in response.json()
     assert not GroupGameConfiguration.objects.exists()
 
 
