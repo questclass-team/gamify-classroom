@@ -128,7 +128,13 @@ function historyReport(group: MockGroup, teacherId: string): [Row, Row[]] {
     entries.push({
       at: reward.createdAt,
       studentId: reward.studentId,
-      row: ['Punkty', reward.points, reward.reason, nameOf(reward.awardedBy), ''],
+      row: [
+        'Punkty',
+        reward.points,
+        reward.reason,
+        nameOf(reward.awardedBy),
+        csvTime(reward.revokedAt),
+      ],
     })
   }
   for (const purchase of mockPurchases.filter((item) => item.groupId === group.id)) {
@@ -168,7 +174,9 @@ function members(group: MockGroup) {
 
 function balanceOf(groupId: string, studentId: string): number {
   return mockRewards
-    .filter((item) => item.groupId === groupId && item.studentId === studentId)
+    .filter(
+      (item) => item.groupId === groupId && item.studentId === studentId && item.revokedAt === null,
+    )
     .reduce((sum, item) => sum + item.points, 0)
 }
 

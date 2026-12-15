@@ -12,7 +12,16 @@ const badge: Badge = {
 }
 
 function reward(id: number, createdAt: string, points = 10): RewardHistoryItem {
-  return { id, points, reason: 'Aktywność', studentId: 'u-1', awardedBy: 'u-teacher', createdAt }
+  return {
+    id,
+    points,
+    reason: 'Aktywność',
+    studentId: 'u-1',
+    awardedBy: 'u-teacher',
+    createdAt,
+    revokedAt: null,
+    revokeReason: null,
+  }
 }
 
 function award(id: number, createdAt: string): BadgeAward {

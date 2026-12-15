@@ -121,6 +121,8 @@ function grade(
     reason: `Test: ${activity.title}`,
     awardedBy: group.teacherId,
     createdAt: at,
+    revokedAt: null,
+    revokeReason: null,
   })
 }
 

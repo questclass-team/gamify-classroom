@@ -556,6 +556,8 @@ export const handlers = [
         reason: reason.trim(),
         awardedBy: member.teacher.id,
         createdAt: new Date().toISOString(),
+        revokedAt: null,
+        revokeReason: null,
       }
       mockRewards.push(saved)
       return HttpResponse.json(toRewardItem(saved), { status: 201 })
@@ -902,6 +904,8 @@ export const handlers = [
       reason: `Zakup: ${bonus.name}`,
       awardedBy: studentId,
       createdAt: purchasedAt,
+      revokedAt: null,
+      revokeReason: null,
     })
     return HttpResponse.json(toPurchase(purchase), { status: 201 })
   }),
@@ -1113,9 +1117,12 @@ function gameMember(
   return { ...owned, studentId: member.studentId }
 }
 
+/** What the game service keeps as the balance: every reward that was not taken back. */
 function balanceOf(groupId: string, studentId: string): number {
   return mockRewards
-    .filter((item) => item.groupId === groupId && item.studentId === studentId)
+    .filter(
+      (item) => item.groupId === groupId && item.studentId === studentId && item.revokedAt === null,
+    )
     .reduce((sum, item) => sum + item.points, 0)
 }
 
@@ -1123,8 +1130,9 @@ function nextId(items: readonly { id: number }[]): number {
   return Math.max(0, ...items.map((item) => item.id)) + 1
 }
 
-function toRewardItem({ id, points, reason, studentId, awardedBy, createdAt }: MockReward) {
-  return { id, points, reason, studentId, awardedBy, createdAt } satisfies RewardHistoryItem
+function toRewardItem(reward: MockReward): RewardHistoryItem {
+  const { id, points, reason, studentId, awardedBy, createdAt, revokedAt, revokeReason } = reward
+  return { id, points, reason, studentId, awardedBy, createdAt, revokedAt, revokeReason }
 }
 
 function toBadgeAward(award: MockBadgeAward): BadgeAward {

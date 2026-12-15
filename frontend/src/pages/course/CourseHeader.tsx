@@ -16,22 +16,25 @@ const ABOUT_FOLD = 320
 /**
  * The course header of every group tab (ported from the lab's CourseHeader): the banner as a
  * thumbnail (a slim strip on phones), the group name as the page's h1 with the course code and
- * one line about the group, the course description, and for the teacher "Zmień baner" (not on an
- * archived group, which is read-only). `actions` sit beside the title: the teacher's group menu or
- * the Zarchiwizowana chip. On the right the next meeting, or the term when nothing is planned. The
- * banner falls back to the group's generated cover (also while the course loads).
+ * one line about the group, the course description, then `extra` (the student's group story), and
+ * for the teacher "Zmień baner" (not on an archived group, which is read-only). `actions` sit
+ * beside the title: the teacher's group menu or the Zarchiwizowana chip. On the right the next
+ * meeting, or the term when nothing is planned. The banner falls back to the group's generated
+ * cover (also while the course loads).
  */
 export function CourseHeader({
   title,
   description,
   outlet,
   actions,
+  extra,
   archived = false,
 }: {
   title: string
   description: ReactNode
   outlet: CourseOutlet
   actions?: ReactNode
+  extra?: ReactNode
   archived?: boolean
 }) {
   const { notify } = useShell()
@@ -110,6 +113,7 @@ export function CourseHeader({
               )}
             </div>
           )}
+          {extra}
           {course?.canEdit === true && !archived && (
             <div className="mt-3">
               <Button

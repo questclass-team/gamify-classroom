@@ -1,6 +1,9 @@
 import type { Badge, BadgeAward, RewardHistoryItem } from './types'
 
-/** One line of a student's award history: a point reward or an (active) badge award. */
+/**
+ * One line of a student's award history: a point reward (also a revoked one, kept in place with
+ * its revoke date and reason) or an active badge award.
+ */
 export type HistoryEntry =
   | {
       kind: 'points'
@@ -10,6 +13,8 @@ export type HistoryEntry =
       awardedBy: string
       points: number
       reason: string
+      revokedAt: string | null
+      revokeReason: string | null
     }
   | {
       kind: 'badge'
@@ -38,6 +43,8 @@ export function mergeHistory(
       awardedBy: reward.awardedBy,
       points: reward.points,
       reason: reward.reason,
+      revokedAt: reward.revokedAt,
+      revokeReason: reward.revokeReason,
     })),
     ...awards.map((award): HistoryEntry => ({
       kind: 'badge',

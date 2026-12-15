@@ -1,4 +1,4 @@
-import type { AvatarKey, Badge, CurrentUser, GroupGameConfig } from '../api/types'
+import type { AvatarKey, Badge, CurrentUser, GroupGameConfig, GroupStory } from '../api/types'
 
 export interface MockGroup {
   id: string
@@ -159,6 +159,20 @@ export const mockGameConfigs = new Map<string, GroupGameConfig>([
   ],
 ])
 
+/** The groups' stories (fabuła, SCRUM-79), set by the teacher with the game configuration. */
+export const mockStories = new Map<string, GroupStory>([
+  [
+    'g-1',
+    {
+      name: 'Zakon Rycerzy Czystego Kodu',
+      description:
+        'Każda drużyna projektowa to oddział zakonu, który przez semestr wznosi własną twierdzę – produkt budowany od pierwszej historyjki użytkownika po działające demo.\n\n' +
+        'Za laboratoria, przeglądy sprintów i pomoc innym oddziałom zdobywasz złote monety. Z monetami rośnie Twoja ranga: od Nowicjusza przez Giermka do Rycerza, a odznaki pokazują, w czym jesteś najlepszy.\n\n' +
+        'Na koniec semestru prowadzący przelicza rangi i odznaki na bonusy na zaliczeniu – szczegóły przy każdej randze i odznace.',
+    },
+  ],
+])
+
 export const DEFAULT_GAME_CONFIG: GroupGameConfig = {
   currencyName: 'Punkty',
   currencyIconUrl: null,
@@ -167,7 +181,10 @@ export const DEFAULT_GAME_CONFIG: GroupGameConfig = {
   ranks: [],
 }
 
-/** Point reward in the game service; the balance is the sum of a student's rewards per group. */
+/**
+ * Point reward in the game service; the balance is the sum of a student's rewards per group that
+ * the teacher has not taken back (SCRUM-80: a revoked reward stays, with its date and reason).
+ */
 export interface MockReward {
   id: number
   groupId: string
@@ -176,6 +193,8 @@ export interface MockReward {
   reason: string
   awardedBy: string
   createdAt: string
+  revokedAt: string | null
+  revokeReason: string | null
 }
 
 export interface MockBadgeAward {
@@ -195,8 +214,19 @@ function reward(
   points: number,
   reason: string,
   createdAt: string,
+  revoked: { at: string; reason: string } | null = null,
 ): MockReward {
-  return { id, groupId: 'g-1', studentId, points, reason, awardedBy: 'u-teacher', createdAt }
+  return {
+    id,
+    groupId: 'g-1',
+    studentId,
+    points,
+    reason,
+    awardedBy: 'u-teacher',
+    createdAt,
+    revokedAt: revoked?.at ?? null,
+    revokeReason: revoked?.reason ?? null,
+  }
 }
 
 /** Rewards from the last weeks of the semester: mostly g-1, a few in g-3 (another teacher). */
@@ -214,6 +244,11 @@ export const mockRewards: MockReward[] = [
   reward(11, 'u-student', 25, 'Prezentacja przeglądu sprintu', '2026-11-17T12:30:00Z'),
   reward(12, 'u-student6', 180, 'Najlepsza prezentacja przeglądu sprintu', '2026-11-17T12:31:00Z'),
   reward(13, 'u-student2', 90, 'Przegląd kodu dla innej drużyny', '2026-11-19T14:10:00Z'),
+  // Given by mistake and taken back the next morning: shows in Kronika, not in the balance.
+  reward(20, 'u-student', 30, 'Aktywność na zajęciach', '2026-11-20T10:15:00Z', {
+    at: '2026-11-21T08:40:00Z',
+    reason: 'Przyznane omyłkowo – punkty należały się innej osobie z drużyny.',
+  }),
   ...[
     { id: 14, studentId: 'u-student7', points: 12, reason: 'Kolokwium z SQL', at: '2026-11-04' },
     { id: 15, studentId: 'u-student', points: 8, reason: 'Zapytania z JOIN', at: '2026-11-04' },
@@ -232,6 +267,8 @@ export const mockRewards: MockReward[] = [
     reason,
     awardedBy: 'u-teacher2',
     createdAt: `${at}T13:20:00Z`,
+    revokedAt: null,
+    revokeReason: null,
   })),
   // The archived g-4 keeps its history: still readable, nothing new can be added in the UI.
   ...[
@@ -264,6 +301,8 @@ export const mockRewards: MockReward[] = [
     reason,
     awardedBy: 'u-teacher',
     createdAt: `${at}T10:00:00Z`,
+    revokedAt: null,
+    revokeReason: null,
   })),
 ]
 
@@ -492,15 +531,19 @@ export const mockPurchases: MockPurchase[] = [
   },
 ]
 
-// Each purchase writes a history entry with the negative price (0 for a free bonus).
+// Each purchase writes a history entry with the negative price (0 for a free bonus), numbered
+// after the rewards above.
+const firstPurchaseRewardId = Math.max(...mockRewards.map((item) => item.id)) + 1
 mockRewards.push(
   ...mockPurchases.map((purchase, index): MockReward => ({
-    id: 17 + index,
+    id: firstPurchaseRewardId + index,
     groupId: purchase.groupId,
     studentId: purchase.studentId,
     points: -purchase.price,
     reason: `Zakup: ${purchase.bonusName}`,
     awardedBy: purchase.studentId,
     createdAt: purchase.purchasedAt,
+    revokedAt: null,
+    revokeReason: null,
   })),
 )

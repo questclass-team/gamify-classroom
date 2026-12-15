@@ -38,3 +38,14 @@ export function bonusLimitText(limit: number | null): string {
 export function countText(count: number, one: string, few: string, many: string): string {
   return `${count.toLocaleString('pl-PL')} ${plural(count, one, few, many)}`
 }
+
+/**
+ * The story's description as paragraphs: a blank line (also one with spaces or Windows line ends)
+ * starts a new one, single line breaks stay inside a paragraph, empty paragraphs go.
+ */
+export function storyParagraphs(description: string): string[] {
+  return description
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter((paragraph) => paragraph !== '')
+}

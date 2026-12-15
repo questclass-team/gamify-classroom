@@ -1,13 +1,14 @@
 import type { GroupRules } from '../api/types'
-import { DEFAULT_GAME_CONFIG, mockBadges, mockBonuses, mockGameConfigs } from './data'
+import { DEFAULT_GAME_CONFIG, mockBadges, mockBonuses, mockGameConfigs, mockStories } from './data'
 
-// The rules page (SCRUM-62, proposed): the group's config, badges and bonus offer with the
-// teacher's notes from SCRUM-63, so what the teacher sets up shows up here.
+// The rules page (SCRUM-62, proposed): the group's story (SCRUM-79), config, badges and bonus
+// offer with the teacher's notes from SCRUM-63, so what the teacher sets up shows up here.
 
 /** The rules of a group as GET …/rules returns them. */
 export function mockGroupRules(groupId: string): GroupRules {
   const config = mockGameConfigs.get(groupId) ?? DEFAULT_GAME_CONFIG
   return {
+    story: mockStories.get(groupId) ?? null,
     currency: {
       name: config.currencyName,
       iconUrl: config.currencyIconUrl,

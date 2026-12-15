@@ -6,7 +6,7 @@ import { BlaskNotice } from '../../../components/blask/BlaskNotice'
 import { Amount, CurrencyMark, type Currency } from '../../../components/blask/CurrencyMark'
 import { UndoIcon } from '../../../components/blask/icons'
 import { RankProgress } from '../../../components/blask/RankProgress'
-import { dateFormat } from '../../../format'
+import { dateFormat, dateTimeFormat } from '../../../format'
 import { historyMeta } from './awardHistory'
 
 export type ProgressState =
@@ -194,10 +194,14 @@ function History({
             className="blask-ray__node top-[0.9rem]"
             data-kind={entry.kind}
             data-fresh={freshKeys.has(entry.key)}
+            data-revoked={(entry.kind === 'points' && entry.revokedAt !== null) || undefined}
           />
           <span className="flex min-w-0 flex-col">
             {entry.kind === 'points' ? (
-              <span className="leading-snug font-medium">
+              <span
+                className={`leading-snug font-medium ${entry.revokedAt !== null ? 'text-blask-graphite line-through decoration-1' : ''}`}
+              >
+                {entry.revokedAt !== null && <span className="sr-only">Cofnięta nagroda: </span>}
                 {entry.reason === '' ? 'Nagroda bez uzasadnienia' : entry.reason}
               </span>
             ) : (
@@ -209,13 +213,23 @@ function History({
             <span className="text-[0.8125rem] text-blask-graphite">
               {historyMeta(entry, currentUserId)}
             </span>
+            {entry.kind === 'points' && entry.revokedAt !== null && (
+              <span className="text-[0.8125rem] leading-snug">
+                <span className="font-semibold">
+                  Cofnięto {dateTimeFormat.format(new Date(entry.revokedAt))}
+                </span>
+                {entry.revokeReason !== null && entry.revokeReason !== '' && (
+                  <span className="text-blask-graphite">: {entry.revokeReason}</span>
+                )}
+              </span>
+            )}
           </span>
           {entry.kind === 'points' ? (
             <Amount
               value={entry.points}
               currency={currency}
               signed
-              className="pt-px font-semibold"
+              className={`pt-px font-semibold ${entry.revokedAt !== null ? 'text-blask-graphite line-through decoration-1' : ''}`}
             />
           ) : (
             <span className="flex items-center gap-1.5 pt-px text-[0.8125rem] text-blask-graphite">

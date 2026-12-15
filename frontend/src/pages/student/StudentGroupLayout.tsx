@@ -1,4 +1,6 @@
+import { useCallback } from 'react'
 import { Outlet, useParams } from 'react-router'
+import { fetchGroupRules } from '../../api/rules'
 import { fetchMyGroups } from '../../api/student'
 import { useApiData } from '../../api/useApiData'
 import { ArchivedChip } from '../../components/blask/ArchivedChip'
@@ -11,6 +13,7 @@ import { dateFormat } from '../../format'
 import { CourseHeader } from '../course/CourseHeader'
 import { useCourseData } from '../course/courseState'
 import type { StudentGroupOutletContext } from './studentGroupContext'
+import { StoryTeaser } from './StoryTeaser'
 import { LoadError } from './StudentParts'
 
 /** `/student/groups/:groupId`: remounts per group so no data leaks between groups. */
@@ -20,15 +23,23 @@ export function StudentGroupRoute() {
 }
 
 /**
- * A group of the student: the path back to Moje grupy, the course header (banner, name, teacher)
- * and the tabs Przegląd, Harmonogram, Mój stan, Ranking, Sklep, Zasady and Oceny. The group comes from the student's own groups, so one the student
- * is not in shows "Nie znaleziono grupy" without asking the game service.
+ * A group of the student: the path back to Moje grupy, the course header (banner, name, teacher,
+ * the group's story when the teacher wrote one) and the tabs Przegląd, Harmonogram, Mój stan,
+ * Ranking, Sklep, Zasady and Oceny. The group comes from the student's own groups, so one the
+ * student is not in shows "Nie znaleziono grupy" without asking the game service. The rules are
+ * loaded once here for the story in the header and for Zasady.
  */
 function StudentGroupLayout({ groupId }: { groupId: string }) {
   const { state, reload } = useApiData(fetchMyGroups)
   const group = state.status === 'ready' ? state.data.find((item) => item.id === groupId) : null
   const base = `/student/groups/${encodeURIComponent(groupId)}`
   const course = useCourseData(groupId, base)
+  const loadRules = useCallback(
+    (signal: AbortSignal) => fetchGroupRules(groupId, signal),
+    [groupId],
+  )
+  const rules = useApiData(loadRules)
+  const story = rules.state.status === 'ready' ? rules.state.data.story : null
 
   return (
     <div className="flex flex-col gap-6">
@@ -75,6 +86,9 @@ function StudentGroupLayout({ groupId }: { groupId: string }) {
             outlet={course}
             archived={group.archivedAt !== null}
             actions={group.archivedAt !== null ? <ArchivedChip /> : undefined}
+            extra={
+              story !== null ? <StoryTeaser story={story} rulesHref={`${base}/zasady`} /> : null
+            }
           />
           {group.archivedAt !== null && (
             <BlaskNotice
@@ -100,7 +114,15 @@ function StudentGroupLayout({ groupId }: { groupId: string }) {
               { to: `${base}/oceny`, label: 'Oceny' },
             ]}
           />
-          <Outlet context={{ group, course } satisfies StudentGroupOutletContext} />
+          <Outlet
+            context={
+              {
+                group,
+                course,
+                rules: { state: rules.state, reload: rules.reload },
+              } satisfies StudentGroupOutletContext
+            }
+          />
         </>
       )}
     </div>

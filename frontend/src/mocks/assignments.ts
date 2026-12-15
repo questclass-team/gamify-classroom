@@ -321,6 +321,8 @@ export const assignmentHandlers = [
             : reason,
         awardedBy: caller.user.id,
         createdAt: at,
+        revokedAt: null,
+        revokeReason: null,
       })
     }
     putWork(activity.id, student.id, {
@@ -417,6 +419,8 @@ function seed() {
         reason: `Zadanie: ${activity.title}`,
         awardedBy: 'u-teacher',
         createdAt: grade.gradedAt,
+        revokedAt: null,
+        revokeReason: null,
       })
   }
 
