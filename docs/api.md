@@ -502,10 +502,12 @@ belongs to it. Use the UUIDs returned by Core for `{groupId}` and `{studentId}`.
 |---|---|---|
 | `POST /api/game/groups/{groupId}/students/{studentId}/rewards` | `{ "points": 20, "reason": "Class participation" }`; `reason` is optional (up to 200 characters) | `201`, the saved reward |
 | `GET /api/game/groups/{groupId}/students/{studentId}/rewards` | — | `200`, reward history, newest first (or `[]`) |
+| `POST /api/game/groups/{groupId}/students/{studentId}/rewards/{rewardId}/revoke` | `{ "reason": "Przyznane omyłkowo" }` | `200`, the updated reward |
 | `GET /api/game/groups/{groupId}/students/{studentId}/progress` | — | `200`, `{ "groupId": "<uuid>", "studentId": "<uuid>", "balance": 100, "rank": { "name": "Giermek", "threshold": 100 } }` |
 
 Each reward contains `id`, `points`, `reason`, `studentId`, `awardedBy` (teacher ID or `"core"` for an automatic
-quiz award) and `createdAt` (UTC timestamp).
+quiz award), `createdAt` (UTC timestamp), `revokedAt` (ISO 8601 timestamp) and `revokeReason` (string).
+The last two fields are `null` until revocation, including in the student's `GET …/me` history.
 Points must be a positive JSON integer. The reward and balance are saved together; an invalid award changes neither.
 Both an individual award and the resulting balance must fit within 2,147,483,647 points.
 
@@ -514,6 +516,20 @@ current balance using that group's configuration. If no threshold qualifies, `ra
 
 Errors: `400` invalid award or balance limit exceeded, `401` missing or invalid JWT, `403` non-teacher,
 `404` missing/foreign group or student not in the group, `503` Core unavailable.
+
+#### Revoking points (FR-16, NFR-04)
+
+The owning teacher must give a reason (1–200 characters after trimming, otherwise `400`).
+The original points, reason, creation time and history position are preserved. The balance decreases
+by the award amount in the same transaction, so the rank and ranking reflect the new balance.
+Retrying an internal award with the same source key and payload does not restore revoked points.
+
+A missing reward or one belonging to a different student or group returns `404`.
+Conflicts return `409` with `{ "detail": "...", "code": "..." }` and leave the history and balance unchanged:
+
+- `already_revoked`: this reward was already revoked.
+- `purchase`: purchases, including free bonuses, cannot be refunded here.
+- `insufficient_balance`: the student's balance would become negative.
 
 ### Internal course rewards (SCRUM-103)
 
@@ -914,8 +930,8 @@ Data;Login;Imię i nazwisko;Rodzaj;Punkty;Powód;Przyznał;Cofnięto
 - `Data` and `Cofnięto` use the application's time zone in the `YYYY-MM-DD HH:MM` format.
 - `Rodzaj` is `Punkty`, `Odznaka` or `Zakup`. A purchase has the negative price in `Punkty` and the bonus
   name it was bought under in `Powód`; a badge has an empty `Punkty` and its name in `Powód`.
-- A revoked badge stays in the file with its revocation time in `Cofnięto` (FR-16); the column is empty
-  for every other row.
+- Revoked badges and point rewards stay in the file with their revocation time in `Cofnięto` (FR-16).
+  Skip these rows when summing points. `Powód` retains the original award reason.
 - `Przyznał` is the downloading teacher's name (the `name` claim of the token) for their own rewards and
   the student's name for a purchase. It is empty for an account Core no longer lists in the group.
 - Entries of students who left the group stay in the file with an empty login and name.

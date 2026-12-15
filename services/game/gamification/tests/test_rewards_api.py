@@ -59,6 +59,8 @@ def test_award_points_updates_balance_rank_and_history(
         assert reward["reason"] == "Aktywność"
         assert reward["studentId"] == STUDENT_ID
         assert reward["awardedBy"] == "123"
+        assert reward["revokedAt"] is None
+        assert reward["revokeReason"] is None
         assert reward["createdAt"]
         assert reward["id"]
         rewards.append(reward)

@@ -57,6 +57,8 @@ from .serializers import (
     PurchaseConflictSerializer,
     PurchaseSerializer,
     RankingQuerySerializer,
+    RevokeRewardConflictSerializer,
+    RevokeRewardSerializer,
     RewardHistoryItemSerializer,
     StudentGroupStateSerializer,
     StudentProgressSerializer,
@@ -75,6 +77,9 @@ from .services import (
     InsufficientBalanceError,
     PurchaseLimitReachedError,
     PurchaseNotFoundError,
+    PurchaseNotRevocableError,
+    RewardAlreadyRevokedError,
+    RewardNotFoundError,
     RewardSourceConflictError,
     archive_bonus,
     award_activity,
@@ -101,6 +106,7 @@ from .services import (
     purchase_bonus,
     redeem_purchase,
     revoke_badge,
+    revoke_reward,
     update_activity,
     update_badge,
     update_bonus,
@@ -348,6 +354,54 @@ class StudentRewardsView(APIView):
             response_serializer.data,
             status=status.HTTP_201_CREATED,
         )
+
+
+class RevokeRewardView(APIView):
+    permission_classes = (IsAuthenticated, IsTeacher)
+    parser_classes = (JSONParser,)
+
+    @extend_schema(
+        request=RevokeRewardSerializer,
+        responses={
+            200: RewardHistoryItemSerializer,
+            409: RevokeRewardConflictSerializer,
+        },
+        summary="Revoke a student's point reward",
+    )
+    def post(
+        self, request: Request, group_id: UUID, student_id: UUID, reward_id: int
+    ) -> Response:
+        ensure_student_in_group(request, group_id, student_id)
+        serializer = RevokeRewardSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            reward = revoke_reward(
+                group_id=group_id,
+                student_id=student_id,
+                reward_id=reward_id,
+                reason=serializer.validated_data["reason"],
+            )
+        except RewardNotFoundError as exc:
+            raise NotFound("Reward not found.") from exc
+        except RewardAlreadyRevokedError:
+            return Response(
+                {"detail": "Reward already revoked.", "code": "already_revoked"},
+                status=status.HTTP_409_CONFLICT,
+            )
+        except PurchaseNotRevocableError:
+            return Response(
+                {"detail": "A purchase cannot be revoked.", "code": "purchase"},
+                status=status.HTTP_409_CONFLICT,
+            )
+        except InsufficientBalanceError:
+            return Response(
+                {
+                    "detail": "Revoking this reward would make the balance negative.",
+                    "code": "insufficient_balance",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(RewardHistoryItemSerializer(reward).data)
 
 
 @extend_schema(exclude=True)

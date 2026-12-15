@@ -49,6 +49,18 @@ class ActivityLimitReachedError(Exception):
     pass
 
 
+class RewardNotFoundError(Exception):
+    pass
+
+
+class RewardAlreadyRevokedError(Exception):
+    pass
+
+
+class PurchaseNotRevocableError(Exception):
+    pass
+
+
 class BadgeNotFoundError(Exception):
     pass
 
@@ -229,11 +241,38 @@ def _lock_student_progress(group_id: UUID, student_id: UUID) -> StudentProgress:
 
 def _add_to_balance(progress: StudentProgress, points: int) -> None:
     new_balance = progress.balance + points
+    if new_balance < 0:
+        raise InsufficientBalanceError
     if new_balance > POINTS_MAX:
         raise BalanceLimitError
 
     progress.balance = new_balance
     progress.save(update_fields=("balance", "updated_at"))
+
+
+@transaction.atomic
+def revoke_reward(
+    *, group_id: UUID, student_id: UUID, reward_id: int, reason: str
+) -> PointReward:
+    # Lock the same balance as purchases and awards before checking the reward.
+    try:
+        progress = StudentProgress.objects.select_for_update().get(
+            group_id=str(group_id), student_id=str(student_id)
+        )
+        reward = PointReward.objects.get(pk=reward_id, progress=progress)
+    except (StudentProgress.DoesNotExist, PointReward.DoesNotExist) as exc:
+        raise RewardNotFoundError from exc
+
+    if reward.revoked_at is not None:
+        raise RewardAlreadyRevokedError
+    if reward.points <= 0:  # Includes free purchases.
+        raise PurchaseNotRevocableError
+
+    _add_to_balance(progress, -reward.points)
+    reward.revoked_at = timezone.now()
+    reward.revoke_reason = reason
+    reward.save(update_fields=("revoked_at", "revoke_reason"))
+    return reward
 
 
 @transaction.atomic

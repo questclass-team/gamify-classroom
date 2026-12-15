@@ -188,6 +188,10 @@ class PointReward(models.Model):
         null=True,
         blank=True,
     )
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoke_reason = models.CharField(
+        max_length=REWARD_REASON_MAX_LENGTH, null=True, blank=True
+    )
     created_at = models.DateTimeField(
         auto_now_add=True,
     )
@@ -198,6 +202,18 @@ class PointReward(models.Model):
             models.CheckConstraint(
                 condition=Q(points__gte=-POINTS_MAX, points__lte=POINTS_MAX),
                 name="reward_points_in_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(revoked_at__isnull=True, revoke_reason__isnull=True)
+                | (
+                    Q(
+                        points__gt=0,
+                        revoked_at__isnull=False,
+                        revoke_reason__isnull=False,
+                    )
+                    & ~Q(revoke_reason="")
+                ),
+                name="reward_valid_revocation",
             ),
         ]
 

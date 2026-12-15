@@ -248,10 +248,27 @@ class StudentProgressSerializer(serializers.Serializer):
     rank = RankSerializer(allow_null=True, read_only=True)
 
 
+class RevokeRewardSerializer(serializers.Serializer):
+    reason = StrictCharField(max_length=REWARD_REASON_MAX_LENGTH)
+
+
+class RevokeRewardConflictSerializer(serializers.Serializer):
+    detail = serializers.CharField()
+    code = serializers.ChoiceField(
+        choices=("already_revoked", "purchase", "insufficient_balance")
+    )
+
+
 class RewardHistoryItemSerializer(serializers.ModelSerializer):
     studentId = serializers.UUIDField(source="progress.student_id", read_only=True)
     awardedBy = serializers.CharField(source="awarded_by", read_only=True)
     createdAt = serializers.DateTimeField(source="created_at", read_only=True)
+    revokedAt = serializers.DateTimeField(
+        source="revoked_at", read_only=True, allow_null=True
+    )
+    revokeReason = serializers.CharField(
+        source="revoke_reason", read_only=True, allow_null=True
+    )
 
     class Meta:
         model = PointReward
@@ -262,6 +279,8 @@ class RewardHistoryItemSerializer(serializers.ModelSerializer):
             "studentId",
             "awardedBy",
             "createdAt",
+            "revokedAt",
+            "revokeReason",
         )
         read_only_fields = ("points", "reason")
 
