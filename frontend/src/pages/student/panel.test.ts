@@ -3,8 +3,8 @@ import { balanceSeries, niceCeiling, weekGain } from './panel'
 
 const NOW = Date.parse('2026-11-24T12:00:00Z')
 
-function reward(id: number, points: number, createdAt: string) {
-  return { id, points, createdAt }
+function reward(id: number, points: number, createdAt: string, revokedAt: string | null = null) {
+  return { id, points, createdAt, revokedAt }
 }
 
 describe('balanceSeries', () => {
@@ -50,6 +50,27 @@ describe('balanceSeries', () => {
     )
     expect(series.map((point) => point.balance)).toEqual([0, 10, 15, 15])
   })
+
+  it('goes back down when a reward is taken back', () => {
+    const series = balanceSeries(
+      [
+        reward(1, 40, '2026-10-13T09:00:00Z'),
+        reward(2, 30, '2026-10-20T09:00:00Z', '2026-10-22T10:00:00Z'),
+        reward(3, 10, '2026-10-21T09:00:00Z'),
+      ],
+      50,
+      '2026-10-06T08:00:00Z',
+      NOW,
+    )
+    expect(series).toEqual([
+      { at: Date.parse('2026-10-06T08:00:00Z'), balance: 0 },
+      { at: Date.parse('2026-10-13T09:00:00Z'), balance: 40 },
+      { at: Date.parse('2026-10-20T09:00:00Z'), balance: 70 },
+      { at: Date.parse('2026-10-21T09:00:00Z'), balance: 80 },
+      { at: Date.parse('2026-10-22T10:00:00Z'), balance: 50 },
+      { at: NOW, balance: 50 },
+    ])
+  })
 })
 
 describe('weekGain', () => {
@@ -67,6 +88,18 @@ describe('weekGain', () => {
       ),
     ).toBe(35)
     expect(weekGain([], NOW)).toBe(0)
+  })
+
+  it('leaves out rewards the teacher took back', () => {
+    expect(
+      weekGain(
+        [
+          reward(1, 25, '2026-11-23T12:00:00Z'),
+          reward(2, 40, '2026-11-22T12:00:00Z', '2026-11-23T08:00:00Z'),
+        ],
+        NOW,
+      ),
+    ).toBe(25)
   })
 })
 

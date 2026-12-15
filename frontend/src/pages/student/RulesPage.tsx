@@ -1,8 +1,6 @@
-import { useCallback, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { ApiError } from '../../api/client'
-import { fetchGroupRules } from '../../api/rules'
-import type { GroupRules, RuleNote } from '../../api/types'
-import { useApiData } from '../../api/useApiData'
+import type { GroupRules, GroupStory, RuleNote } from '../../api/types'
 import { BadgeMark } from '../../components/blask/BadgeMark'
 import { Amount, CurrencyMark, type Currency } from '../../components/blask/CurrencyMark'
 import { CoinsIcon } from '../../components/blask/icons'
@@ -10,20 +8,28 @@ import { Panel } from '../../components/blask/Panel'
 import { RankStar } from '../../components/blask/RankStar'
 import { starLevel } from '../../components/blask/ranks'
 import { EmptyState, LoadingState, Skeleton } from '../../components/blask/States'
-import { bonusLimitText, countText, NOTE_MISSING, noteLines, ranksInOrder } from './rules'
+import {
+  bonusLimitText,
+  countText,
+  NOTE_MISSING,
+  noteLines,
+  ranksInOrder,
+  storyParagraphs,
+} from './rules'
 import { useStudentGroup } from './studentGroupContext'
 import { GroupNotFound, LoadError } from './StudentParts'
 
 /**
- * `/student/groups/:groupId/zasady`: every gamification element of the group (the currency, the
- * ranks in threshold order, the badges and the bonuses). The currency, ranks and badges carry the
- * teacher's two lines (FR-19): why it exists and what it really gives on the course; a note not
- * written yet says so calmly. Bonuses show their price and limit.
+ * `/student/groups/:groupId/zasady`: the group's story when the teacher wrote one (FR-09), then
+ * every gamification element of the group (the currency, the ranks in threshold order, the badges
+ * and the bonuses). The currency, ranks and badges carry the teacher's two lines (FR-19): why it
+ * exists and what it really gives on the course; a note not written yet says so calmly. Bonuses
+ * show their price and limit. The rules come from the group layout, which loads them once.
  */
 export function RulesPage() {
-  const { group } = useStudentGroup()
-  const load = useCallback((signal: AbortSignal) => fetchGroupRules(group.id, signal), [group.id])
-  const { state, reload } = useApiData(load)
+  const {
+    rules: { state, reload },
+  } = useStudentGroup()
 
   if (state.status === 'loading') {
     return (
@@ -56,6 +62,8 @@ function Rules({ rules }: { rules: GroupRules }) {
         Wszystko, co zbierasz w tej grupie. Przy walucie, rangach i odznakach prowadzący pisze, po
         co są i co naprawdę dają na zaliczeniu.
       </p>
+
+      {rules.story !== null && <Story story={rules.story} />}
 
       <Panel title="Waluta" padded={false} className="@container">
         <ul>
@@ -194,6 +202,26 @@ function Rules({ rules }: { rules: GroupRules }) {
         )}
       </Panel>
     </div>
+  )
+}
+
+/** The group's story as the teacher wrote it: its name and the description in paragraphs. */
+function Story({ story }: { story: GroupStory }) {
+  const paragraphs = storyParagraphs(story.description)
+  return (
+    <Panel title="Fabuła">
+      <div className="max-w-[68ch]">
+        <h3 className="text-[1.0625rem] leading-tight font-semibold break-words">{story.name}</h3>
+        {paragraphs.map((paragraph, index) => (
+          <p
+            key={index}
+            className="mt-2 text-[0.9375rem] leading-relaxed whitespace-pre-line text-blask-ink"
+          >
+            {paragraph}
+          </p>
+        ))}
+      </div>
+    </Panel>
   )
 }
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { bonusLimitText, countText, NOTE_MISSING, noteLines, ranksInOrder } from './rules'
+import {
+  bonusLimitText,
+  countText,
+  NOTE_MISSING,
+  noteLines,
+  ranksInOrder,
+  storyParagraphs,
+} from './rules'
 
 describe('noteLines', () => {
   it('labels the purpose and the consequence in that order', () => {
@@ -47,5 +54,21 @@ describe('countText', () => {
     expect(countText(1, 'ranga', 'rangi', 'rang')).toBe('1 ranga')
     expect(countText(3, 'ranga', 'rangi', 'rang')).toBe('3 rangi')
     expect(countText(5, 'ranga', 'rangi', 'rang')).toBe('5 rang')
+  })
+})
+
+describe('storyParagraphs', () => {
+  it('splits on blank lines and keeps single line breaks inside a paragraph', () => {
+    expect(storyParagraphs('Wstęp\ndruga linia\n\nRozwinięcie\r\n \r\nKoniec')).toEqual([
+      'Wstęp\ndruga linia',
+      'Rozwinięcie',
+      'Koniec',
+    ])
+  })
+
+  it('drops empty paragraphs and gives nothing for a blank description', () => {
+    expect(storyParagraphs('\n\n  Jedyny akapit  \n\n\n\n')).toEqual(['Jedyny akapit'])
+    expect(storyParagraphs('')).toEqual([])
+    expect(storyParagraphs('  \n \n')).toEqual([])
   })
 })

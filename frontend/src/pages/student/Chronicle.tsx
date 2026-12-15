@@ -13,7 +13,9 @@ const FIRST_ENTRIES = 8
 /**
  * The Kronika on the line of light, as in the lab's Panel: "Teraz" glows at the top and the light
  * runs down into the past through every point reward and badge, newest first, each with its
- * reason, date and the teacher who gave it. A long history shows its newest entries first.
+ * reason, date and the teacher who gave it. A reward the teacher took back stays where it was,
+ * struck through, with the date and reason of taking it back. A long history shows its newest
+ * entries first.
  */
 export function Chronicle({
   data,
@@ -84,21 +86,28 @@ function ChronicleRow({
   const Icon = entry.kind === 'points' ? CoinsIcon : AwardIcon
   // Entries of 0 or less are the student's own purchases (reason "Zakup: …"), not from the teacher.
   const spent = entry.kind === 'points' && entry.points <= 0
+  const revokedAt = entry.kind === 'points' ? entry.revokedAt : null
+  const revokeReason = entry.kind === 'points' ? (entry.revokeReason ?? '') : ''
+  const revoked = revokedAt !== null
+  const struck = revoked ? 'text-blask-graphite line-through decoration-1' : ''
   return (
     <li className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5 @min-[24rem]:grid-cols-[1.25rem_minmax(0,1fr)_auto]">
       <span
         aria-hidden="true"
         className="blask-ray__node top-1/2 -mt-[5.5px]"
         data-kind={entry.kind}
+        data-revoked={revoked || undefined}
       />
       <Icon
-        className={`size-4 @max-[24rem]:hidden ${entry.kind === 'badge' ? 'text-blask-iris' : 'text-blask-cobalt'}`}
+        className={`size-4 @max-[24rem]:hidden ${revoked ? 'text-blask-graphite' : entry.kind === 'badge' ? 'text-blask-iris' : 'text-blask-cobalt'}`}
       />
       <span className="min-w-0">
         {!spent && (
-          <span className="sr-only">{entry.kind === 'points' ? 'Nagroda' : 'Odznaka'}: </span>
+          <span className="sr-only">
+            {revoked ? 'Cofnięta nagroda' : entry.kind === 'points' ? 'Nagroda' : 'Odznaka'}:{' '}
+          </span>
         )}
-        <span className="block leading-snug font-medium">
+        <span className={`block leading-snug font-medium ${struck}`}>
           {entry.kind === 'points' ? (
             entry.reason === '' ? (
               'Nagroda bez uzasadnienia'
@@ -114,14 +123,25 @@ function ChronicleRow({
         <span className="block text-[0.8125rem] text-blask-graphite">
           {spent ? 'Sklep' : teacherName}, {dateTimeFormat.format(new Date(entry.createdAt))}
         </span>
+        {revoked && (
+          <span className="mt-1 block text-[0.8125rem] leading-snug">
+            <span className="font-semibold">
+              Cofnięto {dateTimeFormat.format(new Date(revokedAt))}
+            </span>
+            {revokeReason !== '' && <span className="text-blask-graphite">: {revokeReason}</span>}
+          </span>
+        )}
       </span>
       {entry.kind === 'points' ? (
-        <Amount
-          value={entry.points}
-          currency={currency}
-          signed
-          className="justify-end text-right font-semibold"
-        />
+        <span className="flex flex-col items-end gap-0.5">
+          <Amount
+            value={entry.points}
+            currency={currency}
+            signed
+            className={`justify-end text-right font-semibold ${struck}`}
+          />
+          {revoked && <span className="text-xs text-blask-graphite">poza saldem</span>}
+        </span>
       ) : (
         <span className="text-right text-sm text-blask-graphite">bez punktów</span>
       )}

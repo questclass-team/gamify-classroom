@@ -1,11 +1,14 @@
 import { apiRequest } from './client'
 import type { GroupRules } from './types'
 
-// PROPOSED contract for SCRUM-62 (no backend yet, served by MSW): adapt here when it lands.
-
-/** Every gamification element of the group with the teacher's note on what it means. */
-export function fetchGroupRules(groupId: string, signal?: AbortSignal): Promise<GroupRules> {
-  return apiRequest<GroupRules>(`/api/game/groups/${encodeURIComponent(groupId)}/rules`, {
-    signal,
-  })
+/**
+ * Every gamification element of the group with the teacher's note on what it means. `story` comes
+ * with SCRUM-79; until the game service sends it, it is read as null (no story).
+ */
+export async function fetchGroupRules(groupId: string, signal?: AbortSignal): Promise<GroupRules> {
+  const rules = await apiRequest<Omit<GroupRules, 'story'> & { story?: GroupRules['story'] }>(
+    `/api/game/groups/${encodeURIComponent(groupId)}/rules`,
+    { signal },
+  )
+  return { ...rules, story: rules.story ?? null }
 }

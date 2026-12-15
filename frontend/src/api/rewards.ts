@@ -1,6 +1,19 @@
 import { apiRequest } from './client'
 import type { AwardPointsRequest, RewardHistoryItem, StudentProgress } from './types'
 
+/** A reward as the game service sends it before SCRUM-80, without the revoke fields. */
+export type RewardBody = Omit<RewardHistoryItem, 'revokedAt' | 'revokeReason'> &
+  Partial<Pick<RewardHistoryItem, 'revokedAt' | 'revokeReason'>>
+
+/** The revoke fields come with SCRUM-80; until then every reward stands (null). */
+export function withRevoke(reward: RewardBody): RewardHistoryItem {
+  return {
+    ...reward,
+    revokedAt: reward.revokedAt ?? null,
+    revokeReason: reward.revokeReason ?? null,
+  }
+}
+
 function studentUrl(groupId: string, studentId: string): string {
   return `/api/game/groups/${encodeURIComponent(groupId)}/students/${encodeURIComponent(studentId)}`
 }
@@ -13,21 +26,26 @@ export function fetchStudentProgress(
   return apiRequest<StudentProgress>(`${studentUrl(groupId, studentId)}/progress`, { signal })
 }
 
-export function fetchRewardHistory(
+export async function fetchRewardHistory(
   groupId: string,
   studentId: string,
   signal?: AbortSignal,
 ): Promise<RewardHistoryItem[]> {
-  return apiRequest<RewardHistoryItem[]>(`${studentUrl(groupId, studentId)}/rewards`, { signal })
+  const rewards = await apiRequest<RewardBody[]>(`${studentUrl(groupId, studentId)}/rewards`, {
+    signal,
+  })
+  return rewards.map(withRevoke)
 }
 
-export function awardPoints(
+export async function awardPoints(
   groupId: string,
   studentId: string,
   request: AwardPointsRequest,
 ): Promise<RewardHistoryItem> {
-  return apiRequest<RewardHistoryItem>(`${studentUrl(groupId, studentId)}/rewards`, {
-    method: 'POST',
-    json: request,
-  })
+  return withRevoke(
+    await apiRequest<RewardBody>(`${studentUrl(groupId, studentId)}/rewards`, {
+      method: 'POST',
+      json: request,
+    }),
+  )
 }

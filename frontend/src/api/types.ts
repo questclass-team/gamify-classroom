@@ -326,7 +326,10 @@ export interface AwardPointsRequest {
   reason?: string
 }
 
-/** Item of GET …/students/{studentId}/rewards (newest first) and the POST response. */
+/**
+ * Item of GET …/students/{studentId}/rewards (newest first), of `rewards` in GET …/me and the POST
+ * response. A purchase is an entry of minus its price.
+ */
 export interface RewardHistoryItem {
   id: number
   points: number
@@ -336,6 +339,13 @@ export interface RewardHistoryItem {
   awardedBy: string
   /** ISO 8601 timestamp. */
   createdAt: string
+  /**
+   * PROPOSED for SCRUM-80 (FR-16): when the teacher took the reward back, ISO 8601; null while it
+   * stands. A revoked reward stays in the history but no longer counts in the balance.
+   */
+  revokedAt: string | null
+  /** The teacher's reason for taking it back (1–200 characters); null while the reward stands. */
+  revokeReason: string | null
 }
 
 /**
@@ -522,11 +532,23 @@ export interface RuleNote {
 }
 
 /**
+ * The group's story (fabuła, FR-09), PROPOSED for SCRUM-79: set by the teacher in the group's
+ * game configuration. `name` 1–60 characters, `description` at most 2000, plain text with
+ * paragraphs separated by blank lines ("" = no description).
+ */
+export interface GroupStory {
+  name: string
+  description: string
+}
+
+/**
  * GET /api/game/groups/{groupId}/rules -> GroupRules, for the owning teacher or a member student:
  * every gamification element of the group with the teacher's note. 401/403 (admin), 404 when the
  * group does not exist or the caller is not in it, 503 when Core is down.
  */
 export interface GroupRules {
+  /** Null until the teacher names the story. */
+  story: GroupStory | null
   currency: { name: string; iconUrl: string | null } & RuleNote
   /** Threshold ascending. */
   ranks: ({ id: number; name: string; threshold: number } & RuleNote)[]

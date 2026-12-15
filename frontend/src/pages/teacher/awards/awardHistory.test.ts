@@ -18,6 +18,8 @@ describe('awardedByLabel and historyMeta', () => {
           studentId: 'u-1',
           awardedBy: 'u-teacher',
           createdAt: '2026-11-12T12:00:00Z',
+          revokedAt: null,
+          revokeReason: null,
         },
       ],
       [],

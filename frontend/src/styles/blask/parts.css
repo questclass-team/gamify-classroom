@@ -197,6 +197,14 @@
       0 0 8px rgb(108 59 244 / 0.3);
   }
 
+  /* A reward the teacher took back: the light is out, only a hollow ring stays on the line. */
+  .blask-ray__node[data-revoked='true'] {
+    background: var(--blask-ray-ring);
+    box-shadow:
+      0 0 0 3px var(--blask-ray-ring),
+      inset 0 0 0 2px var(--color-blask-peri);
+  }
+
   /* A freshly added entry: a soft halo that grows and settles, never a hard flash. */
   .blask-ray__node::after {
     content: '';

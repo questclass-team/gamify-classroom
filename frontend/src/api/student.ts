@@ -1,5 +1,6 @@
 import { apiRequest } from './client'
 import { withBanner } from './groups'
+import { withRevoke, type RewardBody } from './rewards'
 import type {
   AvatarKey,
   GroupRanking,
@@ -41,11 +42,15 @@ function groupUrl(groupId: string): string {
   return `/api/game/groups/${encodeURIComponent(groupId)}`
 }
 
-export function fetchMyGroupState(
+export async function fetchMyGroupState(
   groupId: string,
   signal?: AbortSignal,
 ): Promise<StudentGroupState> {
-  return apiRequest<StudentGroupState>(`${groupUrl(groupId)}/me`, { signal })
+  const state = await apiRequest<Omit<StudentGroupState, 'rewards'> & { rewards: RewardBody[] }>(
+    `${groupUrl(groupId)}/me`,
+    { signal },
+  )
+  return { ...state, rewards: state.rewards.map(withRevoke) }
 }
 
 export function fetchGroupRanking(
