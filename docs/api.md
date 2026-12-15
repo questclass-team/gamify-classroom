@@ -498,7 +498,8 @@ belongs to it. Use the UUIDs returned by Core for `{groupId}` and `{studentId}`.
 | `GET /api/game/groups/{groupId}/students/{studentId}/rewards` | — | `200`, reward history, newest first (or `[]`) |
 | `GET /api/game/groups/{groupId}/students/{studentId}/progress` | — | `200`, `{ "groupId": "<uuid>", "studentId": "<uuid>", "balance": 100, "rank": { "name": "Giermek", "threshold": 100 } }` |
 
-Each reward contains `id`, `points`, `reason`, `studentId`, `awardedBy` (teacher ID) and `createdAt` (UTC timestamp).
+Each reward contains `id`, `points`, `reason`, `studentId`, `awardedBy` (teacher ID or `"core"` for an automatic
+quiz award) and `createdAt` (UTC timestamp).
 Points must be a positive JSON integer. The reward and balance are saved together; an invalid award changes neither.
 Both an individual award and the resulting balance must fit within 2,147,483,647 points.
 
@@ -507,6 +508,35 @@ current balance using that group's configuration. If no threshold qualifies, `ra
 
 Errors: `400` invalid award or balance limit exceeded, `401` missing or invalid JWT, `403` non-teacher,
 `404` missing/foreign group or student not in the group, `503` Core unavailable.
+
+### Internal course rewards (SCRUM-103)
+
+`POST /api/game/internal/groups/{groupId}/students/{studentId}/rewards`
+
+Core calls `http://game:8000` directly on the Compose network with `X-Service-Token: <GAME_SERVICE_TOKEN>`.
+Set the same secret in both services through `.env`; a missing, incorrect, or unconfigured token gives `401`.
+The nginx gateway returns `404` for internal routes. Core validates group membership and computes the positive
+point difference before calling Game. Game can record a reward even if the group has no game configuration.
+
+```json
+{
+  "points": 15,
+  "reason": "Zadanie: Algorytmy sortowania",
+  "sourceKey": "assignment:123:456:1",
+  "awardedBy": "550e8400-e29b-41d4-a716-446655440000"
+}
+```
+
+- `points` is a positive JSON integer within the standard point limit; `reason` is a string up to 200 characters.
+- `sourceKey` is a non-blank string up to 200 characters and is unique across course rewards. Core must retain
+  the same key and payload when retrying, and use a new key for each new award.
+- `awardedBy` is the teacher's UUID for an assignment or `"core"` for an automatic quiz award.
+- `201` returns the saved reward in the usual history format. `200` returns the same reward on retry without
+  changing the balance. `409` means the key was reused with a different target or payload.
+- `400` means the request is invalid or the award would exceed the balance limit. Such a request does not
+  record a reward or consume the key.
+
+Course rewards appear as ordinary point awards in the history, the student's balance, and the history CSV.
 
 ### Group badges
 

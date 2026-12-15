@@ -14,6 +14,7 @@ from gamification.views import (
     GroupRankingView,
     GroupRulesView,
     GroupStudentsExportView,
+    InternalStudentRewardsView,
     MyPurchasesView,
     PurchaseRedeemView,
     StudentBadgeAwardDetailView,
@@ -49,6 +50,11 @@ urlpatterns = [
         "groups/<uuid:group_id>/students/<uuid:student_id>/rewards",
         StudentRewardsView.as_view(),
         name="student-rewards",
+    ),
+    path(
+        "internal/groups/<uuid:group_id>/students/<uuid:student_id>/rewards",
+        InternalStudentRewardsView.as_view(),
+        name="internal-student-rewards",
     ),
     path(
         "groups/<uuid:group_id>/badges",

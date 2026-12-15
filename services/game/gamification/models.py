@@ -9,6 +9,7 @@ MAX_RANKS = 20
 CURRENCY_ICON_MAX_BYTES = 256 * 1024
 CURRENCY_ICON_CONTENT_TYPES = frozenset({"image/png", "image/gif", "image/webp"})
 REWARD_REASON_MAX_LENGTH = 200
+REWARD_SOURCE_KEY_MAX_LENGTH = 200
 # PostgreSQL's integer range also applies when developing locally with SQLite.
 POINTS_MAX = 2**31 - 1
 BONUS_NAME_MAX_LENGTH = 40
@@ -138,6 +139,12 @@ class PointReward(models.Model):
     )
     awarded_by = models.CharField(
         max_length=100,
+    )
+    source_key = models.CharField(
+        max_length=REWARD_SOURCE_KEY_MAX_LENGTH,
+        unique=True,
+        null=True,
+        blank=True,
     )
     created_at = models.DateTimeField(
         auto_now_add=True,

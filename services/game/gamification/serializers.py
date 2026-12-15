@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from rest_framework import serializers
 
 from .models import (
@@ -10,6 +12,7 @@ from .models import (
     RANK_NAME_MAX_LENGTH,
     RANK_THRESHOLD_MAX,
     REWARD_REASON_MAX_LENGTH,
+    REWARD_SOURCE_KEY_MAX_LENGTH,
     RULE_TEXT_MAX_LENGTH,
     Badge,
     BadgeAward,
@@ -27,16 +30,18 @@ class RankSerializer(serializers.ModelSerializer):
         fields = ("name", "threshold")
 
 
-class RuleNoteField(serializers.CharField):
-    def __init__(self, **kwargs):
-        super().__init__(
-            max_length=RULE_TEXT_MAX_LENGTH, allow_blank=True, required=False, **kwargs
-        )
-
+class StrictCharField(serializers.CharField):
     def to_internal_value(self, data: object) -> str:
         if not isinstance(data, str):
             self.fail("invalid")
         return super().to_internal_value(data)
+
+
+class RuleNoteField(StrictCharField):
+    def __init__(self, **kwargs):
+        super().__init__(
+            max_length=RULE_TEXT_MAX_LENGTH, allow_blank=True, required=False, **kwargs
+        )
 
 
 class RuleNotesSerializer(serializers.Serializer):
@@ -173,6 +178,24 @@ class AwardPointsSerializer(serializers.Serializer):
         allow_blank=True,
         default="",
     )
+
+
+class AwardCoursePointsSerializer(AwardPointsSerializer):
+    reason = StrictCharField(max_length=REWARD_REASON_MAX_LENGTH, allow_blank=True)
+    sourceKey = StrictCharField(
+        source="source_key", max_length=REWARD_SOURCE_KEY_MAX_LENGTH
+    )
+    awardedBy = StrictCharField(source="awarded_by", max_length=36)
+
+    def validate_awardedBy(self, value: str) -> str:
+        if value == "core":
+            return value
+        try:
+            return str(UUID(value))
+        except ValueError as exc:
+            raise serializers.ValidationError(
+                'Expected a teacher UUID or "core".'
+            ) from exc
 
 
 class StudentProgressSerializer(serializers.Serializer):
