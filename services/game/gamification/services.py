@@ -31,6 +31,10 @@ class BalanceLimitError(Exception):
     pass
 
 
+class RewardSourceConflictError(Exception):
+    pass
+
+
 class BadgeNotFoundError(Exception):
     pass
 
@@ -186,6 +190,23 @@ def get_reward_history(
     )
 
 
+def _lock_student_progress(group_id: UUID, student_id: UUID) -> StudentProgress:
+    progress, _ = StudentProgress.objects.select_for_update().get_or_create(
+        group_id=str(group_id),
+        student_id=str(student_id),
+    )
+    return progress
+
+
+def _add_to_balance(progress: StudentProgress, points: int) -> None:
+    new_balance = progress.balance + points
+    if new_balance > POINTS_MAX:
+        raise BalanceLimitError
+
+    progress.balance = new_balance
+    progress.save(update_fields=("balance", "updated_at"))
+
+
 @transaction.atomic
 def award_points(
     *,
@@ -195,26 +216,47 @@ def award_points(
     reason: str,
     awarded_by: str,
 ) -> PointReward:
-    progress, _ = StudentProgress.objects.select_for_update().get_or_create(
-        group_id=str(group_id),
-        student_id=str(student_id),
-    )
-
-    new_balance = progress.balance + points
-    if new_balance > POINTS_MAX:
-        raise BalanceLimitError
-
-    reward = PointReward.objects.create(
+    progress = _lock_student_progress(group_id, student_id)
+    _add_to_balance(progress, points)
+    return PointReward.objects.create(
         progress=progress,
         points=points,
         reason=reason,
         awarded_by=awarded_by,
     )
 
-    progress.balance = new_balance
-    progress.save(update_fields=("balance", "updated_at"))
 
-    return reward
+@transaction.atomic
+def award_course_points(
+    *,
+    group_id: UUID,
+    student_id: UUID,
+    points: int,
+    reason: str,
+    source_key: str,
+    awarded_by: str,
+) -> tuple[PointReward, bool]:
+    progress = _lock_student_progress(group_id, student_id)
+    # Resolve retries before checking the balance: the original award may have filled it.
+    reward, created = PointReward.objects.get_or_create(
+        source_key=source_key,
+        defaults={
+            "progress": progress,
+            "points": points,
+            "reason": reason,
+            "awarded_by": awarded_by,
+        },
+    )
+    if created:
+        _add_to_balance(progress, points)
+    elif (reward.progress_id, reward.points, reward.reason, reward.awarded_by) != (
+        progress.pk,
+        points,
+        reason,
+        awarded_by,
+    ):
+        raise RewardSourceConflictError
+    return reward, created
 
 
 @transaction.atomic

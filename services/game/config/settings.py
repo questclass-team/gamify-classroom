@@ -26,7 +26,8 @@ SECRET_KEY = "django-insecure-+121_g7i4hfb-l7lk7-&$fii^c7_bq^zvys)#7mieew0e@w=h3
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+# Keep Django's local development hosts and allow direct requests on the Compose network.
+ALLOWED_HOSTS = ["game", ".localhost", "127.0.0.1", "[::1]"]
 
 
 # Application definition
@@ -185,6 +186,7 @@ CORE_BASE_URL = os.environ.get(
     "CORE_BASE_URL",
     "http://core:8080",
 )
+GAME_SERVICE_TOKEN = os.environ.get("GAME_SERVICE_TOKEN", "")
 
 MEDIA_URL = "/api/game/media/"
 MEDIA_ROOT = BASE_DIR / "media"

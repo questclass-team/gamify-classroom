@@ -1,11 +1,18 @@
 from uuid import UUID
 
+from django.conf import settings
 from django.http import HttpResponse
+from django.utils.crypto import constant_time_compare
 from django.utils.http import content_disposition_header
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
-from rest_framework.exceptions import APIException, NotFound, ValidationError
+from rest_framework.exceptions import (
+    APIException,
+    AuthenticationFailed,
+    NotFound,
+    ValidationError,
+)
 from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.permissions import BasePermission, IsAuthenticated
@@ -32,6 +39,7 @@ from .exports import (
 from .models import GroupGameConfiguration
 from .serializers import (
     AwardBadgeSerializer,
+    AwardCoursePointsSerializer,
     AwardPointsSerializer,
     BadgeAwardSerializer,
     BadgeSerializer,
@@ -61,8 +69,10 @@ from .services import (
     InsufficientBalanceError,
     PurchaseLimitReachedError,
     PurchaseNotFoundError,
+    RewardSourceConflictError,
     archive_bonus,
     award_badge,
+    award_course_points,
     award_points,
     create_badge,
     create_bonus,
@@ -98,6 +108,12 @@ class BadgeAlreadyAwarded(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_detail = "This student already has this badge."
     default_code = "badge_already_awarded"
+
+
+class RewardSourceConflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "This source key already belongs to a different award."
+    default_code = "reward_source_conflict"
 
 
 def ensure_group_access(request: Request, group_id: UUID) -> None:
@@ -320,6 +336,49 @@ class StudentRewardsView(APIView):
         return Response(
             response_serializer.data,
             status=status.HTTP_201_CREATED,
+        )
+
+
+@extend_schema(exclude=True)
+class InternalStudentRewardsView(APIView):
+    authentication_classes = ()
+    permission_classes = ()
+    parser_classes = (JSONParser,)
+
+    def get_authenticate_header(self, _request: Request) -> str:
+        return "ServiceToken"
+
+    def perform_authentication(self, request: Request) -> None:
+        token = settings.GAME_SERVICE_TOKEN
+        if not token or not constant_time_compare(
+            request.headers.get("X-Service-Token", ""), token
+        ):
+            raise AuthenticationFailed("Missing or invalid service token.")
+
+    def post(
+        self,
+        request: Request,
+        group_id: UUID,
+        student_id: UUID,
+    ) -> Response:
+        serializer = AwardCoursePointsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            reward, created = award_course_points(
+                group_id=group_id,
+                student_id=student_id,
+                **serializer.validated_data,
+            )
+        except BalanceLimitError as exc:
+            raise ValidationError(
+                {"points": "Award would exceed the balance limit."},
+            ) from exc
+        except RewardSourceConflictError as exc:
+            raise RewardSourceConflict from exc
+
+        return Response(
+            RewardHistoryItemSerializer(reward).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
 
 
