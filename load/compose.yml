@@ -1,0 +1,21 @@
+# Load-test stack (SCRUM-96): the normal stack under its own project name, so it has its own
+# database and LDAP and leaves the development data alone. Run from the repository root:
+#   docker compose -p questclass-load -f docker-compose.yml -f load/compose.yml up --build --wait
+# Paths are relative to the repository root (the first file's directory).
+services:
+  ldap:
+    volumes:
+      - ./load/accounts.csv:/etc/openldap/seed/extra/load-accounts.csv:ro
+    ports: !reset []
+
+  postgres:
+    ports: !reset []
+
+  core:
+    environment:
+      # Every simulated user signs in from this machine; the normal limit is 20 per minute per address.
+      RateLimiting__LoginPermitsPerMinute: "1000"
+
+  nginx:
+    ports: !override
+      - "${LOAD_NGINX_PORT:-8090}:80"
