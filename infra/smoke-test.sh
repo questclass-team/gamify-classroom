@@ -45,6 +45,19 @@ expect_not_frontend /api/core/groups
 expect_not_frontend /api/game/groups
 expect_status /api/core/swagger/v1/swagger.json 200
 
+# Game's internal endpoints are for core on the Compose network only.
+expect_status /api/game/internal/groups/x/students/y/rewards 404
+
+# A hand-in may be larger than the general 21 MB limit: nginx must pass 24 MB on to core, which asks for a token.
+hand_in=/api/core/groups/00000000-0000-0000-0000-000000000000/course/activities/00000000-0000-0000-0000-000000000000/submission
+status=$(head -c 24000000 /dev/zero |
+    curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'Expect:' --data-binary @- "$base$hand_in")
+if [ "$status" = 401 ]; then
+    pass "PUT of a 24 MB hand-in reaches core -> $status"
+else
+    fail "PUT of a 24 MB hand-in -> $status (expected 401 from core)"
+fi
+
 # Core login through nginx checks LDAP, the database and token issuing at once. The first login of
 # CORE_ADMIN_LOGINS creates that admin; Game must accept the token (same JWT_SECRET, issuer, audience).
 admin_login=${CORE_ADMIN_LOGINS:-admin}

@@ -40,18 +40,11 @@ namespace QuestClass.Core.UnitTests.Features.Assignments
         {
             var work = Graded(points: 15, rewarded: 10);
 
-            await _rewards.SendAsync(_groupId, _assignment, work, _teacherId);
+            await PrepareAndSendAsync(work);
 
-            await _game.Received(1).TrySendAsync(
-                new GameReward(
-                    _groupId,
-                    work.StudentId,
-                    5,
-                    "Zadanie: Raport",
-                    $"assignment:{_assignment.Id}:{work.StudentId}:15",
-                    _teacherId.ToString()),
-                Arg.Any<CancellationToken>());
+            await _game.Received(1).TrySendAsync(Reward(work, points: 5, total: 15), Arg.Any<CancellationToken>());
             work.RewardedPoints.ShouldBe(15);
+            work.PendingReward.ShouldBeNull();
             await _assignments.Received(1).TrySaveChangesAsync(Arg.Any<CancellationToken>());
         }
 
@@ -63,33 +56,83 @@ namespace QuestClass.Core.UnitTests.Features.Assignments
         {
             var work = Graded(points, rewarded);
 
-            await _rewards.SendAsync(_groupId, _assignment, work, _teacherId);
+            await PrepareAndSendAsync(work);
 
             await _game.DidNotReceiveWithAnyArgs().TrySendAsync(default!, default);
             work.RewardedPoints.ShouldBe(rewarded);
         }
 
         [Fact]
-        public async Task SendAsync_WhenGameDoesNotTakeIt_ShouldRecordNothing()
+        public async Task SendAsync_WhenGameDoesNotConfirm_ShouldKeepTheRewardForLater()
         {
             _game.TrySendAsync(Arg.Any<GameReward>(), Arg.Any<CancellationToken>()).Returns(false);
             var work = Graded(points: 8, rewarded: 0);
 
-            await _rewards.SendAsync(_groupId, _assignment, work, _teacherId);
+            await PrepareAndSendAsync(work);
 
             work.RewardedPoints.ShouldBe(0);
+            work.PendingReward.ShouldNotBeNull().Points.ShouldBe(8);
             await _assignments.DidNotReceive().TrySaveChangesAsync(Arg.Any<CancellationToken>());
         }
 
         [Fact]
-        public async Task SendAsync_WhenTheRecordIsNotSaved_ShouldKeepThePreviousTotal()
+        public async Task SendAsync_WithAnUnconfirmedReward_ShouldRepeatItUnchangedAndThenSendTheRaise()
+        {
+            var work = Graded(points: 8, rewarded: 0);
+            AssignmentRewards.Prepare(_assignment, work, _teacherId);
+            var unconfirmed = Reward(work, points: 8, total: 8);
+
+            // Meanwhile the assignment was renamed and another teacher raised the grade.
+            _assignment.Title = "Raport końcowy";
+            work.Points = 10;
+            var otherTeacherId = Guid.NewGuid();
+            AssignmentRewards.Prepare(_assignment, work, otherTeacherId);
+            await _rewards.SendAsync(_groupId, _assignment, work, otherTeacherId);
+
+            Received.InOrder(() =>
+            {
+                _game.TrySendAsync(unconfirmed, Arg.Any<CancellationToken>());
+                _game.TrySendAsync(
+                    Reward(work, points: 2, total: 10) with
+                    {
+                        Reason = "Zadanie: Raport końcowy",
+                        AwardedBy = otherTeacherId.ToString()
+                    },
+                    Arg.Any<CancellationToken>());
+            });
+            work.RewardedPoints.ShouldBe(10);
+            work.PendingReward.ShouldBeNull();
+        }
+
+        [Fact]
+        public async Task SendAsync_WhenTheRecordIsNotSaved_ShouldLeaveTheRestToTheOtherGrade()
         {
             _assignments.TrySaveChangesAsync(Arg.Any<CancellationToken>()).Returns(false);
             var work = Graded(points: 8, rewarded: 3);
+            AssignmentRewards.Prepare(_assignment, work, _teacherId);
+            work.Points = 10;
 
             await _rewards.SendAsync(_groupId, _assignment, work, _teacherId);
 
-            work.RewardedPoints.ShouldBe(3);
+            await _game.ReceivedWithAnyArgs(1).TrySendAsync(default!, default);
+            await _game.Received(1).TrySendAsync(Reward(work, points: 5, total: 8), Arg.Any<CancellationToken>());
+        }
+
+        private async Task PrepareAndSendAsync(AssignmentSubmission work)
+        {
+            AssignmentRewards.Prepare(_assignment, work, _teacherId);
+            await _rewards.SendAsync(_groupId, _assignment, work, _teacherId);
+        }
+
+        private GameReward Reward(AssignmentSubmission work, int points, int total)
+        {
+            return new GameReward(
+                _groupId,
+                work.StudentId,
+                points,
+                "Zadanie: Raport",
+                $"assignment:{_assignment.Id}:{work.StudentId}:{total}",
+                _teacherId.ToString());
         }
 
         private static AssignmentSubmission Graded(int points, int rewarded)

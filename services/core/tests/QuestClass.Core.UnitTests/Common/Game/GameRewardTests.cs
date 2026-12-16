@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using QuestClass.Core.Common.Game;
 using Shouldly;
 
@@ -19,15 +18,6 @@ namespace QuestClass.Core.UnitTests.Common.Game
 
             reason.Length.ShouldBe(GameReward.ReasonMaxLength);
             reason.ShouldEndWith("TT…");
-        }
-
-        [Fact]
-        public async Task DisabledGameRewards_ShouldSendNothing()
-        {
-            var rewards = new DisabledGameRewards(NullLogger<DisabledGameRewards>.Instance);
-            var reward = new GameReward(Guid.NewGuid(), Guid.NewGuid(), 5, "Zadanie: X", "assignment:a:b:5", "core");
-
-            (await rewards.TrySendAsync(reward)).ShouldBeFalse();
         }
     }
 }

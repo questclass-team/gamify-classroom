@@ -113,7 +113,8 @@ Two services built from [`services/core/Dockerfile`](../services/core/Dockerfile
 
 So `docker compose up --build` always brings the database schema up to date; there is no manual migration step.
 Settings are passed as environment variables (`ConnectionStrings__Core`, `Ldap__Host`, `Ldap__BaseDn`,
-`Jwt__Secret` from `JWT_SECRET`, `Bootstrap__AdminLogins` from `CORE_ADMIN_LOGINS`); the full list is in
+`Jwt__Secret` from `JWT_SECRET`, `Bootstrap__AdminLogins` from `CORE_ADMIN_LOGINS`, `Game__ServiceToken` from
+`GAME_SERVICE_TOKEN`); the full list is in
 [`services/core/README.md`](../services/core/README.md#configuration).
 
 ```sh

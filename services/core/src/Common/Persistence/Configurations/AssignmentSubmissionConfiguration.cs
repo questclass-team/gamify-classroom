@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using QuestClass.Core.Common.Game;
 using QuestClass.Core.Entities;
 
 namespace QuestClass.Core.Common.Persistence.Configurations
@@ -23,6 +24,11 @@ namespace QuestClass.Core.Common.Persistence.Configurations
                     tableBuilder.HasCheckConstraint(
                         "ck_assignment_submissions_rewarded_points",
                         "rewarded_points >= 0");
+                    tableBuilder.HasCheckConstraint(
+                        "ck_assignment_submissions_pending_reward",
+                        "(pending_reward_points IS NULL) = (pending_reward_reason IS NULL) " +
+                        "AND (pending_reward_points IS NULL) = (pending_reward_awarded_by IS NULL) " +
+                        "AND (pending_reward_points IS NULL OR pending_reward_points > 0)");
                 });
 
             builder.HasKey(submission => new { submission.ActivityId, submission.StudentId });
@@ -60,6 +66,19 @@ namespace QuestClass.Core.Common.Persistence.Configurations
 
             builder.Property(submission => submission.Feedback)
                 .HasMaxLength(AssignmentSubmission.FeedbackMaxLength);
+
+            builder.ComplexProperty(
+                submission => submission.PendingReward,
+                reward =>
+                {
+                    reward.Property(pending => pending.Points).HasColumnName("pending_reward_points");
+                    reward.Property(pending => pending.Reason)
+                        .HasColumnName("pending_reward_reason")
+                        .HasMaxLength(GameReward.ReasonMaxLength);
+                    reward.Property(pending => pending.AwardedBy)
+                        .HasColumnName("pending_reward_awarded_by")
+                        .HasMaxLength(PendingReward.AwardedByMaxLength);
+                });
 
             builder.Property(submission => submission.Version)
                 .IsRowVersion();
