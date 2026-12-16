@@ -1,3 +1,4 @@
+using QuestClass.Core.Common.Persistence;
 using QuestClass.Core.Common.Results;
 using QuestClass.Core.Entities;
 using QuestClass.Core.Features.Courses.Shared;
@@ -63,10 +64,10 @@ namespace QuestClass.Core.Features.Courses.CreateActivity
                     ActivityKinds.Meeting => string.IsNullOrWhiteSpace(request.Url) ? null : request.Url.Trim(),
                     _ => null
                 },
-                StartsAt = kind == ActivityKinds.Meeting ? request.StartsAt : null,
-                EndsAt = kind == ActivityKinds.Meeting ? request.EndsAt : null,
+                StartsAt = kind == ActivityKinds.Meeting ? request.StartsAt?.ToDatabasePrecision() : null,
+                EndsAt = kind == ActivityKinds.Meeting ? request.EndsAt?.ToDatabasePrecision() : null,
                 Place = kind == ActivityKinds.Meeting ? CourseText.Clean(request.Place) : null,
-                DueAt = kind == ActivityKinds.Assignment ? request.DueAt : null,
+                DueAt = kind == ActivityKinds.Assignment ? request.DueAt?.ToDatabasePrecision() : null,
                 MaxPoints = kind == ActivityKinds.Assignment ? (int)request.MaxPoints!.Value : null,
                 LateAllowed = kind == ActivityKinds.Assignment ? request.LateAllowed ?? false : null,
                 CreatedAt = now,

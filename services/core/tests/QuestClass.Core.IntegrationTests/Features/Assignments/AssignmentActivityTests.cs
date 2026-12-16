@@ -86,6 +86,24 @@ namespace QuestClass.Core.IntegrationTests.Features.Assignments
             updated.SubmissionCounts.ShouldNotBeNull();
         }
 
+        [Fact]
+        public async Task DueAt_WithAZoneOffset_ShouldBeStoredAsTheSameMomentInUtc()
+        {
+            await GivenCourseSectionAsync();
+            var created = new DateTimeOffset(2026, 12, 20, 23, 59, 0, TimeSpan.FromHours(1));
+            var changed = new DateTimeOffset(2027, 1, 15, 8, 30, 0, TimeSpan.FromHours(-5));
+
+            var activity = await CreateActivityAsync(
+                SectionId,
+                new { kind = "assignment", title = "Raport", dueAt = created, maxPoints = 20 });
+            var response = await SendAsAsync(Teacher, HttpMethod.Patch, ActivityUrl(activity.Id), new { dueAt = changed });
+
+            ShouldBeUtc(activity.DueAt, created);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK);
+            ShouldBeUtc((await response.Content.ReadFromJsonAsync<CourseActivityResponse>())!.DueAt, changed);
+            ShouldBeUtc((await GetCourseAsync(Teacher)).Sections[0].Activities.ShouldHaveSingleItem().DueAt, changed);
+        }
+
         [Theory]
         [InlineData("{\"dueAt\":null}", "DueAt")]
         [InlineData("{\"maxPoints\":null}", "MaxPoints")]

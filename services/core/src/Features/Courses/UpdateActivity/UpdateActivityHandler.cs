@@ -1,3 +1,4 @@
+using QuestClass.Core.Common.Persistence;
 using QuestClass.Core.Common.Results;
 using QuestClass.Core.Entities;
 using QuestClass.Core.Features.Courses.Shared;
@@ -134,7 +135,7 @@ namespace QuestClass.Core.Features.Courses.UpdateActivity
 
             if (request.DueAt.IsSet)
             {
-                activity.DueAt = request.DueAt.Value;
+                activity.DueAt = request.DueAt.Value?.ToDatabasePrecision();
             }
 
             if (request.LateAllowed.IsSet)
@@ -195,8 +196,8 @@ namespace QuestClass.Core.Features.Courses.UpdateActivity
                 return Error.InvalidField("EndsAt", "The meeting cannot end before it starts.");
             }
 
-            activity.StartsAt = startsAt;
-            activity.EndsAt = endsAt;
+            activity.StartsAt = startsAt?.ToDatabasePrecision();
+            activity.EndsAt = endsAt?.ToDatabasePrecision();
 
             if (request.Url.IsSet)
             {

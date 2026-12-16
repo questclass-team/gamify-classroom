@@ -63,6 +63,13 @@ namespace QuestClass.Core.IntegrationTests.Features.Courses
             return CreateActivityAsync(sectionId, new { kind = "page", title, body = "Treść", hidden });
         }
 
+        /// <summary>The same moment as <paramref name="expected"/>, written in UTC.</summary>
+        protected static void ShouldBeUtc(DateTimeOffset? actual, DateTimeOffset expected)
+        {
+            actual.ShouldBe(expected);
+            actual!.Value.Offset.ShouldBe(TimeSpan.Zero);
+        }
+
         /// <summary>The start of a real PDF: the server checks the first bytes, not the name.</summary>
         protected static byte[] PdfBytes(string text = "Sylabus")
         {

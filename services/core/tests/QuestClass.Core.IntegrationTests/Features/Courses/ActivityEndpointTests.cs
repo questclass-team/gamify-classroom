@@ -115,6 +115,28 @@ namespace QuestClass.Core.IntegrationTests.Features.Courses
         }
 
         [Fact]
+        public async Task MeetingTimes_WithAZoneOffset_ShouldBeStoredAsTheSameMomentInUtc()
+        {
+            await GivenGroupAsync();
+            var section = await CreateSectionAsync("Tydzień 1");
+            var startsAt = new DateTimeOffset(2026, 12, 16, 10, 0, 0, TimeSpan.FromHours(1));
+            var later = startsAt.AddDays(7);
+
+            var meeting = await CreateActivityAsync(
+                section.Id,
+                new { kind = "meeting", title = "Konsultacje", startsAt, endsAt = startsAt.AddHours(1) });
+            var moved = await PatchAsync(meeting.Id, new { startsAt = later, endsAt = later.AddHours(2) });
+
+            ShouldBeUtc(meeting.StartsAt, startsAt);
+            ShouldBeUtc(meeting.EndsAt, startsAt.AddHours(1));
+            ShouldBeUtc(moved.StartsAt, later);
+            ShouldBeUtc(moved.EndsAt, later.AddHours(2));
+            var stored = (await GetCourseAsync(Student)).Sections[0].Activities.ShouldHaveSingleItem();
+            ShouldBeUtc(stored.StartsAt, later);
+            ShouldBeUtc(stored.EndsAt, later.AddHours(2));
+        }
+
+        [Fact]
         public async Task Patch_ShouldCheckTheNewEndAgainstTheStoredStartAndKeepTheLinkAddress()
         {
             await GivenGroupAsync();
