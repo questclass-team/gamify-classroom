@@ -5,7 +5,7 @@
 | **Data** | 09.12.2026 |
 | **Miejsce** | Laboratorium, WMiI UAM |
 | **Sprint** | 09.12.2026 – 16.12.2026 |
-| **Product Owner** | Kajetan Muczyński |
+| **Product Owner** | Kiryl Kavaliou |
 | **Scrum Master** | Piotr Codogni |
 | **Deweloperzy** | Artem Isianov, Piotr Codogni, Kajetan Muczyński, Kiryl Kavaliou, Mykyta Kyslytsia |
 
