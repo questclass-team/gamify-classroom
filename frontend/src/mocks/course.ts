@@ -75,6 +75,11 @@ export function mockCourseBanner(groupId: string): Banner | null {
   return courses.get(groupId)?.banner ?? null
 }
 
+/** Every activity of the group's course (hidden ones too), for the per-user agenda (SCRUM-51). */
+export function mockCourseActivities(groupId: string): CourseActivity[] {
+  return courses.get(groupId)?.sections.flatMap((section) => section.activities) ?? []
+}
+
 // ---- access ----
 
 export function problem(status: number, title: string, detail: string) {
