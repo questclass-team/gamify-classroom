@@ -33,3 +33,25 @@ def create_bonus(teacher: httpx.Client, group: dict, **fields) -> dict:
 
 def buy_url(group: dict, bonus: dict) -> str:
     return f"/api/game/groups/{group['id']}/bonuses/{bonus['id']}/purchases"
+
+
+def add_students(teacher: httpx.Client, group: dict, logins: list[str]) -> list[str]:
+    """Add more test accounts to the group; returns their ids in the given order."""
+    ids = []
+    for login in logins:
+        found = teacher.get("/api/core/students", params={"query": login})
+        assert found.status_code == 200, found.text
+        student_id = next(s["id"] for s in found.json() if s["login"] == login)
+        added = teacher.post(
+            f"/api/core/groups/{group['id']}/students", json={"studentId": student_id}
+        )
+        assert added.status_code == 201, added.text
+        ids.append(student_id)
+    return ids
+
+
+def revoke_url(group: dict, reward: dict) -> str:
+    return (
+        f"/api/game/groups/{group['id']}/students/{reward['studentId']}"
+        f"/rewards/{reward['id']}/revoke"
+    )
