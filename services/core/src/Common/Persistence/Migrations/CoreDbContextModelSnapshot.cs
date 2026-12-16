@@ -275,7 +275,7 @@ namespace QuestClass.Core.Common.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_course_activities_file", "(kind = 'file') = (file_key IS NOT NULL)");
 
-                            t.HasCheckConstraint("ck_course_activities_kind", "kind IN ('page', 'link', 'file', 'meeting', 'assignment')");
+                            t.HasCheckConstraint("ck_course_activities_kind", "kind IN ('page', 'link', 'file', 'meeting', 'assignment', 'quiz')");
 
                             t.HasCheckConstraint("ck_course_activities_meeting_end", "ends_at IS NULL OR (starts_at IS NOT NULL AND ends_at >= starts_at)");
 
@@ -443,6 +443,216 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                         .HasDatabaseName("ix_group_members_student_id");
 
                     b.ToTable("group_members", "core");
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.Quiz", b =>
+                {
+                    b.Property<Guid>("ActivityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activity_id");
+
+                    b.Property<int>("AttemptsAllowed")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts_allowed");
+
+                    b.Property<string>("Grading")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("grading");
+
+                    b.Property<decimal>("MaxPoints")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("max_points");
+
+                    b.Property<DateTimeOffset?>("OpensAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opens_at");
+
+                    b.Property<int>("QuestionCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("question_count");
+
+                    b.Property<string>("Reveal")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("reveal");
+
+                    b.Property<int?>("TimeLimitMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("time_limit_minutes");
+
+                    b.HasKey("ActivityId")
+                        .HasName("pk_quizzes");
+
+                    b.ToTable("quizzes", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_quizzes_grading", "grading IN ('best', 'last')");
+
+                            t.HasCheckConstraint("ck_quizzes_limits", "attempts_allowed BETWEEN 1 AND 10 AND (time_limit_minutes IS NULL OR time_limit_minutes BETWEEN 1 AND 300)");
+
+                            t.HasCheckConstraint("ck_quizzes_questions", "question_count BETWEEN 0 AND 50 AND (question_count = 0) = (max_points = 0)");
+
+                            t.HasCheckConstraint("ck_quizzes_reveal", "reveal IN ('immediately', 'afterClose', 'never')");
+                        });
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.QuizAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActivityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activity_id");
+
+                    b.Property<DateTimeOffset?>("Deadline")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deadline");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<decimal?>("Points")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)")
+                        .HasColumnName("points");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<bool>("TimedOut")
+                        .HasColumnType("boolean")
+                        .HasColumnName("timed_out");
+
+                    b.HasKey("Id")
+                        .HasName("pk_quiz_attempts");
+
+                    b.HasIndex("StudentId")
+                        .HasDatabaseName("ix_quiz_attempts_student_id");
+
+                    b.HasIndex("ActivityId", "StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_quiz_attempts_activity_id_student_id")
+                        .HasFilter("submitted_at IS NULL");
+
+                    b.HasIndex("ActivityId", "StudentId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_quiz_attempts_activity_id_student_id_number");
+
+                    b.ToTable("quiz_attempts", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_quiz_attempts_number", "number >= 1");
+
+                            t.HasCheckConstraint("ck_quiz_attempts_submitted", "(submitted_at IS NULL) = (points IS NULL) AND (points IS NULL OR points >= 0) AND (submitted_at IS NOT NULL OR NOT timed_out)");
+                        });
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.QuizQuestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActivityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activity_id");
+
+                    b.Property<decimal>("Points")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("points");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("Prompt")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("prompt");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_quiz_questions");
+
+                    b.HasIndex("ActivityId", "Position")
+                        .HasDatabaseName("ix_quiz_questions_activity_id_position");
+
+                    b.ToTable("quiz_questions", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_quiz_questions_points", "points BETWEEN 0.5 AND 100 AND points * 2 = trunc(points * 2)");
+
+                            t.HasCheckConstraint("ck_quiz_questions_prompt_not_blank", "btrim(prompt) <> ''");
+
+                            t.HasCheckConstraint("ck_quiz_questions_type", "type IN ('single', 'multiple')");
+                        });
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.QuizReward", b =>
+                {
+                    b.Property<Guid>("ActivityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activity_id");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<int>("RewardedPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("rewarded_points");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "PendingReward", "QuestClass.Core.Entities.QuizReward.PendingReward#PendingReward", b1 =>
+                        {
+                            b1.Property<string>("AwardedBy")
+                                .IsRequired()
+                                .HasMaxLength(36)
+                                .HasColumnType("character varying(36)")
+                                .HasColumnName("pending_reward_awarded_by");
+
+                            b1.Property<int>("Points")
+                                .HasColumnType("integer")
+                                .HasColumnName("pending_reward_points");
+
+                            b1.Property<string>("Reason")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("pending_reward_reason");
+                        });
+
+                    b.HasKey("ActivityId", "StudentId")
+                        .HasName("pk_quiz_rewards");
+
+                    b.HasIndex("StudentId")
+                        .HasDatabaseName("ix_quiz_rewards_student_id");
+
+                    b.ToTable("quiz_rewards", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_quiz_rewards_pending_reward", "(pending_reward_points IS NULL) = (pending_reward_reason IS NULL) AND (pending_reward_points IS NULL) = (pending_reward_awarded_by IS NULL) AND (pending_reward_points IS NULL OR pending_reward_points > 0)");
+
+                            t.HasCheckConstraint("ck_quiz_rewards_rewarded_points", "rewarded_points >= 0");
+                        });
                 });
 
             modelBuilder.Entity("QuestClass.Core.Entities.RefreshToken", b =>
@@ -762,6 +972,119 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                         .HasConstraintName("fk_group_members_users_student_id");
                 });
 
+            modelBuilder.Entity("QuestClass.Core.Entities.Quiz", b =>
+                {
+                    b.HasOne("QuestClass.Core.Entities.CourseActivity", null)
+                        .WithOne("Quiz")
+                        .HasForeignKey("QuestClass.Core.Entities.Quiz", "ActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_quizzes_course_activities_activity_id");
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.QuizAttempt", b =>
+                {
+                    b.HasOne("QuestClass.Core.Entities.Quiz", null)
+                        .WithMany()
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_quiz_attempts_quizzes_activity_id");
+
+                    b.HasOne("QuestClass.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_quiz_attempts_users_student_id");
+
+                    b.OwnsMany("QuestClass.Core.Entities.QuizAnswer", "Answers", b1 =>
+                        {
+                            b1.Property<Guid>("QuizAttemptId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.PrimitiveCollection<string>("OptionIds")
+                                .IsRequired();
+
+                            b1.Property<Guid>("QuestionId");
+
+                            b1.HasKey("QuizAttemptId", "__synthesizedOrdinal")
+                                .HasName("pk_quiz_attempts");
+
+                            b1.ToTable("quiz_attempts", "core");
+
+                            b1
+                                .ToJson("answers")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("QuizAttemptId")
+                                .HasConstraintName("fk_quiz_attempts_quiz_attempts_quiz_attempt_id");
+                        });
+
+                    b.Navigation("Answers");
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.QuizQuestion", b =>
+                {
+                    b.HasOne("QuestClass.Core.Entities.Quiz", null)
+                        .WithMany()
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_quiz_questions_quizzes_activity_id");
+
+                    b.OwnsMany("QuestClass.Core.Entities.QuizOption", "Options", b1 =>
+                        {
+                            b1.Property<Guid>("QuizQuestionId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<bool>("Correct");
+
+                            b1.Property<Guid>("Id");
+
+                            b1.Property<string>("Text")
+                                .IsRequired()
+                                .HasMaxLength(300);
+
+                            b1.HasKey("QuizQuestionId", "__synthesizedOrdinal")
+                                .HasName("pk_quiz_questions");
+
+                            b1.ToTable("quiz_questions", "core");
+
+                            b1
+                                .ToJson("options")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("QuizQuestionId")
+                                .HasConstraintName("fk_quiz_questions_quiz_questions_quiz_question_id");
+                        });
+
+                    b.Navigation("Options");
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.QuizReward", b =>
+                {
+                    b.HasOne("QuestClass.Core.Entities.Quiz", null)
+                        .WithMany()
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_quiz_rewards_quizzes_activity_id");
+
+                    b.HasOne("QuestClass.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_quiz_rewards_users_student_id");
+                });
+
             modelBuilder.Entity("QuestClass.Core.Entities.RefreshToken", b =>
                 {
                     b.HasOne("QuestClass.Core.Entities.User", null)
@@ -785,6 +1108,11 @@ namespace QuestClass.Core.Common.Persistence.Migrations
             modelBuilder.Entity("QuestClass.Core.Entities.AssignmentSubmission", b =>
                 {
                     b.Navigation("Files");
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.CourseActivity", b =>
+                {
+                    b.Navigation("Quiz");
                 });
 #pragma warning restore 612, 618
         }

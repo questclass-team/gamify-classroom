@@ -35,6 +35,12 @@ namespace QuestClass.Core.Common.Persistence
 
         public DbSet<SubmissionFile> SubmissionFiles => Set<SubmissionFile>();
 
+        public DbSet<QuizQuestion> QuizQuestions => Set<QuizQuestion>();
+
+        public DbSet<QuizAttempt> QuizAttempts => Set<QuizAttempt>();
+
+        public DbSet<QuizReward> QuizRewards => Set<QuizReward>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.HasDefaultSchema(Schema);

@@ -24,6 +24,9 @@ namespace QuestClass.Core.Common.Game
         /// <summary>Game's limit for the reason of a reward.</summary>
         public const int ReasonMaxLength = 200;
 
+        /// <summary><see cref="AwardedBy"/> when no teacher caused it: the server graded a quiz.</summary>
+        public const string AwardedByCore = "core";
+
         /// <summary>"Zadanie: title", cut with an ellipsis to Game's limit.</summary>
         public static string ReasonFor(string prefix, string title)
         {

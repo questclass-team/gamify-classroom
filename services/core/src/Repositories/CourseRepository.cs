@@ -219,6 +219,16 @@ namespace QuestClass.Core.Repositories
                     cancellationToken);
         }
 
+        public Task<Guid?> GetGroupIdOfActivityAsync(Guid activityId, CancellationToken cancellationToken = default)
+        {
+            return (
+                    from activity in _dbContext.CourseActivities
+                    join section in _dbContext.CourseSections on activity.SectionId equals section.Id
+                    where activity.Id == activityId
+                    select (Guid?)section.GroupId)
+                .SingleOrDefaultAsync(cancellationToken);
+        }
+
         public async Task AddActivityAsync(CourseActivity activity, CancellationToken cancellationToken = default)
         {
             activity.Position = await NextActivityPositionAsync(activity.SectionId, cancellationToken);

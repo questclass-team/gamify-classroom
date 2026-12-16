@@ -67,7 +67,7 @@ namespace QuestClass.Core.IntegrationTests.Features.Courses
         {
             return new TheoryData<object, string>
             {
-                { new { kind = "quiz", title = "Test" }, "Kind" },
+                { new { kind = "survey", title = "Ankieta" }, "Kind" },
                 { new { kind = "file", title = "Plik" }, "Kind" },
                 { new { kind = "page", title = "" }, "Title" },
                 { new { kind = "page", title = "Strona", body = new string('x', 20_001) }, "Body" },

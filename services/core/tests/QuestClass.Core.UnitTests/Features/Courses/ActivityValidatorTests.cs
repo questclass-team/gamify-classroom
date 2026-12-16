@@ -14,6 +14,7 @@ namespace QuestClass.Core.UnitTests.Features.Courses
 
         [Theory]
         [InlineData("page", null, null)]
+        [InlineData("quiz", null, null)]
         [InlineData("link", "https://example.com", null)]
         [InlineData("link", "http://example.com/a?b=c", null)]
         [InlineData("meeting", null, "2026-12-16T10:00:00Z")]
@@ -27,8 +28,8 @@ namespace QuestClass.Core.UnitTests.Features.Courses
 
         [Theory]
         [InlineData("file", "A file activity is sent as multipart/form-data.")]
-        [InlineData("quiz", "Kind must be page, link, meeting or assignment.")]
-        [InlineData(null, "Kind must be page, link, meeting or assignment.")]
+        [InlineData("survey", "Kind must be page, link, meeting, assignment or quiz.")]
+        [InlineData(null, "Kind must be page, link, meeting, assignment or quiz.")]
         public void Create_WithAKindNotSentAsJson_ShouldFailUnderKind(string? kind, string message)
         {
             var failure = _create.Validate(Create(kind)).Errors.ShouldHaveSingleItem();

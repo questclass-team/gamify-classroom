@@ -338,6 +338,29 @@ An `assignment` activity takes students' work and the teacher's grades (SCRUM-44
   (`assignment:{activity}:{student}:{total}`), which Game counts once, and only then sends a raise. Integration tests
   replace the port with `FakeGameRewards`.
 
+## Course quizzes (`…/activities/{activityId}/quiz`, `/api/core/me/quizzes/{activityId}`)
+
+A `quiz` activity is a test graded by the server (SCRUM-46). Shapes, status codes and the grading rules:
+[`docs/api.md`](../../docs/api.md#course-quizzes); the frontend contract is `frontend/src/api/quizzes.ts`.
+
+- Tables: `quizzes` (1:1 with the activity, created with it: the rules, the number of questions and the sum of their
+  points), `quiz_questions` (the options are a `jsonb` column), `quiz_attempts` (the answers are `jsonb`) and
+  `quiz_rewards`. All go with the activity. The closing time is the activity's `due_at`.
+- `QuizAccess` builds on `CourseAccess`. The answer key never leaves before the review: a running attempt uses its own
+  response types (`QuizAttemptSheetResponse`), which have no field for it.
+- **One change at a time.** Saving the quiz and starting, saving and submitting an attempt run in
+  `IQuizRepository.ChangeAsync`: a transaction that locks the activity's row. So nobody starts an attempt while its
+  questions change, two clicks start or submit only one attempt, and a late autosave cannot overwrite a submitted one.
+  The lock is per quiz and held for a few short queries; Game is never called under it.
+- The rules are pure functions: `QuizRules` (window, deadline, review) and `QuizScoring` (points, score).
+- **Time running out.** `QuizAttemptCloser` grades an attempt with its saved answers 30 s after the deadline. Every
+  quiz endpoint does it first for the attempts it is about to read, and `QuizSweepService` every minute for all of them,
+  so a closed browser changes nothing. The course page does not: there the result can be a minute late.
+- **Game points.** `QuizRewards` works like `AssignmentRewards`: the reward is saved with the grade, sent after the
+  transaction under the key `quiz:{activity}:{student}:{total}` and confirmed. What Game has not confirmed is sent again by
+  the same minute sweep.
+- Tests run `QuizSweep` themselves; `CoreApiFactory` removes the hosted service.
+
 ## Student profile, student groups and roster
 
 Shapes and status codes: [`docs/api.md`](../../docs/api.md#student-profile-student-groups-and-group-roster).

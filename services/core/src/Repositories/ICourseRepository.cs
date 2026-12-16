@@ -64,6 +64,9 @@ namespace QuestClass.Core.Repositories
         /// <summary>The activity (tracked for changes), or null when it is not in one of the group's sections.</summary>
         Task<CourseActivity?> GetActivityAsync(Guid groupId, Guid activityId, CancellationToken cancellationToken = default);
 
+        /// <summary>The group whose course has the activity, or null when there is no such activity.</summary>
+        Task<Guid?> GetGroupIdOfActivityAsync(Guid activityId, CancellationToken cancellationToken = default);
+
         /// <summary>Adds the activity after the last one of its section.</summary>
         Task AddActivityAsync(CourseActivity activity, CancellationToken cancellationToken = default);
 

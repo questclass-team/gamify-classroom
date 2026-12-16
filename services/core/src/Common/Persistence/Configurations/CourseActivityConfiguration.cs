@@ -16,7 +16,7 @@ namespace QuestClass.Core.Common.Persistence.Configurations
                     tableBuilder.HasCheckConstraint(
                         "ck_course_activities_kind",
                         $"kind IN ('{ActivityKinds.Page}', '{ActivityKinds.Link}', '{ActivityKinds.File}', " +
-                        $"'{ActivityKinds.Meeting}', '{ActivityKinds.Assignment}')");
+                        $"'{ActivityKinds.Meeting}', '{ActivityKinds.Assignment}', '{ActivityKinds.Quiz}')");
                     tableBuilder.HasCheckConstraint(
                         "ck_course_activities_file",
                         $"(kind = '{ActivityKinds.File}') = (file_key IS NOT NULL)");
@@ -72,6 +72,10 @@ namespace QuestClass.Core.Common.Persistence.Configurations
 
             builder.Property(activity => activity.FileContentType)
                 .HasMaxLength(100);
+
+            // The course shows a quiz's rules with the activity.
+            builder.Navigation(activity => activity.Quiz)
+                .AutoInclude();
         }
     }
 }
