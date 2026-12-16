@@ -4,7 +4,7 @@
 |---|---|
 | **Planowana data** | 16.12.2026 |
 | **Sprint** | 09.12.2026 – 16.12.2026 |
-| **Product Owner** | Kajetan Muczyński |
+| **Product Owner** | Kiryl Kavaliou |
 | **Scrum Master** | Piotr Codogni |
 | **Deweloperzy** | Artem Isianov, Piotr Codogni, Kajetan Muczyński, Kiryl Kavaliou, Mykyta Kyslytsia |
 
@@ -57,5 +57,5 @@ Na `main` przeszły 1544 testy: 889 w Core, 290 w Game, 345 na frontendzie i 20 
 ## ✅ Ustalenia i otwarte kwestie
 
 - Zgodnie z planem na sprint 6 pozostają dziennik ocen i Kokpit (SCRUM-102), panel kont (SCRUM-84) oraz test obciążeniowy (SCRUM-96).
-- Do potwierdzenia z Kajetanem: wynik testów całego procesu przyznawania i cofania nagród (SCRUM-83) oraz odbiór SCRUM-78.
-- Do ustalenia z Kirylem i Product Ownerem: termin odbioru quizów (SCRUM-46) i ewentualne przeniesienie tej części SCRUM-101 do sprintu 6.
+- Do potwierdzenia z Kirylem: wynik testów całego procesu przyznawania i cofania nagród (SCRUM-83) oraz odbiór SCRUM-78.
+- Do ustalenia z Kirylem: termin odbioru quizów (SCRUM-46) i ewentualne przeniesienie tej części SCRUM-101 do sprintu 6.
