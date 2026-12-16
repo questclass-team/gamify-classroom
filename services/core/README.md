@@ -173,6 +173,8 @@ a required setting is missing or invalid.
 | `RefreshToken__SessionLifetimeHours` | no (8), 1–8 | how long a login session lasts; refreshing does not extend it |
 | `RefreshToken__ReuseGracePeriodSeconds` | no (30), 0–300 | a just-rotated cookie arriving again within this time is not treated as theft |
 | `Media__Root` | no (`media`, next to the app) | `/app/media` — directory of uploaded course files, banners and hand-ins (the `core-media` volume in Docker) |
+| `Game__BaseUrl` | no (`http://game:8000`) | Game's own address; nginx does not expose its internal endpoints |
+| `Game__ServiceToken` | no (none) | the secret shared with the game service (`GAME_SERVICE_TOKEN` in `.env`); without it no points are sent to Game |
 
 ## Authentication
 
@@ -329,10 +331,12 @@ An `assignment` activity takes students' work and the teacher's grades (SCRUM-44
 - Concurrent changes to one work use PostgreSQL's `xmin` as a concurrency token (`Version`); the loser gets
   `409 Assignments.ChangedMeanwhile`. Times are stored at microsecond precision (`DatabaseTime`), so a response shows
   what later reads return.
-- **Game points.** After a grade is saved, `AssignmentRewards` sends Game the points above `rewarded_points` through
-  `IGameRewards` (`Common/Game`), keyed by `assignment:{activity}:{student}:{points}` so a retry is not counted twice,
-  and records what Game took. Until Game's internal endpoint (SCRUM-103) exists the port is `DisabledGameRewards`,
-  which sends nothing; integration tests replace it with `FakeGameRewards`.
+- **Game points.** `AssignmentRewards` gives Game the points above `rewarded_points` through `IGameRewards`
+  (`Common/Game`; `HttpGameRewards` calls Game's internal endpoint with the service token and waits at most 5 s). The
+  reward is saved with the grade (`pending_reward_*`), sent, and moved to `rewarded_points` once Game confirms it. A lost
+  answer therefore cannot give points twice: the next grade repeats the same reward under the same key
+  (`assignment:{activity}:{student}:{total}`), which Game counts once, and only then sends a raise. Integration tests
+  replace the port with `FakeGameRewards`.
 
 ## Student profile, student groups and roster
 

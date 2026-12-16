@@ -95,7 +95,9 @@ services:
       Ldap__Host: ldap
       Ldap__BaseDn: ${LDAP_BASE_DN:-dc=labs,dc=questclass,dc=test}
       Jwt__Secret: ${JWT_SECRET:?set JWT_SECRET in .env}
-      GAME_SERVICE_TOKEN: ${GAME_SERVICE_TOKEN:-}
+      # Points for graded work go to Game directly, not through nginx; without the token none are sent.
+      Game__BaseUrl: http://game:8000
+      Game__ServiceToken: ${GAME_SERVICE_TOKEN:-}
       Bootstrap__AdminLogins: ${CORE_ADMIN_LOGINS:-admin}
       Media__Root: /app/media
     # Course files and banners survive rebuilds of the image.

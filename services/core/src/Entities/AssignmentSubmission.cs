@@ -42,12 +42,33 @@ namespace QuestClass.Core.Entities
         public int RewardedPoints { get; set; }
 
         /// <summary>
+        /// The reward saved with the grade until Game confirms it; null when nothing waits. It is repeated unchanged,
+        /// because Game may have recorded it already.
+        /// </summary>
+        public PendingReward? PendingReward { get; set; }
+
+        /// <summary>
         /// PostgreSQL's row version (<c>xmin</c>): a save fails when the row changed since it was read, so a grade and a
         /// hand-in at the same moment cannot overwrite each other.
         /// </summary>
         public uint Version { get; private set; }
 
         public bool IsGraded => Points is not null;
+    }
+
+    /// <summary>A reward for Game that it has not confirmed yet.</summary>
+    public sealed class PendingReward
+    {
+        public const int AwardedByMaxLength = 36;
+
+        /// <summary>The points above <see cref="AssignmentSubmission.RewardedPoints"/>, more than 0.</summary>
+        public required int Points { get; init; }
+
+        /// <summary>The reason as first sent: the assignment may be renamed meanwhile.</summary>
+        public required string Reason { get; init; }
+
+        /// <summary>The id of the teacher who gave the grade.</summary>
+        public required string AwardedBy { get; init; }
     }
 
     /// <summary>A file of a hand-in, stored under a key the storage made up.</summary>

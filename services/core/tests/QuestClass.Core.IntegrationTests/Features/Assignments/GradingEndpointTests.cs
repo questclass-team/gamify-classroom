@@ -268,6 +268,50 @@ namespace QuestClass.Core.IntegrationTests.Features.Assignments
             Game.Recorded.Single().Points.ShouldBe(7);
         }
 
+        [Fact]
+        public async Task Regrade_AfterGamesAnswerWasLost_ShouldNotCountThePointsTwice()
+        {
+            await GivenCourseSectionAsync();
+            var activity = await CreateAssignmentAsync("Raport", maxPoints: 20);
+            Game.LosesAnswers = true;
+
+            var saved = await GradeAsync(activity.Id, 8);
+
+            saved.Grade!.RewardedPoints.ShouldBe(0);
+            Game.Recorded.Single().Points.ShouldBe(8);
+
+            // The repeated reward must be the same one, also after the assignment got another title.
+            (await SendAsAsync(Teacher, HttpMethod.Patch, ActivityUrl(activity.Id), new { title = "Raport końcowy" }))
+                .StatusCode.ShouldBe(HttpStatusCode.OK);
+            Game.LosesAnswers = false;
+            var raised = await GradeAsync(activity.Id, 10);
+
+            raised.Grade!.RewardedPoints.ShouldBe(10);
+            Game.Recorded.Select(reward => (reward.Points, reward.Reason)).Order().ShouldBe([
+                (2, "Zadanie: Raport końcowy"),
+                (8, "Zadanie: Raport")
+            ]);
+        }
+
+        [Fact]
+        public async Task Grade_AtTheSameMoment_ShouldNotGiveMoreThanTheHighestGrade()
+        {
+            await GivenCourseSectionAsync();
+            var activity = await CreateAssignmentAsync(maxPoints: 20);
+            await GradeAsync(activity.Id, 1);
+
+            var responses = await Task.WhenAll(Enumerable.Range(2, 8).Select(points =>
+                SendAsAsync(Teacher, HttpMethod.Put, GradeUrl(activity.Id, Student.Id), new { points })));
+
+            responses.ShouldAllBe(response =>
+                response.StatusCode == HttpStatusCode.OK || response.StatusCode == HttpStatusCode.Conflict);
+
+            var final = await GradeAsync(activity.Id, 12);
+
+            final.Grade!.RewardedPoints.ShouldBe(12);
+            Game.Recorded.Sum(reward => reward.Points).ShouldBe(12);
+        }
+
         private static string[] Names(JsonElement element)
         {
             return element.EnumerateObject().Select(property => property.Name).ToArray();

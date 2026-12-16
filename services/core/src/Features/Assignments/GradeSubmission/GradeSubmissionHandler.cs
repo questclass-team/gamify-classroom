@@ -84,6 +84,7 @@ namespace QuestClass.Core.Features.Assignments.GradeSubmission
             submission.Feedback = CourseText.Clean(request.Feedback);
             submission.GradedAt = _timeProvider.GetUtcNow().ToDatabasePrecision();
             submission.GradedById = teacherId;
+            AssignmentRewards.Prepare(assignment, submission, teacherId);
 
             if (!await _assignmentRepository.TrySaveChangesAsync(cancellationToken))
             {

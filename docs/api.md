@@ -372,8 +372,9 @@ but handing in, withdrawing and grading answer `409 Groups.Archived`.
 - Two changes to the same work at once: the second is `409 Assignments.ChangedMeanwhile` and changes nothing.
 - **Game points.** A grade above 0 also gives the student that many points in Game, once: a regrade sends only a
   raise over the points already given and never takes points back. `grade.rewardedPoints` is what Game has
-  received; when Game is unavailable the grade is still saved, and the next save of the grade sends the rest. Until
-  the internal Game endpoint (SCRUM-103) exists, Core sends nothing and `rewardedPoints` stays `0`.
+  confirmed; when Game does not answer, the grade is still saved and the next save of the grade first repeats the
+  unconfirmed reward, then sends the rest. Core calls the [internal Game endpoint](#internal-course-rewards-scrum-103);
+  without `GAME_SERVICE_TOKEN` in `.env` nothing is sent and `rewardedPoints` stays `0`.
 - `submissionCounts` in the course counts the students now in the group, how many of them handed something in
   (graded or not) and how many are graded. Work of a student who left the group is kept but not listed.
 - Deleting an assignment, or its section, deletes the work and its stored files.
