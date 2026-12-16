@@ -262,7 +262,7 @@ is missing or belongs to another course. An archived group (SCRUM-68) is still r
   none, and does not end before it starts (`errors.Term`). At most 10 breaks, each inside the term, not ending before it
   starts, with a label of ≤ 60 characters; they need the term and are stored by their first day (`errors.Breaks`).
 - Sections: title 1–120, summary ≤ 1000. Activities: title 1–160, summary ≤ 1000. The `kind` is `page`, `link`,
-  `meeting`, `assignment` (JSON) or `file` (multipart) and never changes. Only the fields of the kind are stored, the others are
+  `meeting`, `assignment`, `quiz` (JSON) or `file` (multipart) and never changes. Only the fields of the kind are stored, the others are
   ignored and come back as `null`:
   - `page`: `body` ≤ 20 000 characters (plain text);
   - `link`: `url` required, an `http://` or `https://` address of ≤ 2000 characters;
@@ -270,7 +270,10 @@ is missing or belongs to another course. An archived group (SCRUM-68) is still r
     online room);
   - `file`: `file` is `{ name, size, contentType }` of the uploaded file;
   - `assignment` (SCRUM-44): `body` the instructions (≤ 20 000), `dueAt` required, `maxPoints` a whole number 1–1000,
-    `lateAllowed` (`false` when left out). See [Course assignments](#course-assignments).
+    `lateAllowed` (`false` when left out). See [Course assignments](#course-assignments);
+  - `quiz` (SCRUM-46): nothing here. Its settings and questions are saved through its own endpoints and shown as
+    `quiz`, `dueAt` (the closing time) and `maxPoints` (the sum of the questions). See
+    [Course quizzes](#course-quizzes).
 - `PATCH` changes only the properties sent. For a meeting, `"url": null` removes the room and `"endsAt": null` the end;
   a new end is checked against the stored start. A link's address, a meeting's start and an assignment's `dueAt`,
   `maxPoints` and `lateAllowed` cannot be removed (`400`); `maxPoints` cannot go below a grade already given
@@ -308,8 +311,8 @@ is missing or belongs to another course. An archived group (SCRUM-68) is still r
 {
   "id": "<uuid>", "sectionId": "<uuid>", "kind": "meeting", "title": "Konsultacje", "summary": "", "hidden": false,
   "body": null, "url": "https://meet.example/room", "startsAt": "2026-12-16T10:00:00+00:00", "endsAt": null,
-  "place": "Sala 101", "file": null, "dueAt": null, "maxPoints": null, "lateAllowed": null, "myResult": null,
-  "submissionCounts": null, "createdAt": "…", "updatedAt": "…"
+  "place": "Sala 101", "file": null, "dueAt": null, "maxPoints": null, "lateAllowed": null, "quiz": null,
+  "myResult": null, "submissionCounts": null, "createdAt": "…", "updatedAt": "…"
 }
 
 // CourseActivity (a file): GET …/activities/{id}/file downloads it
@@ -317,7 +320,7 @@ is missing or belongs to another course. An archived group (SCRUM-68) is still r
   "id": "<uuid>", "sectionId": "<uuid>", "kind": "file", "title": "Sylabus", "summary": "", "hidden": false,
   "body": null, "url": null, "startsAt": null, "endsAt": null, "place": null,
   "file": { "name": "Sylabus 2026.pdf", "size": 182044, "contentType": "application/pdf" },
-  "dueAt": null, "maxPoints": null, "lateAllowed": null, "myResult": null, "submissionCounts": null,
+  "dueAt": null, "maxPoints": null, "lateAllowed": null, "quiz": null, "myResult": null, "submissionCounts": null,
   "createdAt": "…", "updatedAt": "…"
 }
 
@@ -326,8 +329,19 @@ is missing or belongs to another course. An archived group (SCRUM-68) is still r
 {
   "id": "<uuid>", "sectionId": "<uuid>", "kind": "assignment", "title": "Historyjki użytkownika", "summary": "",
   "hidden": false, "body": "Napisz pięć historyjek…", "url": null, "startsAt": null, "endsAt": null, "place": null,
-  "file": null, "dueAt": "2026-12-18T22:59:00+00:00", "maxPoints": 10, "lateAllowed": false,
+  "file": null, "dueAt": "2026-12-18T22:59:00+00:00", "maxPoints": 10, "lateAllowed": false, "quiz": null,
   "myResult": { "status": "graded", "points": 8, "gradedAt": "…" }, "submissionCounts": null,
+  "createdAt": "…", "updatedAt": "…"
+}
+
+// CourseActivity (a quiz) as the student sees it
+{
+  "id": "<uuid>", "sectionId": "<uuid>", "kind": "quiz", "title": "Złożoność obliczeniowa", "summary": "",
+  "hidden": false, "body": null, "url": null, "startsAt": null, "endsAt": null, "place": null, "file": null,
+  "dueAt": "2026-12-18T22:59:00+00:00", "maxPoints": 12.5, "lateAllowed": null,
+  "quiz": { "opensAt": null, "timeLimitMinutes": 20, "attemptsAllowed": 2, "grading": "best",
+            "reveal": "afterClose", "questionCount": 6 },
+  "myResult": { "status": "graded", "points": 9.75, "gradedAt": "…" }, "submissionCounts": null,
   "createdAt": "…", "updatedAt": "…"
 }
 ```
@@ -393,6 +407,119 @@ but handing in, withdrawing and grading answer `409 Groups.Archived`.
   "studentId": "<uuid>", "studentName": "Katarzyna Wójcik", "studentLogin": "kwojcik", "status": "graded",
   "submittedAt": "…", "late": false, "text": "…", "files": [],
   "grade": { "points": 8, "feedback": "Dobrze.", "gradedAt": "…", "gradedBy": "Jan Kowalski", "rewardedPoints": 8 }
+}
+```
+
+### Course quizzes
+
+A `quiz` activity is a test that the server grades (SCRUM-46): the group's teacher writes the questions, a student takes
+it within its window and attempt limit. The frontend's types are in `frontend/src/api/quizzes.ts`.
+
+Owner endpoints start with `/api/core/groups/{groupId}/course/activities/{activityId}/quiz`:
+
+| Endpoint | Who | Request | Success |
+|---|---|---|---|
+| `GET ""` | owner | — | `200 QuizSetup`, with the correct answers |
+| `PUT ""` | owner | `{ opensAt, closesAt, timeLimitMinutes, attemptsAllowed, grading, reveal, questions? }` | `200 { activity: CourseActivity, quiz: QuizSetup }` |
+| `GET /results` | owner | — | `200 QuizResults`, every student now in the group, by name |
+| `GET /attempts/{attemptId}` | owner | — | `200 QuizAttemptReview` |
+
+Member endpoints start with `/api/core/me/quizzes/{activityId}`:
+
+| Endpoint | Who | Request | Success |
+|---|---|---|---|
+| `GET ""` | member | — | `200 MyQuiz`, the caller's own attempts and score |
+| `POST /attempts` | member | — | `201 QuizAttemptSheet`, a new attempt; `200` the one already running, with its saved answers |
+| `PUT /attempts/{attemptId}/answers` | member | `{ answers }` | `204`, saved without submitting |
+| `POST /attempts/{attemptId}/submit` | member | `{ answers }` | `200 MyQuiz`, graded |
+| `GET /attempts/{attemptId}` | member | — | `200 QuizAttemptReview`, when the quiz shows the answers |
+
+**Access (NFR-02).** `401` without a token. The owner endpoints are `403` for students and admins,
+`404 Groups.NotFound` for another teacher. The member endpoints are `403` for teachers and admins, and
+`404 Courses.ActivityNotFound` for a student outside the group. The same `404` is the answer for an activity that is
+missing, not a quiz, or hidden from a student. `404 Quiz.AttemptNotFound` for an attempt of another quiz or another
+student. In an archived group everything is still read, but saving the quiz and starting, saving or submitting an attempt
+answer `409 Groups.Archived`.
+
+**The quiz.**
+
+- `POST /sections/{sectionId}/activities` with `kind: "quiz"` creates an empty quiz that is always open, with one
+  attempt. `PUT` then sends all the settings: `opensAt` and `closesAt` (or `null`; it closes after it opens,
+  `errors.ClosesAt`), `timeLimitMinutes` 1–300 or `null`, `attemptsAllowed` 1–10, `grading` `best` or `last`, `reveal`
+  `immediately`, `afterClose` (needs `closesAt`, else `errors.Reveal`) or `never`. `closesAt` is the activity's `dueAt`;
+  `PATCH /activities/{activityId}` ignores `dueAt` and `maxPoints` of a quiz.
+- `questions` replaces all the questions, at most 50; without it they stay. A question has a `type` (`single` with
+  exactly one correct option, `multiple` with at least one), a `prompt` of 1–2000 characters, `points` from 0.5 to 100 in
+  steps of 0.5 and 2–10 `options` with a `text` of 1–300 characters. Errors name the question:
+  `errors["Questions[0].Options"]`, `….Correct`, `….Prompt`, `….Points`, `….Type`.
+- Once the quiz has an attempt, sending `questions` is `409 Quiz.HasAttempts`; the settings can still change. A new
+  time limit or closing time does not move the deadline of an attempt that has already started.
+
+**Taking it.**
+
+- An attempt starts only when the quiz has questions, is open and the student has attempts left, else `409` with
+  `Quiz.NoQuestions`, `Quiz.NotOpen`, `Quiz.Closed` or `Quiz.NoAttemptsLeft`. A student has at most one running attempt.
+- Its `deadline` is the end of the time limit or `closesAt`, whichever comes first; `null` with neither.
+- The sheet has **no correct answers**. They are sent only with a review: to the teacher at any time, to the student
+  for their own ended attempt when `reveal` allows it, else `403 Quiz.ReviewNotAvailable`. A running attempt has no
+  review: `409 Quiz.AttemptRunning`. The points are always shown.
+- `answers` maps a question id to the picked option ids and replaces what was saved before. A missing map, an id that is
+  not in the quiz or two options of a `single` question is `400 errors.Answers`.
+- An attempt **closes by itself**: 30 seconds after its deadline the server grades the answers saved so far, with
+  `submittedAt` = `deadline` and `timedOut: true`. Any read of the quiz does that, and a background job every minute.
+  Until then a submit is still taken, also marked `timedOut`. An ended attempt takes nothing more:
+  `409 Quiz.AttemptFinished`.
+
+**Grading.** A `single` question gives all its points or 0. A `multiple` one gives
+`points × (correct picked − wrong picked) ÷ correct options`, never below 0, rounded to two decimals. `score` is the best
+or the last ended attempt (`grading`). In the course, `myResult` is `none` or `graded` with the score as `points`, and
+`submissionCounts` counts the students with an ended attempt (`submitted` = `graded`).
+
+**Game points.** The score rounded to whole points (a half up) goes to Game as `Test: {title}`, awarded by `core`. A better
+score later sends only the difference, and nothing is taken back. Points that Game has not confirmed are sent again every
+minute under the same key, so they cannot count twice. They go through the
+[internal Game endpoint](#internal-course-rewards-scrum-103); without `GAME_SERVICE_TOKEN` they wait.
+
+```json
+// QuizSetup (GET ""; "quiz" of PUT ""). In PUT the questions and options have no ids; they get new ones.
+{
+  "activityId": "<uuid>", "opensAt": null, "closesAt": "2026-12-18T22:59:00+00:00", "timeLimitMinutes": 20,
+  "attemptsAllowed": 2, "grading": "best", "reveal": "afterClose",
+  "questions": [{ "id": "<uuid>", "type": "single", "prompt": "Ile to 2 + 2?", "points": 2,
+                  "options": [{ "id": "<uuid>", "text": "3", "correct": false },
+                              { "id": "<uuid>", "text": "4", "correct": true }] }],
+  "maxPoints": 2, "attemptCount": 0
+}
+
+// QuizAttemptSheet (POST /attempts): no "correct" here
+{
+  "attempt": { "id": "<uuid>", "number": 1, "startedAt": "…", "deadline": "…", "submittedAt": null, "points": null,
+               "timedOut": false },
+  "questions": [{ "id": "<uuid>", "type": "single", "prompt": "Ile to 2 + 2?", "points": 2,
+                  "options": [{ "id": "<uuid>", "text": "3" }, { "id": "<uuid>", "text": "4" }] }],
+  "answers": {}
+}
+
+// The body of PUT …/answers and POST …/submit
+{ "answers": { "<question uuid>": ["<option uuid>"] } }
+
+// MyQuiz (GET "", POST …/submit); "attempts" holds the same objects as "attempt" above
+{
+  "activityId": "<uuid>", "maxPoints": 2, "score": 2, "attempts": [QuizAttemptSummary],
+  "reviewAvailable": false, "reviewFrom": "2026-12-18T22:59:00+00:00"
+}
+
+// QuizResults (GET /results)
+{
+  "maxPoints": 2, "grading": "best",
+  "students": [{ "studentId": "<uuid>", "displayName": "Katarzyna Wójcik", "score": 2, "attempts": [QuizAttemptSummary] }]
+}
+
+// QuizAttemptReview (GET …/attempts/{attemptId}): the questions of QuizSetup with the answer and its points
+{
+  "attempt": QuizAttemptSummary, "studentName": "Katarzyna Wójcik", "maxPoints": 2,
+  "questions": [{ "id": "<uuid>", "type": "single", "prompt": "Ile to 2 + 2?", "points": 2, "options": ["…"],
+                  "selected": ["<option uuid>"], "awarded": 2 }]
 }
 ```
 
@@ -957,7 +1084,7 @@ http://localhost:8080/api/game/schema/
 
 Core issues the tokens (login, refresh, logout, `/me`), imports accounts and lets the admin grant or take away the
 teacher role, keeps the teachers' groups (renaming and archiving them too), each group's course (details, banner, sections,
-activities with uploaded files, announcements, assignments with hand-ins and grades) and the students' nicknames and avatars, and lists a student's groups and a group's roster;
+activities with uploaded files, announcements, assignments with hand-ins and grades, quizzes graded by the server) and the students' nicknames and avatars, and lists a student's groups and a group's roster;
 Game verifies the same tokens.
 Both use the same `JWT_SECRET` (Core: `Jwt__Secret`), issuer `questclass-core`, audience `questclass` and
 `HS256` — checked end to end: a token from Core is accepted by `GET /api/game/auth/me/` with the same user id

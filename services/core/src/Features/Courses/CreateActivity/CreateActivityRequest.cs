@@ -1,7 +1,7 @@
 namespace QuestClass.Core.Features.Courses.CreateActivity
 {
     /// <summary>A new activity as JSON (a file activity is sent as multipart). Fields of other kinds are ignored.</summary>
-    /// <param name="Kind">"page", "link", "meeting" or "assignment".</param>
+    /// <param name="Kind">"page", "link", "meeting", "assignment" or "quiz" (it has no fields of its own here).</param>
     /// <param name="Title">1–160 characters after trimming.</param>
     /// <param name="Summary">At most 1000 characters; optional.</param>
     /// <param name="Hidden">Hidden from students; false when left out.</param>

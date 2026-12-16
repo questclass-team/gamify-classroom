@@ -58,7 +58,7 @@ namespace QuestClass.Core.Entities
         /// <summary>file: the type it is served as, decided by the server from its extension and content.</summary>
         public string? FileContentType { get; set; }
 
-        /// <summary>assignment: the deadline (required).</summary>
+        /// <summary>assignment: the deadline (required); quiz: the closing time, null = it stays open.</summary>
         public DateTimeOffset? DueAt { get; set; }
 
         /// <summary>assignment: the most points, a whole number from 1 to <see cref="AssignmentMaxPoints"/>.</summary>
@@ -66,6 +66,9 @@ namespace QuestClass.Core.Entities
 
         /// <summary>assignment: work is still taken after <see cref="DueAt"/>, marked late.</summary>
         public bool? LateAllowed { get; set; }
+
+        /// <summary>quiz: its rules (set exactly for quizzes, always read with the activity).</summary>
+        public Quiz? Quiz { get; set; }
 
         public required DateTimeOffset CreatedAt { get; init; }
 
@@ -80,7 +83,8 @@ namespace QuestClass.Core.Entities
         public const string File = "file";
         public const string Meeting = "meeting";
         public const string Assignment = "assignment";
+        public const string Quiz = "quiz";
 
-        public static IReadOnlyList<string> All { get; } = [Page, Link, File, Meeting, Assignment];
+        public static IReadOnlyList<string> All { get; } = [Page, Link, File, Meeting, Assignment, Quiz];
     }
 }

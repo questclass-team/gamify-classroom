@@ -10,10 +10,10 @@ namespace QuestClass.Core.Features.Courses.CreateActivity
         {
             RuleFor(request => request.Kind)
                 .Must(kind => kind is ActivityKinds.Page or ActivityKinds.Link or ActivityKinds.Meeting
-                    or ActivityKinds.Assignment)
+                    or ActivityKinds.Assignment or ActivityKinds.Quiz)
                 .WithMessage(request => request.Kind == ActivityKinds.File
                     ? "A file activity is sent as multipart/form-data."
-                    : "Kind must be page, link, meeting or assignment.");
+                    : "Kind must be page, link, meeting, assignment or quiz.");
 
             RuleFor(request => request.Title).RequiredText(CourseActivity.TitleMaxLength, "The title");
             RuleFor(request => request.Summary).OptionalText(CourseActivity.SummaryMaxLength, "The summary");

@@ -41,7 +41,7 @@ namespace QuestClass.Core.Features.Courses.Shared
     /// <summary>A course activity; the fields of the other kinds are null.</summary>
     /// <param name="Id">Activity id.</param>
     /// <param name="SectionId">The section it is in.</param>
-    /// <param name="Kind">"page", "link", "file", "meeting" or "assignment".</param>
+    /// <param name="Kind">"page", "link", "file", "meeting", "assignment" or "quiz".</param>
     /// <param name="Title">Title.</param>
     /// <param name="Summary">Short description, "" when none.</param>
     /// <param name="Hidden">Hidden from students (they never receive it).</param>
@@ -51,11 +51,14 @@ namespace QuestClass.Core.Features.Courses.Shared
     /// <param name="EndsAt">meeting: optional end.</param>
     /// <param name="Place">meeting: where.</param>
     /// <param name="File">file: name, size and type of the stored file.</param>
-    /// <param name="DueAt">assignment: the deadline.</param>
-    /// <param name="MaxPoints">assignment: the most points, a whole number from 1 to 1000.</param>
+    /// <param name="DueAt">assignment: the deadline; quiz: the closing time, null = it stays open.</param>
+    /// <param name="MaxPoints">assignment: the most points, a whole number from 1 to 1000; quiz: the sum of its questions.</param>
     /// <param name="LateAllowed">assignment: work is still taken after the deadline, marked late.</param>
-    /// <param name="MyResult">assignment, for a student only: where their own work stands.</param>
-    /// <param name="SubmissionCounts">assignment, for the teacher only: how many students handed in and were graded.</param>
+    /// <param name="Quiz">quiz: its window, limits and rules.</param>
+    /// <param name="MyResult">assignment and quiz, for a student only: where their own work stands.</param>
+    /// <param name="SubmissionCounts">
+    /// assignment and quiz, for the teacher only: how many students handed in and were graded.
+    /// </param>
     /// <param name="CreatedAt">When it was created.</param>
     /// <param name="UpdatedAt">When it last changed.</param>
     public sealed record CourseActivityResponse(
@@ -72,8 +75,9 @@ namespace QuestClass.Core.Features.Courses.Shared
         string? Place,
         CourseFileResponse? File,
         DateTimeOffset? DueAt,
-        int? MaxPoints,
+        decimal? MaxPoints,
         bool? LateAllowed,
+        CourseQuizResponse? Quiz,
         ActivityResultResponse? MyResult,
         SubmissionCountsResponse? SubmissionCounts,
         DateTimeOffset CreatedAt,
@@ -81,16 +85,31 @@ namespace QuestClass.Core.Features.Courses.Shared
 
     public sealed record CourseFileResponse(string Name, long Size, string ContentType);
 
+    /// <summary>What the course shows about a quiz; the closing time is the activity's <c>dueAt</c>.</summary>
+    /// <param name="OpensAt">Attempts start from this time; null = no waiting.</param>
+    /// <param name="TimeLimitMinutes">Minutes for one attempt; null = no limit.</param>
+    /// <param name="AttemptsAllowed">Attempts a student has.</param>
+    /// <param name="Grading">Which submitted attempt counts: "best" or "last".</param>
+    /// <param name="Reveal">When a student may review their attempts: "immediately", "afterClose" or "never".</param>
+    /// <param name="QuestionCount">The number of questions; with 0 no attempt starts.</param>
+    public sealed record CourseQuizResponse(
+        DateTimeOffset? OpensAt,
+        int? TimeLimitMinutes,
+        int AttemptsAllowed,
+        string Grading,
+        string Reveal,
+        int QuestionCount);
+
     /// <summary>A student's own result on a gradable activity.</summary>
-    /// <param name="Status">"none", "submitted", "late" or "graded".</param>
-    /// <param name="Points">The grade, null until graded.</param>
-    /// <param name="GradedAt">When it was graded, null until then.</param>
-    public sealed record ActivityResultResponse(string Status, int? Points, DateTimeOffset? GradedAt);
+    /// <param name="Status">"none", "submitted", "late" or "graded"; a quiz has only "none" and "graded".</param>
+    /// <param name="Points">The grade, null until graded; for a quiz the points of the attempt that counts.</param>
+    /// <param name="GradedAt">When it was graded, null until then; for a quiz the end of the latest attempt.</param>
+    public sealed record ActivityResultResponse(string Status, decimal? Points, DateTimeOffset? GradedAt);
 
     /// <summary>The work on a gradable activity across the group's current students.</summary>
     /// <param name="Students">The group's students.</param>
-    /// <param name="Submitted">Students who handed something in, graded or not.</param>
-    /// <param name="Graded">Students with a grade.</param>
+    /// <param name="Submitted">Students who handed something in, graded or not; quiz: with an ended attempt.</param>
+    /// <param name="Graded">Students with a grade; a quiz is graded at once, so the same number.</param>
     public sealed record SubmissionCountsResponse(int Students, int Submitted, int Graded);
 
     public sealed record CourseAnnouncementResponse(

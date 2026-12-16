@@ -5,7 +5,7 @@ using QuestClass.Core.Repositories;
 
 namespace QuestClass.Core.Features.Courses.CreateActivity
 {
-    /// <summary>Adds a page, link, meeting or assignment at the end of a section of the teacher's course.</summary>
+    /// <summary>Adds a page, link, meeting, assignment or quiz at the end of a section of the teacher's course.</summary>
     public sealed class CreateActivityHandler
     {
         private readonly CourseAccess _courseAccess;
@@ -72,6 +72,12 @@ namespace QuestClass.Core.Features.Courses.CreateActivity
                 CreatedAt = now,
                 UpdatedAt = now
             };
+
+            if (kind == ActivityKinds.Quiz)
+            {
+                // Empty and open until the teacher saves its questions and settings.
+                activity.Quiz = new Quiz { ActivityId = activity.Id };
+            }
 
             await _courseRepository.AddActivityAsync(activity, cancellationToken);
 

@@ -59,7 +59,7 @@ namespace QuestClass.Core.IntegrationTests.Features.Courses
             Names(body.GetProperty("sections")[0]).ShouldBe(["id", "title", "summary", "activities"]);
             Names(body.GetProperty("sections")[0].GetProperty("activities")[0]).ShouldBe([
                 "id", "sectionId", "kind", "title", "summary", "hidden", "body", "url", "startsAt", "endsAt", "place",
-                "file", "dueAt", "maxPoints", "lateAllowed", "myResult", "submissionCounts", "createdAt", "updatedAt"
+                "file", "dueAt", "maxPoints", "lateAllowed", "quiz", "myResult", "submissionCounts", "createdAt", "updatedAt"
             ]);
             Names(body.GetProperty("announcements")[0])
                 .ShouldBe(["id", "title", "body", "authorName", "createdAt", "updatedAt"]);

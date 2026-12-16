@@ -1,21 +1,27 @@
 using QuestClass.Core.Entities;
+using QuestClass.Core.Features.Quizzes.Shared;
 using QuestClass.Core.Repositories;
 
 namespace QuestClass.Core.Features.Courses.Shared
 {
     /// <summary>
-    /// Builds the course and its activities as the caller may see them, with the per-caller fields of assignments: a
-    /// student's own result, or the teacher's counts of the group's work.
+    /// Builds the course and its activities as the caller may see them, with the per-caller fields of assignments and
+    /// quizzes: a student's own result, or the teacher's counts of the group's work.
     /// </summary>
     public sealed class CourseLoader
     {
         private readonly ICourseRepository _courseRepository;
         private readonly IAssignmentRepository _assignmentRepository;
+        private readonly IQuizRepository _quizRepository;
 
-        public CourseLoader(ICourseRepository courseRepository, IAssignmentRepository assignmentRepository)
+        public CourseLoader(
+            ICourseRepository courseRepository,
+            IAssignmentRepository assignmentRepository,
+            IQuizRepository quizRepository)
         {
             _courseRepository = courseRepository;
             _assignmentRepository = assignmentRepository;
+            _quizRepository = quizRepository;
         }
 
         public async Task<CourseResponse> LoadAsync(CourseReader reader, CancellationToken cancellationToken = default)
@@ -104,12 +110,10 @@ namespace QuestClass.Core.Features.Courses.Shared
             IReadOnlyList<CourseActivity> activities,
             CancellationToken cancellationToken)
         {
-            var assignmentIds = activities
-                .Where(activity => activity.Kind == ActivityKinds.Assignment)
-                .Select(activity => activity.Id)
-                .ToList();
+            var assignmentIds = IdsOf(activities, ActivityKinds.Assignment);
+            var quizIds = IdsOf(activities, ActivityKinds.Quiz);
 
-            if (assignmentIds.Count == 0)
+            if (assignmentIds.Count == 0 && quizIds.Count == 0)
             {
                 return activities.Select(activity => activity.ToResponse()).ToList();
             }
@@ -117,21 +121,39 @@ namespace QuestClass.Core.Features.Courses.Shared
             if (isOwner)
             {
                 var tallies = await _assignmentRepository.GetTalliesAsync(groupId, assignmentIds, cancellationToken);
+                var submitted = await _quizRepository.CountStudentsWhoSubmittedAsync(groupId, quizIds, cancellationToken);
 
                 return activities
-                    .Select(activity => activity.Kind == ActivityKinds.Assignment
-                        ? activity.ToResponse(submissionCounts: CountsOf(tallies, activity.Id))
-                        : activity.ToResponse())
+                    .Select(activity => activity.Kind switch
+                    {
+                        ActivityKinds.Assignment => activity.ToResponse(submissionCounts: CountsOf(tallies, activity.Id)),
+                        ActivityKinds.Quiz => activity.ToResponse(submissionCounts: new SubmissionCountsResponse(
+                            tallies.Students,
+                            submitted.GetValueOrDefault(activity.Id),
+                            submitted.GetValueOrDefault(activity.Id))),
+                        _ => activity.ToResponse()
+                    })
                     .ToList();
             }
 
-            var own = await _assignmentRepository.GetByStudentAsync(callerId, assignmentIds, cancellationToken);
+            var work = await _assignmentRepository.GetByStudentAsync(callerId, assignmentIds, cancellationToken);
+            var attempts = (await _quizRepository.GetAttemptsOfStudentAsync(callerId, quizIds, cancellationToken))
+                .ToLookup(attempt => attempt.ActivityId);
 
             return activities
-                .Select(activity => activity.Kind == ActivityKinds.Assignment
-                    ? activity.ToResponse(myResult: ResultOf(activity, own.GetValueOrDefault(activity.Id)))
-                    : activity.ToResponse())
+                .Select(activity => activity.Kind switch
+                {
+                    ActivityKinds.Assignment => activity.ToResponse(
+                        myResult: ResultOf(activity, work.GetValueOrDefault(activity.Id))),
+                    ActivityKinds.Quiz => activity.ToResponse(myResult: ResultOf(activity.Quiz!, attempts[activity.Id])),
+                    _ => activity.ToResponse()
+                })
                 .ToList();
+        }
+
+        private static List<Guid> IdsOf(IEnumerable<CourseActivity> activities, string kind)
+        {
+            return activities.Where(activity => activity.Kind == kind).Select(activity => activity.Id).ToList();
         }
 
         private static SubmissionCountsResponse CountsOf(SubmissionTallies tallies, Guid activityId)
@@ -147,6 +169,18 @@ namespace QuestClass.Core.Features.Courses.Shared
                 SubmissionStatuses.Of(submission, activity.DueAt),
                 submission?.Points,
                 submission?.GradedAt);
+        }
+
+        private static ActivityResultResponse ResultOf(Quiz quiz, IEnumerable<QuizAttempt> attempts)
+        {
+            var ended = attempts.Where(attempt => !attempt.IsRunning).ToList();
+
+            return ended.Count == 0
+                ? new ActivityResultResponse(SubmissionStatuses.None, Points: null, GradedAt: null)
+                : new ActivityResultResponse(
+                    SubmissionStatuses.Graded,
+                    QuizScoring.Score(quiz.Grading, ended),
+                    ended.Max(attempt => attempt.SubmittedAt));
         }
     }
 }

@@ -7,8 +7,8 @@ namespace QuestClass.Core.Features.Courses.Shared
     public static class CourseMappings
     {
         /// <param name="activity">The activity.</param>
-        /// <param name="myResult">assignment, for a student: their own result.</param>
-        /// <param name="submissionCounts">assignment, for the teacher: the group's work on it.</param>
+        /// <param name="myResult">assignment and quiz, for a student: their own result.</param>
+        /// <param name="submissionCounts">assignment and quiz, for the teacher: the group's work on it.</param>
         public static CourseActivityResponse ToResponse(
             this CourseActivity activity,
             ActivityResultResponse? myResult = null,
@@ -30,12 +30,26 @@ namespace QuestClass.Core.Features.Courses.Shared
                     ? null
                     : new CourseFileResponse(activity.FileName!, activity.FileSize ?? 0, activity.FileContentType!),
                 activity.DueAt,
-                activity.MaxPoints,
+                activity.Quiz?.MaxPoints ?? activity.MaxPoints,
                 activity.LateAllowed,
+                activity.Quiz.ToResponse(),
                 myResult,
                 submissionCounts,
                 activity.CreatedAt,
                 activity.UpdatedAt);
+        }
+
+        private static CourseQuizResponse? ToResponse(this Quiz? quiz)
+        {
+            return quiz is null
+                ? null
+                : new CourseQuizResponse(
+                    quiz.OpensAt,
+                    quiz.TimeLimitMinutes,
+                    quiz.AttemptsAllowed,
+                    quiz.Grading,
+                    quiz.Reveal,
+                    quiz.QuestionCount);
         }
 
         /// <summary>The course's banner, or null while it has none.</summary>

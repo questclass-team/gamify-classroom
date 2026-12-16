@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using QuestClass.Core.Common.Game;
 using QuestClass.Core.Features.Auth.Shared.Ldap;
+using QuestClass.Core.Features.Quizzes.Shared;
 
 namespace QuestClass.Core.IntegrationTests.Infrastructure
 {
@@ -54,6 +55,9 @@ namespace QuestClass.Core.IntegrationTests.Infrastructure
 
                 services.RemoveAll<IGameRewards>();
                 services.AddSingleton<IGameRewards>(GameRewards);
+
+                // Tests run QuizSweep themselves; on its own schedule it could change a test's data halfway.
+                services.Remove(services.Single(service => service.ImplementationType == typeof(QuizSweepService)));
             });
         }
 

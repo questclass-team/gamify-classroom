@@ -61,13 +61,13 @@ namespace QuestClass.Core.Entities
     {
         public const int AwardedByMaxLength = 36;
 
-        /// <summary>The points above <see cref="AssignmentSubmission.RewardedPoints"/>, more than 0.</summary>
+        /// <summary>The points above those Game has already confirmed, more than 0.</summary>
         public required int Points { get; init; }
 
-        /// <summary>The reason as first sent: the assignment may be renamed meanwhile.</summary>
+        /// <summary>The reason as first sent: the assignment or quiz may be renamed meanwhile.</summary>
         public required string Reason { get; init; }
 
-        /// <summary>The id of the teacher who gave the grade.</summary>
+        /// <summary>The id of the teacher who gave the grade, or "core" for a quiz, which the server grades.</summary>
         public required string AwardedBy { get; init; }
     }
 
