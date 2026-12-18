@@ -2,6 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router'
 import { RequireRole, RootRedirect } from './auth/guards'
 import { AppShell } from './layout/AppShell'
 import { RootLayout } from './layout/RootLayout'
+import { AccountsPage } from './pages/admin/AccountsPage'
 import { ImportAccountsPage } from './pages/admin/ImportAccountsPage'
 import { TeacherRolePage } from './pages/admin/TeacherRolePage'
 import { MyGroupsPage } from './pages/student/MyGroupsPage'
@@ -53,6 +54,7 @@ export const router = createBrowserRouter([
             element: <AppShell />,
             children: [
               { path: '/admin', element: <ImportAccountsPage /> },
+              { path: '/admin/konta', element: <AccountsPage /> },
               { path: '/admin/role', element: <TeacherRolePage /> },
             ],
           },

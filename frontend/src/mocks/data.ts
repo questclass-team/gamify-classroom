@@ -41,6 +41,38 @@ export const mockUsers: CurrentUser[] = [
   // In no group and with no groups: the admin can promote and demote them (Role page).
   { id: 'u-student9', login: 'bgorska', displayName: 'Barbara Górska', role: 'student' },
   { id: 'u-teacher3', login: 'rmazur', displayName: 'Robert Mazur', role: 'teacher' },
+  // Earlier imports in no group: enough accounts for the admin's list to page (25 per page).
+  ...(
+    [
+      ['akaczmarek', 'Adam', 'Kaczmarek'],
+      ['mpiotrowska', 'Magdalena', 'Piotrowska'],
+      ['kgrabowski', 'Krzysztof', 'Grabowski'],
+      ['nzajac', 'Natalia', 'Zając'],
+      ['pkrol', 'Paweł', 'Król'],
+      ['owieczorek', 'Oliwia', 'Wieczorek'],
+      ['jjablonski', 'Jakub', 'Jabłoński'],
+      ['awrobel', 'Agnieszka', 'Wróbel'],
+      ['dnowakowski', 'Dawid', 'Nowakowski'],
+      ['hmajewska', 'Hanna', 'Majewska'],
+      ['solszewski', 'Szymon', 'Olszewski'],
+      ['lstepien', 'Lena', 'Stępień'],
+      ['fmalinowski', 'Filip', 'Malinowski'],
+      ['wjaworska', 'Weronika', 'Jaworska'],
+      ['mdudek', 'Mateusz', 'Dudek'],
+      ['inowak', 'Igor', 'Nowak'],
+      ['ecwiklinska', 'Emilia', 'Ćwiklińska'],
+      ['kslowik', 'Kacper', 'Słowik'],
+      ['zlis', 'Zuzanna', 'Lis'],
+      ['bsobczak', 'Bartosz', 'Sobczak'],
+      ['aostrowska', 'Amelia', 'Ostrowska'],
+      ['ltomaszewski', 'Łukasz', 'Tomaszewski'],
+    ] as const
+  ).map(([login, first, last]): CurrentUser => ({
+    id: `u-${login}`,
+    login,
+    displayName: `${first} ${last}`,
+    role: 'student',
+  })),
 ]
 
 /**
