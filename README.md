@@ -94,6 +94,7 @@
       <blockquote>
         🧭 <code>vision/</code> ── project vision and requirements<br>
         📡 <code>api.md</code> ── Core and Game API reference<br>
+        📘 <a href="docs/instrukcje/README.md"><code>instrukcje/</code></a> ── user guides for students, teachers and admins (Polish)<br>
         🗺️ <code>diagram/</code> ── C4 context and container diagrams<br>
         🖼️ <code>assets/</code> ── README images
       </blockquote>
