@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { fetchMyProfile } from '../api/student'
+import { fetchSystemMessage, type SystemMessage } from '../api/systemMessage'
 import type { AvatarKey, CurrentUser, Role } from '../api/types'
 import { useApiData } from '../api/useApiData'
 import { useAuth } from '../auth/authContext'
@@ -24,15 +25,18 @@ import { NO_NICKNAME } from '../pages/student/ranking'
 import { AccountMenu } from './AccountMenu'
 import { ShellContext, useShell, type ShellValue } from './shellContext'
 import { StudentProfileContext, type StudentProfileValue } from './studentProfile'
+import { SystemMessageBanner } from './SystemMessageBanner'
+import { SystemMessageContext, type SystemMessageValue } from './systemMessage'
 
 /**
  * The app links of each role; a link stays lit on the pages below it, and when two links match
- * (Moje grupy is `/teacher`, Kokpit `/teacher/kokpit`; Import kont `/admin`, Role `/admin/role`)
- * the longer one wins.
+ * (Moje grupy is `/teacher`, Kokpit `/teacher/kokpit`; Kokpit `/admin`, Import kont
+ * `/admin/import`) the longer one wins.
  */
 const NAV: Record<Role, { to: string; label: string }[]> = {
   admin: [
-    { to: '/admin', label: 'Import kont' },
+    { to: '/admin', label: 'Kokpit' },
+    { to: '/admin/import', label: 'Import kont' },
     { to: '/admin/role', label: 'Role' },
   ],
   teacher: [
@@ -52,8 +56,9 @@ const MAIN_ID = 'main'
  * The Blask app shell of every signed-in page (all roles), rendered below RequireRole: a skip
  * link, the sticky header (wordmark, the role's links with the glint under the current one, the
  * theme switch, the page's aside, the account menu, Wyloguj; on phones the links get their own
- * row) and `<main>` with the page in the content frame. Students also get their profile
- * (nickname, avatar) and its two dialogs, shared with the pages through useStudentProfile().
+ * row) and `<main>` with the system message banner and the page in the content frame. Students
+ * also get their profile (nickname, avatar) and its two dialogs, shared with the pages through
+ * useStudentProfile(); the system message is shared through useSystemMessage().
  */
 export function AppShell() {
   const { state } = useAuth()
@@ -108,6 +113,7 @@ function ShellFrame({
   const [asideSlot, setAsideSlot] = useState<HTMLElement | null>(null)
   const [subnavSlot, setSubnavSlot] = useState<HTMLElement | null>(null)
   const headerRef = useRef<HTMLElement>(null)
+  const systemMessage = useSystemMessageState()
 
   const notify = useCallback((text: string) => setToast({ id: Date.now(), text }), [])
   const value = useMemo<ShellValue>(
@@ -160,77 +166,103 @@ function ShellFrame({
 
   return (
     <ShellContext.Provider value={value}>
-      <div className="flex min-h-dvh flex-col">
-        <a href={`#${MAIN_ID}`} className="blask-skip blask-btn blask-btn-primary">
-          Przejdź do treści
-        </a>
-        <header ref={headerRef} className="blask-topbar sticky top-0 z-30">
-          <div className="blask-content flex h-16 items-center gap-3 sm:gap-4">
-            <Link
-              to={ROLE_HOME[user.role]}
-              aria-label="QuestClass, strona główna"
-              className="flex-none rounded-md text-blask-ink no-underline max-sm:-my-1.5 max-sm:py-1.5"
+      <SystemMessageContext.Provider value={systemMessage}>
+        <div className="flex min-h-dvh flex-col">
+          <a href={`#${MAIN_ID}`} className="blask-skip blask-btn blask-btn-primary">
+            Przejdź do treści
+          </a>
+          <header ref={headerRef} className="blask-topbar sticky top-0 z-30">
+            <div className="blask-content flex h-16 items-center gap-3 sm:gap-4">
+              <Link
+                to={ROLE_HOME[user.role]}
+                aria-label="QuestClass, strona główna"
+                className="flex-none rounded-md text-blask-ink no-underline max-sm:-my-1.5 max-sm:py-1.5"
+              >
+                <Wordmark />
+              </Link>
+              <nav aria-label="Aplikacja" className="ml-4 hidden md:block">
+                {links}
+              </nav>
+              <div className="ml-auto flex items-center gap-1 sm:gap-2">
+                <ThemeSwitch className="mr-1 sm:mr-2" />
+                <div ref={setAsideSlot} className="contents" />
+                {account}
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="blask-btn blask-btn-sm blask-btn-quiet max-sm:px-2.5"
+                >
+                  <LogOutIcon className="size-3.5" />
+                  <span className="max-sm:sr-only">Wyloguj</span>
+                </button>
+              </div>
+            </div>
+            <nav
+              aria-label="Aplikacja"
+              className="border-t border-(--blask-panel-border) [--blask-glint-drop:8px] md:hidden"
             >
-              <Wordmark />
-            </Link>
-            <nav aria-label="Aplikacja" className="ml-4 hidden md:block">
-              {links}
+              <div className="blask-content py-2 max-sm:px-3">{links}</div>
             </nav>
-            <div className="ml-auto flex items-center gap-1 sm:gap-2">
-              <ThemeSwitch className="mr-1 sm:mr-2" />
-              <div ref={setAsideSlot} className="contents" />
-              {account}
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="blask-btn blask-btn-sm blask-btn-quiet max-sm:px-2.5"
-              >
-                <LogOutIcon className="size-3.5" />
-                <span className="max-sm:sr-only">Wyloguj</span>
-              </button>
-            </div>
-          </div>
-          <nav
-            aria-label="Aplikacja"
-            className="border-t border-(--blask-panel-border) [--blask-glint-drop:8px] md:hidden"
+            <div ref={setSubnavSlot} />
+          </header>
+
+          <main
+            id={MAIN_ID}
+            tabIndex={-1}
+            className="blask-content flex flex-1 flex-col gap-8 pt-6 pb-16 focus-visible:outline-none sm:pt-8"
           >
-            <div className="blask-content py-2 max-sm:px-3">{links}</div>
-          </nav>
-          <div ref={setSubnavSlot} />
-        </header>
+            {systemMessage.state.status === 'ready' && (
+              <SystemMessageBanner message={systemMessage.state.data} login={user.login} />
+            )}
+            <Outlet />
+          </main>
 
-        <main
-          id={MAIN_ID}
-          tabIndex={-1}
-          className="blask-content flex flex-1 flex-col gap-8 pt-6 pb-16 focus-visible:outline-none sm:pt-8"
-        >
-          <Outlet />
-        </main>
+          {children}
 
-        {children}
-
-        {/* At the bottom edge, away from the header and the page's actions (.blask-toast-dock). */}
-        <div role="status" className="blask-toast-dock">
-          {toast !== null && (
-            <div
-              key={toast.id}
-              className="blask-toast blask-pop pointer-events-auto flex max-w-sm items-start gap-3 py-3 pr-2 pl-4"
-            >
-              <CheckIcon className="mt-0.5 size-4 text-blask-cobalt" />
-              <p className="text-[0.9375rem]">{toast.text}</p>
-              <button
-                type="button"
-                className="blask-icon-btn -my-1 size-8 max-sm:-my-2 max-sm:size-11"
-                aria-label="Zamknij powiadomienie"
-                onClick={() => setToast(null)}
+          {/* At the bottom edge, away from the header and the page's actions (.blask-toast-dock). */}
+          <div role="status" className="blask-toast-dock">
+            {toast !== null && (
+              <div
+                key={toast.id}
+                className="blask-toast blask-pop pointer-events-auto flex max-w-sm items-start gap-3 py-3 pr-2 pl-4"
               >
-                <CloseIcon />
-              </button>
-            </div>
-          )}
+                <CheckIcon className="mt-0.5 size-4 text-blask-cobalt" />
+                <p className="text-[0.9375rem]">{toast.text}</p>
+                <button
+                  type="button"
+                  className="blask-icon-btn -my-1 size-8 max-sm:-my-2 max-sm:size-11"
+                  aria-label="Zamknij powiadomienie"
+                  onClick={() => setToast(null)}
+                >
+                  <CloseIcon />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      </SystemMessageContext.Provider>
     </ShellContext.Provider>
+  )
+}
+
+/**
+ * The system message, loaded once per shell; the admin's editor replaces it after publishing or
+ * removing one, so the banner follows at once. A failed or missing endpoint means no banner.
+ */
+function useSystemMessageState(): SystemMessageValue {
+  const { state, reload } = useApiData(fetchSystemMessage)
+  // Wrapped, because null (removed) is a value too.
+  const [replaced, setReplaced] = useState<{ message: SystemMessage | null } | null>(null)
+  return useMemo<SystemMessageValue>(
+    () => ({
+      state: replaced !== null ? { status: 'ready', data: replaced.message } : state,
+      reload: () => {
+        setReplaced(null)
+        reload()
+      },
+      replace: (message) => setReplaced({ message }),
+    }),
+    [state, reload, replaced],
   )
 }
 

@@ -36,6 +36,10 @@ const myGrades = async () => ({
   Component: (await import('./pages/course/grades/MyGradesPage')).MyGradesPage,
 })
 const kokpit = async () => ({ Component: (await import('./pages/kokpit/KokpitPage')).KokpitPage })
+// Code splitting: the admin's Kokpit (charts, the message editor) is only needed by admins.
+const adminKokpit = async () => ({
+  Component: (await import('./pages/admin/AdminCockpitPage')).AdminCockpitPage,
+})
 export const router = createBrowserRouter([
   {
     element: <RootLayout />,
@@ -52,7 +56,8 @@ export const router = createBrowserRouter([
           {
             element: <AppShell />,
             children: [
-              { path: '/admin', element: <ImportAccountsPage /> },
+              { path: '/admin', lazy: adminKokpit },
+              { path: '/admin/import', element: <ImportAccountsPage /> },
               { path: '/admin/role', element: <TeacherRolePage /> },
             ],
           },

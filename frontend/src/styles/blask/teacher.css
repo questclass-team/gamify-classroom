@@ -331,4 +331,19 @@
     font-size: 0.75rem;
     line-height: 1.6;
   }
+
+  /* ---- Admin Kokpit: daily activity bars (the line and area are the balance chart's) -------- */
+
+  @media (prefers-reduced-motion: no-preference) {
+    .blask-chart .blask-chart-bar {
+      transform: scaleY(0);
+      transform-box: fill-box;
+      transform-origin: bottom;
+    }
+
+    .blask-chart[data-shown='true'] .blask-chart-bar {
+      transform: scaleY(1);
+      transition: transform 900ms var(--blask-ease) 200ms;
+    }
+  }
 }
