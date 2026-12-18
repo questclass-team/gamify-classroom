@@ -68,3 +68,49 @@ export function niceCeiling(value: number): number {
   const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((factor) => factor * power >= value) ?? 10
   return step * power
 }
+
+/**
+ * Monotone cubic interpolation (Fritsch–Carlson) as cubic Béziers, as in the lab's chart: smooth,
+ * through every point, never overshooting, so a balance that only grows never seems to dip and a
+ * day without activity never dips below zero. Points are SVG [x, y], left to right.
+ */
+export function smoothPath(points: readonly [number, number][]): string {
+  const n = points.length
+  if (n === 1) return `M${points[0][0]},${points[0][1]}`
+  const slopes: number[] = []
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = points[i]
+    const [x1, y1] = points[i + 1]
+    slopes.push((y1 - y0) / (x1 - x0))
+  }
+  const tangents = points.map((_, i) => {
+    if (i === 0) return slopes[0]
+    if (i === n - 1) return slopes[n - 2]
+    const a = slopes[i - 1]
+    const b = slopes[i]
+    return a * b <= 0 ? 0 : (a + b) / 2
+  })
+  for (let i = 0; i < n - 1; i++) {
+    const s = slopes[i]
+    if (s === 0) {
+      tangents[i] = 0
+      tangents[i + 1] = 0
+      continue
+    }
+    const alpha = tangents[i] / s
+    const beta = tangents[i + 1] / s
+    const h = Math.hypot(alpha, beta)
+    if (h > 3) {
+      tangents[i] = (3 / h) * alpha * s
+      tangents[i + 1] = (3 / h) * beta * s
+    }
+  }
+  let d = `M${points[0][0].toFixed(1)},${points[0][1].toFixed(1)}`
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = points[i]
+    const [x1, y1] = points[i + 1]
+    const dx = (x1 - x0) / 3
+    d += ` C${(x0 + dx).toFixed(1)},${(y0 + tangents[i] * dx).toFixed(1)} ${(x1 - dx).toFixed(1)},${(y1 - tangents[i + 1] * dx).toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`
+  }
+  return d
+}

@@ -75,7 +75,7 @@
         🌌 <code>src/pages/landing/</code> ── start page with the login (sky, beam, night chapters)<br>
         🎓 <code>src/pages/student/</code> ── my groups, my state (balance, rank, history, badges), ranking<br>
         🧑‍🏫 <code>src/pages/teacher/</code> ── groups, students, awards, points and ranks<br>
-        🛡️ <code>src/pages/admin/</code> ── account import<br>
+        🛡️ <code>src/pages/admin/</code> ── admin Kokpit (stats, charts, service status, system message), account import, roles<br>
         ✨ <code>src/styles/blask/</code>, <code>src/components/blask/</code> ── Blask design layer: tokens, themes, kit components<br>
         🧭 <code>src/layout/</code> ── app shell for every role<br>
         🎭 <code>src/mocks/</code> ── MSW mocks of every API endpoint
