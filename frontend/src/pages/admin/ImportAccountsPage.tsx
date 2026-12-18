@@ -15,6 +15,7 @@ import { PageHeader } from '../../components/blask/PageHeader'
 import { Panel } from '../../components/blask/Panel'
 import { Table } from '../../components/blask/Table'
 import { plural } from '../../format'
+import { ImportHistory } from './ImportHistory'
 
 const HEADER_LINE = USER_IMPORT_CSV_HEADER.join(',')
 const TEMPLATE_HREF = `data:text/csv;charset=utf-8,${encodeURIComponent(
@@ -51,6 +52,8 @@ export function ImportAccountsPage() {
   const [error, setError] = useState<string | null>(null)
   const [report, setReport] = useState<{ fileName: string; data: UserImportReport } | null>(null)
   const reportRef = useRef<HTMLHeadingElement>(null)
+  // Bumped after every import, so the history shows it.
+  const [historyRefresh, setHistoryRefresh] = useState(0)
 
   function choose(selected: File | null) {
     setReport(null)
@@ -95,6 +98,7 @@ export function ImportAccountsPage() {
     setUploading(true)
     try {
       setReport({ fileName: file.name, data: await importUsers(file) })
+      setHistoryRefresh((count) => count + 1)
       setFile(null)
       setInputKey((key) => key + 1)
       requestAnimationFrame(() => reportRef.current?.focus())
@@ -232,6 +236,8 @@ export function ImportAccountsPage() {
       {report !== null && (
         <ImportReportView ref={reportRef} fileName={report.fileName} report={report.data} />
       )}
+
+      <ImportHistory refresh={historyRefresh} />
     </div>
   )
 }

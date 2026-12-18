@@ -5,6 +5,7 @@ import {
   type UserImportReport,
 } from '../api/types'
 import { LOGIN_PATTERN } from '../pages/admin/teacherRole'
+import { rememberImportedAccount } from './accounts'
 
 const ROLES: readonly string[] = ['student', 'teacher', 'admin'] satisfies Role[]
 
@@ -50,6 +51,7 @@ export function importUsersFromCsv(text: string, users: CurrentUser[]): UserImpo
         role: role as Role,
       }
       users.push(user)
+      rememberImportedAccount(user.id, firstName, lastName)
       report.created.push({ line, login, displayName: user.displayName, role: user.role })
     }
   })
