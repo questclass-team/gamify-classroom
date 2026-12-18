@@ -63,7 +63,7 @@ export function BulkRoleReportDialog({
             <tbody>
               {report.rows.map((row) => (
                 <tr key={row.login}>
-                  <td>
+                  <td className="min-w-40">
                     <span className="flex flex-col">
                       <span className="font-medium text-blask-ink">{row.displayName}</span>
                       <span className="font-mono text-sm text-blask-graphite">{row.login}</span>
