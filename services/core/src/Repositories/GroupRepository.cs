@@ -81,12 +81,74 @@ namespace QuestClass.Core.Repositories
             return renamed == 1;
         }
 
-        public Task ArchiveAsync(Guid groupId, DateTimeOffset archivedAt, CancellationToken cancellationToken = default)
+        public Task<bool> ArchiveAsync(
+            Guid groupId,
+            DateTimeOffset archivedAt,
+            AuditEvent auditEvent,
+            CancellationToken cancellationToken = default)
         {
-            // Only a group that is not archived yet is updated, so a repeated or concurrent archive keeps the first time.
-            return _dbContext.Groups
-                .Where(group => group.Id == groupId && group.ArchivedAt == null)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(group => group.ArchivedAt, archivedAt), cancellationToken);
+            return _dbContext.InTransactionAsync(
+                async token =>
+                {
+                    // Only a group that is not archived yet is updated, so a repeated or concurrent archive keeps the
+                    // first time and is logged once.
+                    var archived = await _dbContext.Groups
+                        .Where(group => group.Id == groupId && group.ArchivedAt == null)
+                        .ExecuteUpdateAsync(setters => setters.SetProperty(group => group.ArchivedAt, archivedAt), token);
+
+                    if (archived == 0)
+                    {
+                        return false;
+                    }
+
+                    _dbContext.AuditEvents.Add(auditEvent);
+                    await _dbContext.SaveChangesAsync(token);
+
+                    return true;
+                },
+                cancellationToken);
+        }
+
+        public async Task<GroupCounts> CountGroupsAsync(CancellationToken cancellationToken = default)
+        {
+            var counts = await _dbContext.Groups
+                .GroupBy(group => 1)
+                .Select(groups => new GroupCounts(
+                    groups.Count(group => group.ArchivedAt == null),
+                    groups.Count(group => group.ArchivedAt != null)))
+                .SingleOrDefaultAsync(cancellationToken);
+
+            return counts ?? new GroupCounts(0, 0);
+        }
+
+        public async Task<IReadOnlyList<AdminGroup>> GetForAdminAsync(
+            IReadOnlyCollection<Guid> groupIds,
+            CancellationToken cancellationToken = default)
+        {
+            var ids = groupIds.ToArray();
+
+            // A deleted teacher account must still name its groups, so the soft delete filter is switched off;
+            // IgnoreQueryFilters applies to the whole query, so deleted groups and students are left out by hand.
+            var rows = await (
+                    from adminGroup in _dbContext.Groups
+                    join teacher in _dbContext.Users on adminGroup.TeacherId equals teacher.Id
+                    where ids.Contains(adminGroup.Id) && !adminGroup.IsDeleted
+                    select new
+                    {
+                        Group = adminGroup,
+                        teacher.FirstName,
+                        teacher.LastName,
+                        StudentCount = _dbContext.GroupMembers.Count(member =>
+                            member.GroupId == adminGroup.Id &&
+                            _dbContext.Users.Any(user => user.Id == member.StudentId && !user.IsDeleted))
+                    })
+                .IgnoreQueryFilters([QueryFilters.SoftDelete])
+                .AsNoTracking()
+                .ToListAsync(cancellationToken);
+
+            return rows
+                .Select(row => new AdminGroup(row.Group, $"{row.FirstName} {row.LastName}".Trim(), row.StudentCount))
+                .ToList();
         }
 
         public async Task<IReadOnlyList<StudentGroup>> GetByStudentAsync(

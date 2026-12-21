@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using QuestClass.Core.Common.AuditLog;
+using QuestClass.Core.Common.Persistence;
 using QuestClass.Core.Entities;
 using QuestClass.Core.IntegrationTests.Infrastructure;
 using QuestClass.Core.Repositories;
@@ -137,16 +139,19 @@ namespace QuestClass.Core.IntegrationTests.Repositories
         }
 
         [Fact]
-        public async Task ArchiveAsync_ShouldKeepTheFirstArchiveTime()
+        public async Task ArchiveAsync_ShouldKeepTheFirstArchiveTimeAndLogItOnce()
         {
             var teacher = await AddUserAsync("nauczyciel", Role.Teacher);
             var group = await AddGroupAsync(teacher);
             var first = new DateTimeOffset(2027, 2, 1, 12, 0, 0, TimeSpan.Zero);
 
-            await ArchiveAsync(group.Id, first);
-            await ArchiveAsync(group.Id, first.AddDays(1));
+            (await ArchiveAsync(group, teacher, first)).ShouldBeTrue();
+            (await ArchiveAsync(group, teacher, first.AddDays(1))).ShouldBeFalse();
 
             (await GetOwnedAsync(group.Id, teacher.Id))!.ArchivedAt.ShouldBe(first);
+            using var scope = CreateScope();
+            var logged = await scope.ServiceProvider.GetRequiredService<CoreDbContext>().AuditEvents.ToListAsync();
+            logged.ShouldHaveSingleItem().At.ShouldBe(first);
         }
 
         [Fact]
@@ -213,11 +218,12 @@ namespace QuestClass.Core.IntegrationTests.Repositories
                 .GetByTeacherAsync(teacherId, archived);
         }
 
-        private async Task ArchiveAsync(Guid groupId, DateTimeOffset archivedAt)
+        private async Task<bool> ArchiveAsync(Group group, User teacher, DateTimeOffset archivedAt)
         {
             using var scope = CreateScope();
 
-            await scope.ServiceProvider.GetRequiredService<IGroupRepository>().ArchiveAsync(groupId, archivedAt);
+            return await scope.ServiceProvider.GetRequiredService<IGroupRepository>()
+                .ArchiveAsync(group.Id, archivedAt, AuditEvents.GroupArchived(teacher.Id, group, archivedAt));
         }
 
         private async Task<Group?> GetOwnedAsync(Guid groupId, Guid teacherId)

@@ -28,9 +28,13 @@ namespace QuestClass.Core.Repositories
             CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Adds the new accounts and saves changes to tracked ones (restored accounts) in a single transaction.
+        /// Adds the new accounts, saves changes to tracked ones (restored accounts) and records the import in the event
+        /// log, in a single transaction.
         /// </summary>
-        Task SaveImportAsync(IReadOnlyCollection<User> newUsers, CancellationToken cancellationToken = default);
+        Task SaveImportAsync(
+            IReadOnlyCollection<User> newUsers,
+            AuditEvent auditEvent,
+            CancellationToken cancellationToken = default);
 
         Task AddAsync(User user, CancellationToken cancellationToken = default);
 
@@ -50,11 +54,31 @@ namespace QuestClass.Core.Repositories
         Task SetAvatarAsync(Guid userId, string? avatar, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Sets the role of an existing account; only the role column is written. A deleted account is not changed.
+        /// Sets the role of an existing account and records <paramref name="auditEvent"/>, in one transaction; only the
+        /// role column is written. A deleted account is not changed, and then nothing is recorded.
         /// </summary>
-        Task SetRoleAsync(Guid userId, Role role, CancellationToken cancellationToken = default);
+        Task SetRoleAsync(Guid userId, Role role, AuditEvent auditEvent, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// How many accounts there are of each role, deleted ones apart, and how many of those not deleted never signed
+        /// in or last signed in at or after <paramref name="lastWeek"/> and <paramref name="lastMonth"/>.
+        /// </summary>
+        Task<AccountCounts> CountAccountsAsync(
+            DateTimeOffset lastWeek,
+            DateTimeOffset lastMonth,
+            CancellationToken cancellationToken = default);
 
         /// <summary>Soft-deletes the account: the row stays, it only disappears from queries.</summary>
         Task DeleteAsync(User user, CancellationToken cancellationToken = default);
     }
+
+    /// <summary>Accounts by role (not deleted), deleted ones, and sign-ins of those not deleted.</summary>
+    public sealed record AccountCounts(
+        int Admins,
+        int Teachers,
+        int Students,
+        int Deleted,
+        int NeverLoggedIn,
+        int ActiveSinceLastWeek,
+        int ActiveSinceLastMonth);
 }

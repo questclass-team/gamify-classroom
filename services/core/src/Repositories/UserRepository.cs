@@ -74,10 +74,14 @@ namespace QuestClass.Core.Repositories
             return users.ToDictionary(user => user.Login);
         }
 
-        public async Task SaveImportAsync(IReadOnlyCollection<User> newUsers, CancellationToken cancellationToken = default)
+        public async Task SaveImportAsync(
+            IReadOnlyCollection<User> newUsers,
+            AuditEvent auditEvent,
+            CancellationToken cancellationToken = default)
         {
-            // One SaveChanges is one transaction: the whole file is imported, or nothing.
+            // One SaveChanges is one transaction: the whole file is imported and logged, or nothing.
             _dbContext.Users.AddRange(newUsers);
+            _dbContext.AuditEvents.Add(auditEvent);
 
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
@@ -137,12 +141,53 @@ namespace QuestClass.Core.Repositories
                 .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.Avatar, avatar), cancellationToken);
         }
 
-        public Task SetRoleAsync(Guid userId, Role role, CancellationToken cancellationToken = default)
+        public Task SetRoleAsync(
+            Guid userId,
+            Role role,
+            AuditEvent auditEvent,
+            CancellationToken cancellationToken = default)
         {
-            // One column only, like the avatar; the soft delete filter keeps deleted accounts unchanged.
-            return _dbContext.Users
-                .Where(user => user.Id == userId)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.Role, role), cancellationToken);
+            return _dbContext.InTransactionAsync(
+                async token =>
+                {
+                    // One column only, like the avatar; the soft delete filter keeps deleted accounts unchanged.
+                    var updated = await _dbContext.Users
+                        .Where(user => user.Id == userId)
+                        .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.Role, role), token);
+
+                    if (updated == 0)
+                    {
+                        return false;
+                    }
+
+                    _dbContext.AuditEvents.Add(auditEvent);
+                    await _dbContext.SaveChangesAsync(token);
+
+                    return true;
+                },
+                cancellationToken);
+        }
+
+        public async Task<AccountCounts> CountAccountsAsync(
+            DateTimeOffset lastWeek,
+            DateTimeOffset lastMonth,
+            CancellationToken cancellationToken = default)
+        {
+            // One query and one pass over the table: every number is a filtered count of the same rows.
+            var counts = await _dbContext.Users
+                .IgnoreQueryFilters([QueryFilters.SoftDelete])
+                .GroupBy(user => 1)
+                .Select(users => new AccountCounts(
+                    users.Count(user => !user.IsDeleted && user.Role == Role.Admin),
+                    users.Count(user => !user.IsDeleted && user.Role == Role.Teacher),
+                    users.Count(user => !user.IsDeleted && user.Role == Role.Student),
+                    users.Count(user => user.IsDeleted),
+                    users.Count(user => !user.IsDeleted && user.LastLoginAt == null),
+                    users.Count(user => !user.IsDeleted && user.LastLoginAt >= lastWeek),
+                    users.Count(user => !user.IsDeleted && user.LastLoginAt >= lastMonth)))
+                .SingleOrDefaultAsync(cancellationToken);
+
+            return counts ?? new AccountCounts(0, 0, 0, 0, 0, 0, 0);
         }
 
         public async Task DeleteAsync(User user, CancellationToken cancellationToken = default)

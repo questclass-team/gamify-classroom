@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using QuestClass.Core.Common.Api;
 using QuestClass.Core.Common.Results;
+using QuestClass.Core.Features.Auth.Shared;
 using QuestClass.Core.Features.Auth.Shared.Authorization;
 
 namespace QuestClass.Core.Features.Users.Import
@@ -33,6 +34,13 @@ namespace QuestClass.Core.Features.Users.Import
             [FromServices] ImportUsersHandler handler,
             CancellationToken cancellationToken)
         {
+            var adminId = User.GetUserId();
+
+            if (adminId is null)
+            {
+                return HandleFailure(Result.Failure(AuthErrors.SessionUserNotFound()));
+            }
+
             // ImportUsersValidator has already rejected a request without a file.
             var file = request.File!;
 
@@ -42,7 +50,7 @@ namespace QuestClass.Core.Features.Users.Import
             }
 
             await using var content = file.OpenReadStream();
-            var result = await handler.HandleAsync(content, cancellationToken);
+            var result = await handler.HandleAsync(adminId.Value, file.FileName, content, cancellationToken);
 
             if (result.IsFailure)
             {

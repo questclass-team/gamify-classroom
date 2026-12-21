@@ -1,3 +1,4 @@
+using QuestClass.Core.Common.AuditLog;
 using QuestClass.Core.Common.Results;
 using QuestClass.Core.Entities;
 using QuestClass.Core.Repositories;
@@ -13,15 +14,18 @@ namespace QuestClass.Core.Features.Users.ChangeRole
     {
         private readonly IUserRepository _userRepository;
         private readonly IGroupRepository _groupRepository;
+        private readonly TimeProvider _timeProvider;
         private readonly ILogger<ChangeUserRoleHandler> _logger;
 
         public ChangeUserRoleHandler(
             IUserRepository userRepository,
             IGroupRepository groupRepository,
+            TimeProvider timeProvider,
             ILogger<ChangeUserRoleHandler> logger)
         {
             _userRepository = userRepository;
             _groupRepository = groupRepository;
+            _timeProvider = timeProvider;
             _logger = logger;
         }
 
@@ -74,7 +78,8 @@ namespace QuestClass.Core.Features.Users.ChangeRole
                 }
             }
 
-            await _userRepository.SetRoleAsync(user.Id, newRole, cancellationToken);
+            var auditEvent = AuditEvents.RoleChanged(adminId, user, user.Role, newRole, _timeProvider.GetUtcNow());
+            await _userRepository.SetRoleAsync(user.Id, newRole, auditEvent, cancellationToken);
 
             _logger.LogInformation(
                 "User role changed. UserId: {UserId}, From: {From}, To: {To}, AdminId: {AdminId}",

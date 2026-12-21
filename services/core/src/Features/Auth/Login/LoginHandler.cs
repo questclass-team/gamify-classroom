@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using QuestClass.Core.Common.AuditLog;
 using QuestClass.Core.Common.Results;
 using QuestClass.Core.Entities;
 using QuestClass.Core.Features.Auth.Shared;
@@ -15,6 +16,7 @@ namespace QuestClass.Core.Features.Auth.Login
         private readonly IUserRepository _userRepository;
         private readonly IJwtTokenIssuer _tokenIssuer;
         private readonly IRefreshTokenRepository _refreshTokenRepository;
+        private readonly IAuditEventRepository _auditEventRepository;
         private readonly BootstrapOptions _bootstrapOptions;
         private readonly RefreshTokenOptions _refreshTokenOptions;
         private readonly TimeProvider _timeProvider;
@@ -25,6 +27,7 @@ namespace QuestClass.Core.Features.Auth.Login
             IUserRepository userRepository,
             IJwtTokenIssuer tokenIssuer,
             IRefreshTokenRepository refreshTokenRepository,
+            IAuditEventRepository auditEventRepository,
             IOptions<BootstrapOptions> bootstrapOptions,
             IOptions<RefreshTokenOptions> refreshTokenOptions,
             TimeProvider timeProvider,
@@ -34,6 +37,7 @@ namespace QuestClass.Core.Features.Auth.Login
             _userRepository = userRepository;
             _tokenIssuer = tokenIssuer;
             _refreshTokenRepository = refreshTokenRepository;
+            _auditEventRepository = auditEventRepository;
             _bootstrapOptions = bootstrapOptions.Value;
             _refreshTokenOptions = refreshTokenOptions.Value;
             _timeProvider = timeProvider;
@@ -52,6 +56,7 @@ namespace QuestClass.Core.Features.Auth.Login
             if (directoryUser is null)
             {
                 _logger.LogInformation("Login rejected. Login: {Login}, reason: invalid credentials", login);
+                await RecordFailureAsync(login, AuditEvents.LoginFailureReasons.InvalidCredentials, cancellationToken);
 
                 return Result<AuthSession>.Failure(AuthErrors.InvalidCredentials());
             }
@@ -66,6 +71,7 @@ namespace QuestClass.Core.Features.Auth.Login
                 if (!await CanBootstrapAdminAsync(login, cancellationToken))
                 {
                     _logger.LogInformation("Login rejected. Login: {Login}, reason: account not imported", login);
+                    await RecordFailureAsync(login, AuditEvents.LoginFailureReasons.AccountNotImported, cancellationToken);
 
                     return Result<AuthSession>.Failure(AuthErrors.AccountNotImported());
                 }
@@ -102,6 +108,17 @@ namespace QuestClass.Core.Features.Auth.Login
         /// <summary>
         /// Only a login that has never existed: a deleted account must not come back through this shortcut.
         /// </summary>
+        /// <summary>
+        /// The administrator sees failed logins in the event log. The login is the one that was tried, so it may name
+        /// no account at all; <see cref="LoginValidator"/> has already limited it to the characters of a real login.
+        /// </summary>
+        private Task RecordFailureAsync(string login, string reason, CancellationToken cancellationToken)
+        {
+            return _auditEventRepository.AddAsync(
+                AuditEvents.LoginFailed(login, reason, _timeProvider.GetUtcNow()),
+                cancellationToken);
+        }
+
         private async Task<bool> CanBootstrapAdminAsync(string login, CancellationToken cancellationToken)
         {
             return _bootstrapOptions.IsBootstrapAdmin(login)

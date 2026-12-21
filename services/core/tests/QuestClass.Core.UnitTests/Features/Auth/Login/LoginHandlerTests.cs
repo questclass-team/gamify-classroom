@@ -22,6 +22,7 @@ namespace QuestClass.Core.UnitTests.Features.Auth.Login
         private readonly IUserRepository _users = Substitute.For<IUserRepository>();
         private readonly IJwtTokenIssuer _tokens = Substitute.For<IJwtTokenIssuer>();
         private readonly IRefreshTokenRepository _refreshTokens = Substitute.For<IRefreshTokenRepository>();
+        private readonly IAuditEventRepository _auditEvents = Substitute.For<IAuditEventRepository>();
         private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 11, 18, 9, 0, 0, TimeSpan.Zero));
 
         public LoginHandlerTests()
@@ -41,6 +42,47 @@ namespace QuestClass.Core.UnitTests.Features.Auth.Login
             result.Error.Code.ShouldBe("Auth.InvalidCredentials");
             await _users.DidNotReceiveWithAnyArgs().GetByLoginAsync(default!);
             _tokens.DidNotReceiveWithAnyArgs().Issue(default!);
+        }
+
+        [Fact]
+        public async Task HandleAsync_WhenDirectoryRejectsPassword_ShouldLogTheFailedLoginWithoutAnActor()
+        {
+            _ldap.AuthenticateAsync("student", "wrong", Arg.Any<CancellationToken>()).Returns((LdapUser?)null);
+
+            await CreateHandler().HandleAsync(new LoginRequest(" Student ", "wrong"));
+
+            await _auditEvents.Received(1).AddAsync(
+                Arg.Is<AuditEvent>(auditEvent =>
+                    auditEvent.Type == AuditEventTypes.LoginFailed &&
+                    auditEvent.ActorId == null &&
+                    auditEvent.At == _timeProvider.GetUtcNow() &&
+                    auditEvent.Details == """{"login":"student","reason":"invalid_credentials"}"""),
+                Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task HandleAsync_WhenAccountWasNotImported_ShouldLogTheFailedLoginWithTheReason()
+        {
+            DirectoryAccepts("nowy", new LdapUser("Nowy", "Użytkownik"));
+
+            await CreateHandler().HandleAsync(new LoginRequest("nowy", Password));
+
+            await _auditEvents.Received(1).AddAsync(
+                Arg.Is<AuditEvent>(auditEvent =>
+                    auditEvent.Type == AuditEventTypes.LoginFailed &&
+                    auditEvent.Details == """{"login":"nowy","reason":"account_not_imported"}"""),
+                Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task HandleAsync_WhenLoginSucceeds_ShouldLogNothing()
+        {
+            DirectoryAccepts("student", new LdapUser("Jan", "Kowalski"));
+            _users.GetByLoginAsync("student", Arg.Any<CancellationToken>()).Returns(ImportedUser("student", Role.Student));
+
+            (await CreateHandler().HandleAsync(new LoginRequest("student", Password))).IsSuccess.ShouldBeTrue();
+
+            await _auditEvents.DidNotReceiveWithAnyArgs().AddAsync(default!);
         }
 
         [Fact]
@@ -201,6 +243,7 @@ namespace QuestClass.Core.UnitTests.Features.Auth.Login
                 _users,
                 _tokens,
                 _refreshTokens,
+                _auditEvents,
                 Options.Create(new BootstrapOptions { AdminLogins = bootstrapAdmins }),
                 Options.Create(new RefreshTokenOptions()),
                 _timeProvider,

@@ -23,6 +23,7 @@ namespace QuestClass.Core.UnitTests.Features.Groups.Archive
             _group = new Group { Name = "Algorytmy", TeacherId = _teacherId, CreatedAt = DateTimeOffset.UtcNow };
 
             _groups.GetOwnedAsync(_group.Id, _teacherId, Arg.Any<CancellationToken>()).Returns(_group);
+            _groups.ArchiveAsync(default, default, default!).ReturnsForAnyArgs(true);
         }
 
         [Fact]
@@ -41,9 +42,58 @@ namespace QuestClass.Core.UnitTests.Features.Groups.Archive
 
             var result = await _handler.HandleAsync(_group.Id, _teacherId);
 
-            await _groups.Received(1).ArchiveAsync(_group.Id, _timeProvider.GetUtcNow(), Arg.Any<CancellationToken>());
+            await _groups.Received(1).ArchiveAsync(
+                _group.Id,
+                _timeProvider.GetUtcNow(),
+                Arg.Any<AuditEvent>(),
+                Arg.Any<CancellationToken>());
             result.Value.ArchivedAt.ShouldBe(_timeProvider.GetUtcNow());
             result.Value.Students.ShouldBe([new GroupStudentResponse(student.Id, "kwojcik", "Katarzyna Wójcik", addedAt)]);
+        }
+
+        [Fact]
+        public async Task HandleAsync_ShouldRecordTheArchiveWithTheTeacherAndTheGroupName()
+        {
+            AuditEvent? recorded = null;
+            _groups.ArchiveAsync(
+                    Arg.Any<Guid>(),
+                    Arg.Any<DateTimeOffset>(),
+                    Arg.Do<AuditEvent>(auditEvent => recorded = auditEvent),
+                    Arg.Any<CancellationToken>())
+                .Returns(true);
+            _groups.GetStudentsAsync(_group.Id, Arg.Any<CancellationToken>()).Returns([]);
+
+            await _handler.HandleAsync(_group.Id, _teacherId);
+
+            recorded.ShouldNotBeNull();
+            recorded.Type.ShouldBe(AuditEventTypes.GroupArchived);
+            recorded.At.ShouldBe(_timeProvider.GetUtcNow());
+            recorded.ActorId.ShouldBe(_teacherId);
+            recorded.TargetType.ShouldBe(AuditTargetTypes.Group);
+            recorded.TargetId.ShouldBe(_group.Id.ToString());
+            recorded.TargetLabel.ShouldBe("Algorytmy");
+            recorded.Details.ShouldBe("{}");
+        }
+
+        [Fact]
+        public async Task HandleAsync_WhenAConcurrentRequestArchivedItFirst_ShouldReturnTheTimeThatWasKept()
+        {
+            var keptTime = _timeProvider.GetUtcNow().AddSeconds(-1);
+            var archivedMeanwhile = new Group
+            {
+                Id = _group.Id,
+                Name = _group.Name,
+                TeacherId = _teacherId,
+                CreatedAt = _group.CreatedAt,
+                ArchivedAt = keptTime
+            };
+            _groups.GetOwnedAsync(_group.Id, _teacherId, Arg.Any<CancellationToken>()).Returns(_group, archivedMeanwhile);
+            _groups.ArchiveAsync(default, default, default!).ReturnsForAnyArgs(false);
+            _groups.GetStudentsAsync(_group.Id, Arg.Any<CancellationToken>()).Returns([]);
+
+            var result = await _handler.HandleAsync(_group.Id, _teacherId);
+
+            result.Value.ArchivedAt.ShouldBe(keptTime);
         }
 
         [Fact]
@@ -56,7 +106,7 @@ namespace QuestClass.Core.UnitTests.Features.Groups.Archive
             var result = await _handler.HandleAsync(_group.Id, _teacherId);
 
             result.Value.ArchivedAt.ShouldBe(firstTime);
-            await _groups.DidNotReceiveWithAnyArgs().ArchiveAsync(default, default);
+            await _groups.DidNotReceiveWithAnyArgs().ArchiveAsync(default, default, default!);
         }
 
         [Fact]
@@ -65,7 +115,7 @@ namespace QuestClass.Core.UnitTests.Features.Groups.Archive
             var result = await _handler.HandleAsync(Guid.CreateVersion7(), _teacherId);
 
             result.Error.Code.ShouldBe("Groups.NotFound");
-            await _groups.DidNotReceiveWithAnyArgs().ArchiveAsync(default, default);
+            await _groups.DidNotReceiveWithAnyArgs().ArchiveAsync(default, default, default!);
         }
     }
 }

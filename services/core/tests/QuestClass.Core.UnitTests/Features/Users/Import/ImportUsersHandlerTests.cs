@@ -17,7 +17,9 @@ namespace QuestClass.Core.UnitTests.Features.Users.Import
         private readonly IUserRepository _users = Substitute.For<IUserRepository>();
         private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 11, 18, 9, 0, 0, TimeSpan.Zero));
         private readonly Dictionary<string, User> _existing = [];
+        private readonly Guid _adminId = Guid.CreateVersion7();
         private IReadOnlyCollection<User> _saved = [];
+        private AuditEvent? _recorded;
 
         public ImportUsersHandlerTests()
         {
@@ -25,7 +27,10 @@ namespace QuestClass.Core.UnitTests.Features.Users.Import
                 .ReturnsForAnyArgs(call => _existing
                     .Where(entry => call.Arg<IReadOnlyCollection<string>>().Contains(entry.Key))
                     .ToDictionary());
-            _users.SaveImportAsync(Arg.Do<IReadOnlyCollection<User>>(users => _saved = users), default)
+            _users.SaveImportAsync(
+                    Arg.Do<IReadOnlyCollection<User>>(users => _saved = users),
+                    Arg.Do<AuditEvent>(auditEvent => _recorded = auditEvent),
+                    default)
                 .ReturnsForAnyArgs(Task.CompletedTask);
         }
 
@@ -93,7 +98,10 @@ namespace QuestClass.Core.UnitTests.Features.Users.Import
             deleted.DeletedAt.ShouldBeNull();
             deleted.Role.ShouldBe(Role.Teacher);
             _saved.ShouldBeEmpty(); // not a new row: the tracked account itself is saved
-            await _users.Received(1).SaveImportAsync(Arg.Any<IReadOnlyCollection<User>>(), Arg.Any<CancellationToken>());
+            await _users.Received(1).SaveImportAsync(
+                Arg.Any<IReadOnlyCollection<User>>(),
+                Arg.Any<AuditEvent>(),
+                Arg.Any<CancellationToken>());
         }
 
         [Fact]
@@ -106,12 +114,48 @@ namespace QuestClass.Core.UnitTests.Features.Users.Import
         }
 
         [Fact]
-        public async Task HandleAsync_WhenNothingCanBeImported_ShouldNotTouchTheDatabase()
+        public async Task HandleAsync_WhenNothingCanBeImported_ShouldAddNobodyButStillLogTheImport()
         {
             var report = await ImportAsync(Header + ",,,\n");
 
             report.Created.ShouldBeEmpty();
-            await _users.DidNotReceiveWithAnyArgs().SaveImportAsync(default!, default);
+            _saved.ShouldBeEmpty();
+            _recorded.ShouldNotBeNull();
+            _recorded.Details.ShouldBe("""{"fileName":"konta.csv","added":0,"skipped":1}""");
+        }
+
+        [Fact]
+        public async Task HandleAsync_ShouldLogTheImportWithTheAdminTheFileAndTheCounts()
+        {
+            ExistingUser("anowak");
+
+            await ImportAsync(Header + "jkowalski,Jan,Kowalski,teacher\nanowak,Anna,Nowak,student\n,,,\n");
+
+            _recorded.ShouldNotBeNull();
+            _recorded.Type.ShouldBe(AuditEventTypes.AccountsImported);
+            _recorded.At.ShouldBe(_timeProvider.GetUtcNow());
+            _recorded.ActorId.ShouldBe(_adminId);
+            _recorded.TargetType.ShouldBe(AuditTargetTypes.Import);
+            _recorded.TargetId.ShouldBeNull();
+            _recorded.TargetLabel.ShouldBe("konta.csv");
+            _recorded.Details.ShouldBe("""{"fileName":"konta.csv","added":1,"skipped":2}""");
+        }
+
+        [Theory]
+        [InlineData("konta.csv", "konta.csv")]
+        [InlineData("  konta zima.csv ", "konta zima.csv")]
+        [InlineData("C:\\Users\\admin\\konta.csv", "konta.csv")]
+        [InlineData("/home/admin/konta.csv", "konta.csv")]
+        [InlineData("", "import.csv")]
+        public void ImportFileName_ShouldKeepOnlyTheNameOfTheFile(string sent, string expected)
+        {
+            ImportUsersHandler.ImportFileName(sent).ShouldBe(expected);
+        }
+
+        [Fact]
+        public void ImportFileName_ShouldShortenALongNameToWhatTheLogKeeps()
+        {
+            ImportUsersHandler.ImportFileName(new string('a', 300) + ".csv").Length.ShouldBe(AuditEvent.TargetLabelMaxLength);
         }
 
         [Fact]
@@ -129,7 +173,7 @@ namespace QuestClass.Core.UnitTests.Features.Users.Import
             var bytes = Encoding.ASCII.GetBytes(Header + "mwisniewski,Marek,Wi?niewski,teacher\n");
             bytes[Array.IndexOf(bytes, (byte)'?')] = 0x9C;
 
-            var result = await CreateHandler().HandleAsync(new MemoryStream(bytes));
+            var result = await CreateHandler().HandleAsync(_adminId, "konta.csv", new MemoryStream(bytes));
 
             result.Error.Type.ShouldBe(ErrorType.Validation);
             result.Error.Code.ShouldBe("Users.ImportNotUtf8");
@@ -138,14 +182,15 @@ namespace QuestClass.Core.UnitTests.Features.Users.Import
         [Fact]
         public async Task HandleAsync_WhenHeaderIsWrong_ShouldFail()
         {
-            var result = await CreateHandler().HandleAsync(Utf8("jkowalski,Jan,Kowalski,teacher\n"));
+            var result = await CreateHandler().HandleAsync(_adminId, "konta.csv", Utf8("jkowalski,Jan,Kowalski,teacher\n"));
 
             result.Error.Code.ShouldBe("Users.InvalidImportHeader");
+            await _users.DidNotReceiveWithAnyArgs().SaveImportAsync(default!, default!, default);
         }
 
         private async Task<UserImportReport> ImportAsync(string csv)
         {
-            var result = await CreateHandler().HandleAsync(Utf8(csv));
+            var result = await CreateHandler().HandleAsync(_adminId, "konta.csv", Utf8(csv));
 
             result.IsSuccess.ShouldBeTrue();
             return result.Value;

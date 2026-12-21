@@ -1,4 +1,5 @@
 using System.Text;
+using QuestClass.Core.Common.AuditLog;
 using QuestClass.Core.Common.Results;
 using QuestClass.Core.Entities;
 using QuestClass.Core.Repositories;
@@ -31,7 +32,13 @@ namespace QuestClass.Core.Features.Users.Import
             _logger = logger;
         }
 
+        /// <param name="adminId">The administrator who imports the file; the event log names them.</param>
+        /// <param name="fileName">The name the file had on the administrator's computer, for the event log.</param>
+        /// <param name="file">The CSV content.</param>
+        /// <param name="cancellationToken">Cancels the import.</param>
         public async Task<Result<UserImportReport>> HandleAsync(
+            Guid adminId,
+            string fileName,
             Stream file,
             CancellationToken cancellationToken = default)
         {
@@ -117,10 +124,14 @@ namespace QuestClass.Core.Features.Users.Import
                     user.Role.ToApiName()));
             }
 
-            if (created.Count > 0)
-            {
-                await _userRepository.SaveImportAsync(newUsers, cancellationToken);
-            }
+            // A file that added nobody is still an import the administrator made, so it is logged too.
+            var auditEvent = AuditEvents.AccountsImported(
+                adminId,
+                ImportFileName(fileName),
+                created.Count,
+                skipped.Count,
+                now);
+            await _userRepository.SaveImportAsync(newUsers, auditEvent, cancellationToken);
 
             _logger.LogInformation(
                 "Accounts imported. Created: {Created} (of them restored: {Restored}), skipped: {Skipped}",
@@ -131,6 +142,23 @@ namespace QuestClass.Core.Features.Users.Import
             return Result<UserImportReport>.Success(new UserImportReport(
                 created,
                 skipped.OrderBy(row => row.Line).ToList()));
+        }
+
+        /// <summary>
+        /// The file name without any folder a browser may send with it, trimmed and shortened to what the log keeps.
+        /// </summary>
+        public static string ImportFileName(string fileName)
+        {
+            var name = fileName.Split('/', '\\')[^1].Trim();
+
+            if (name.Length == 0)
+            {
+                return "import.csv";
+            }
+
+            return name.Length <= AuditEvent.TargetLabelMaxLength
+                ? name
+                : name[..AuditEvent.TargetLabelMaxLength];
         }
 
         private static Candidate? Validate(UserCsvRow row, out SkippedImportRow? skip)
