@@ -112,6 +112,102 @@ reads the role from the database and answers `403 Groups.TeacherOnly`, so a form
 { "title": "Users.TeacherHasActiveGroups", "status": 409, "detail": "The teacher still has 2 active group(s). Archive them before taking the teacher role away." }
 ```
 
+### Event log
+
+What admins can look back at (NFR-02): every entry says what happened, when, who did it and to what. Entries are only
+added, never changed. An entry is saved in the same transaction as the change it records, so the log never shows a change
+that did not happen, nor misses one that did.
+
+| `type` | Written by | `actorLogin` | `target` | `details` |
+|---|---|---|---|---|
+| `login_failed` | `POST /auth/login` refused (`401` / `403`) | `null` | none | `{ login, reason }`, reason `invalid_credentials` / `account_not_imported` |
+| `accounts_imported` | the CSV import, also one that added nobody | admin | `import`, label = file name | `{ fileName, added, skipped }` |
+| `role_changed` | the teacher role endpoint, only when the role really changes | admin | `user` | `{ from, to }` |
+| `group_archived` | archiving a group, only the first time | teacher | `group`, label = group name | `{}` |
+| `system_message_changed` | publishing or removing the system message | admin | `system_message` | `{ action: "published", text, level, expiresAt }` or `{ action: "removed" }` |
+| `account_deleted`, `account_restored` | account deletion (SCRUM-85) | admin | `user` | `{}` |
+| `group_restored` | reserved: no endpoint restores a group yet | | | |
+
+`GET /api/core/admin/events?type=&actor=&from=&to=&page=1&pageSize=50` — admin only. Newest first. Every filter may be
+left out: `type` is one type or several separated by commas, `actor` a login in any letter case, `from` / `to` ISO 8601
+times of the range [from, to) (a time without an offset is UTC), `page` from 1, `pageSize` 1–200.
+
+```json
+{
+  "items": [
+    {
+      "id": "<uuid>",
+      "at": "2026-12-21T10:15:00+00:00",
+      "type": "role_changed",
+      "actorLogin": "admin",
+      "actorName": "Anna Administratorka",
+      "targetType": "user",
+      "targetId": "<uuid>",
+      "targetLabel": "Katarzyna Wójcik (kwojcik)",
+      "details": { "from": "student", "to": "teacher" }
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "pageSize": 50
+}
+```
+
+`actorName` is how the account is called now (also a deleted one); `targetLabel` is how the target was called at the time.
+A page past the end has no items and the same `total`. Errors: `400` with `errors.Type` / `Actor` / `From` / `To`
+(`To must be later than From.`) / `Page` / `PageSize`, `401`, `403` not an admin.
+
+`GET /api/core/admin/events/export.csv` — the same filters without pages, as the file `zdarzenia-<RRRR-MM-DD>.csv` in the
+format of the other exports: UTF-8 with BOM, `;`, CRLF, columns `Data; Rodzaj; Kto; Czego dotyczy; Szczegóły`, times in
+Europe/Warsaw, Polish names and a one-sentence summary of `details`. A cell that starts with `=`, `+`, `-` or `@` gets an
+apostrophe in front, so a spreadsheet does not run it as a formula (a group name is written by a teacher).
+
+### System message
+
+One message at a time, shown to every signed-in user until it expires (a planned break, a known problem).
+
+| Request | Who | Response |
+|---|---|---|
+| `GET /api/core/system-message` | any signed-in user | `200 SystemMessage`, or `204` when there is none or it has expired |
+| `PUT /api/core/admin/system-message` `{ text, level, expiresAt }` | admin | `200 SystemMessage`; replaces the current one |
+| `DELETE /api/core/admin/system-message` | admin | `204`, also when there is none |
+
+```json
+// SystemMessage
+{ "text": "Przerwa techniczna w sobotę 8:00–10:00.", "level": "warning", "expiresAt": "2026-12-27T10:00:00+00:00",
+  "updatedAt": "2026-12-21T10:15:00+00:00", "updatedBy": "Anna Administratorka" }
+```
+
+`text` is plain text, 1–300 characters after trimming; `level` is `info` or `warning`; `expiresAt` must be in the future
+and at most 30 days from now. Errors: `400` with `errors.Text` / `Level` / `ExpiresAt`, `401`, `403` not an admin (PUT,
+DELETE). Every publish and every removal of an existing message writes `system_message_changed` to the event log.
+
+### Admin Kokpit counts
+
+`GET /api/core/admin/stats` — admin only:
+
+```json
+{
+  "accounts": { "total": 42, "admins": 1, "teachers": 3, "students": 38, "deleted": 2, "neverLoggedIn": 5 },
+  "groups": { "active": 4, "archived": 1 },
+  "activeUsers": { "last7Days": 20, "last30Days": 31 }
+}
+```
+
+`total` and the roles count accounts that are not deleted; `deleted` counts the deleted ones; `neverLoggedIn` and
+`activeUsers` (last sign-in within 7 / 30 days, by `lastLoginAt`) count only accounts that are not deleted. Deleted groups
+are not counted.
+
+`GET /api/core/admin/groups?ids=<uuid>,<uuid>` — admin only, 1–50 ids (`400 errors.Ids` otherwise). The game reports its
+most active groups by id; this names them. Unknown, malformed and deleted ids are left out; the rest come in the order
+asked.
+
+```json
+[{ "id": "<uuid>", "name": "Algorytmy", "teacherName": "Jan Kowalski", "studentCount": 24, "archivedAt": null }]
+```
+
+`studentCount` leaves out deleted student accounts; `teacherName` names the teacher also after their account was deleted.
+
 ### Groups
 
 Teacher only (`403` for students and admins, `401` without a token). A teacher sees and changes only their own groups:
@@ -1083,7 +1179,7 @@ http://localhost:8080/api/game/schema/
 ## Current scope
 
 Core issues the tokens (login, refresh, logout, `/me`), imports accounts and lets the admin grant or take away the
-teacher role, keeps the teachers' groups (renaming and archiving them too), each group's course (details, banner, sections,
+teacher role, keeps the admin's event log, system message and Kokpit counts, keeps the teachers' groups (renaming and archiving them too), each group's course (details, banner, sections,
 activities with uploaded files, announcements, assignments with hand-ins and grades, quizzes graded by the server) and the students' nicknames and avatars, and lists a student's groups and a group's roster;
 Game verifies the same tokens.
 Both use the same `JWT_SECRET` (Core: `Jwt__Secret`), issuer `questclass-core`, audience `questclass` and
