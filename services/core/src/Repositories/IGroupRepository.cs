@@ -62,6 +62,12 @@ namespace QuestClass.Core.Repositories
             IReadOnlyCollection<Guid> groupIds,
             CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Every group the account leads (<see cref="AccountGroup.AsTeacher"/>) or is a member of, archived ones too,
+        /// deleted ones left out; active groups first, then in Polish alphabetical order.
+        /// </summary>
+        Task<IReadOnlyList<AccountGroup>> GetAccountGroupsAsync(Guid userId, CancellationToken cancellationToken = default);
+
         Task<IReadOnlyList<StudentGroup>> GetByStudentAsync(Guid studentId, CancellationToken cancellationToken = default);
 
         /// <summary>
@@ -102,6 +108,8 @@ namespace QuestClass.Core.Repositories
     public sealed record StudentGroup(Group Group, User Teacher, DateTimeOffset JoinedAt);
 
     public sealed record GroupCounts(int Active, int Archived);
+
+    public sealed record AccountGroup(Group Group, bool AsTeacher);
 
     public sealed record AdminGroup(Group Group, string TeacherName, int StudentCount);
 

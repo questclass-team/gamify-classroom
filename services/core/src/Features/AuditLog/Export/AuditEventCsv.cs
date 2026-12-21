@@ -93,6 +93,7 @@ namespace QuestClass.Core.Features.AuditLog.Export
             {
                 AuditEvents.LoginFailureReasons.InvalidCredentials => "błędny login lub hasło",
                 AuditEvents.LoginFailureReasons.AccountNotImported => "konta nie ma w systemie",
+                AuditEvents.LoginFailureReasons.AccountDeleted => "konto zostało usunięte",
                 _ => reason
             };
         }

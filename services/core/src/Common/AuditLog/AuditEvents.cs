@@ -16,8 +16,11 @@ namespace QuestClass.Core.Common.AuditLog
             /// <summary>The directory rejected the login and password.</summary>
             public const string InvalidCredentials = "invalid_credentials";
 
-            /// <summary>The password was right, but the account was never imported (or it was deleted).</summary>
+            /// <summary>The password was right, but the account was never imported.</summary>
             public const string AccountNotImported = "account_not_imported";
+
+            /// <summary>The password was right, but an administrator deleted the account.</summary>
+            public const string AccountDeleted = "account_deleted";
         }
 
         /// <summary>The values of <c>details.action</c> of <see cref="AuditEventTypes.SystemMessageChanged"/>.</summary>
@@ -58,6 +61,16 @@ namespace QuestClass.Core.Common.AuditLog
                 actorId,
                 UserTarget(user),
                 new { from = from.ToApiName(), to = to.ToApiName() });
+        }
+
+        public static AuditEvent AccountDeleted(Guid actorId, User user, DateTimeOffset at)
+        {
+            return Create(at, AuditEventTypes.AccountDeleted, actorId, UserTarget(user), new { });
+        }
+
+        public static AuditEvent AccountRestored(Guid actorId, User user, DateTimeOffset at)
+        {
+            return Create(at, AuditEventTypes.AccountRestored, actorId, UserTarget(user), new { });
         }
 
         public static AuditEvent GroupArchived(Guid actorId, Group group, DateTimeOffset at)

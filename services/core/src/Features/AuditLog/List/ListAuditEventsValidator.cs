@@ -1,4 +1,5 @@
 using FluentValidation;
+using QuestClass.Core.Common.Api;
 using QuestClass.Core.Features.AuditLog.Shared;
 
 namespace QuestClass.Core.Features.AuditLog.List
@@ -10,11 +11,11 @@ namespace QuestClass.Core.Features.AuditLog.List
             Include(new AuditEventFilterValidator());
 
             RuleFor(request => request.Page)
-                .Must(page => ListAuditEventsRequest.TryParseNumber(page, 1, 1, int.MaxValue, out _))
+                .Must(page => QueryValues.TryParseNumber(page, 1, 1, int.MaxValue, out _))
                 .WithMessage("Page must be a whole number from 1.");
 
             RuleFor(request => request.PageSize)
-                .Must(pageSize => ListAuditEventsRequest.TryParseNumber(
+                .Must(pageSize => QueryValues.TryParseNumber(
                     pageSize,
                     ListAuditEventsRequest.DefaultPageSize,
                     1,

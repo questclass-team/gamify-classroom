@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace QuestClass.Core.Common.Persistence
 {
     /// <summary>Collations for <c>EF.Functions.Collate</c> in queries and for SQL of computed columns.</summary>
@@ -15,5 +17,12 @@ namespace QuestClass.Core.Common.Persistence
         /// every script, not only ASCII as under the database default.
         /// </summary>
         public const string Unicode = "und-x-icu";
+
+        /// <summary>
+        /// The same Polish order for lists put together in memory (ICU is in the core image, so it matches
+        /// <see cref="Polish"/>).
+        /// </summary>
+        public static readonly StringComparer PolishComparer =
+            StringComparer.Create(CultureInfo.GetCultureInfo("pl-PL"), ignoreCase: false);
     }
 }

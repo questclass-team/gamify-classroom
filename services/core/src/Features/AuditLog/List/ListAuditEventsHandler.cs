@@ -22,8 +22,8 @@ namespace QuestClass.Core.Features.AuditLog.List
         {
             var filter = AuditEventFilterRules.ToFilter(request);
 
-            if (!ListAuditEventsRequest.TryParseNumber(request.Page, 1, 1, int.MaxValue, out var page)
-                || !ListAuditEventsRequest.TryParseNumber(
+            if (!QueryValues.TryParseNumber(request.Page, 1, 1, int.MaxValue, out var page)
+                || !QueryValues.TryParseNumber(
                     request.PageSize,
                     ListAuditEventsRequest.DefaultPageSize,
                     1,

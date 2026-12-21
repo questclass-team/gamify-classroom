@@ -1,4 +1,3 @@
-using System.Globalization;
 using QuestClass.Core.Features.AuditLog.Shared;
 
 namespace QuestClass.Core.Features.AuditLog.List
@@ -30,18 +29,5 @@ namespace QuestClass.Core.Features.AuditLog.List
         /// <summary>Entries on a page, 1 to 200 (default 50).</summary>
         public string? PageSize { get; init; }
 
-        /// <summary>A whole number from <paramref name="min"/> to <paramref name="max"/>; no value gives the default.</summary>
-        public static bool TryParseNumber(string? value, int defaultValue, int min, int max, out int number)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                number = defaultValue;
-                return true;
-            }
-
-            return int.TryParse(value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out number)
-                && number >= min
-                && number <= max;
-        }
     }
 }

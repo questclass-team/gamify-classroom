@@ -68,10 +68,16 @@ namespace QuestClass.Core.Features.Auth.Login
 
             if (user is null)
             {
-                if (!await CanBootstrapAdminAsync(login, cancellationToken))
+                var wasDeleted = await _userRepository.ExistsIncludingDeletedAsync(login, cancellationToken);
+
+                if (wasDeleted || !_bootstrapOptions.IsBootstrapAdmin(login))
                 {
-                    _logger.LogInformation("Login rejected. Login: {Login}, reason: account not imported", login);
-                    await RecordFailureAsync(login, AuditEvents.LoginFailureReasons.AccountNotImported, cancellationToken);
+                    // A deleted account gets the same answer as one never imported; only the event log tells them apart.
+                    var reason = wasDeleted
+                        ? AuditEvents.LoginFailureReasons.AccountDeleted
+                        : AuditEvents.LoginFailureReasons.AccountNotImported;
+                    _logger.LogInformation("Login rejected. Login: {Login}, reason: {Reason}", login, reason);
+                    await RecordFailureAsync(login, reason, cancellationToken);
 
                     return Result<AuthSession>.Failure(AuthErrors.AccountNotImported());
                 }
@@ -117,12 +123,6 @@ namespace QuestClass.Core.Features.Auth.Login
             return _auditEventRepository.AddAsync(
                 AuditEvents.LoginFailed(login, reason, _timeProvider.GetUtcNow()),
                 cancellationToken);
-        }
-
-        private async Task<bool> CanBootstrapAdminAsync(string login, CancellationToken cancellationToken)
-        {
-            return _bootstrapOptions.IsBootstrapAdmin(login)
-                && !await _userRepository.ExistsIncludingDeletedAsync(login, cancellationToken);
         }
 
         private static User CreateBootstrapAdmin(string login, LdapUser directoryUser, DateTimeOffset now)
