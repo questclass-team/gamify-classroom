@@ -1,3 +1,5 @@
+using QuestClass.Core.Common.AuditLog;
+using QuestClass.Core.Common.Persistence;
 using QuestClass.Core.Common.Results;
 using QuestClass.Core.Features.Groups.Shared;
 using QuestClass.Core.Repositories;
@@ -40,13 +42,25 @@ namespace QuestClass.Core.Features.Groups.Archive
             if (group.ArchivedAt is null)
             {
                 // PostgreSQL keeps microseconds: the response shows exactly the time that later reads return.
-                var now = _timeProvider.GetUtcNow();
-                var archivedAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
+                var archivedAt = _timeProvider.GetUtcNow().ToDatabasePrecision();
+                var auditEvent = AuditEvents.GroupArchived(teacherId, group, archivedAt);
 
-                await _groupRepository.ArchiveAsync(group.Id, archivedAt, cancellationToken);
-                group.ArchivedAt = archivedAt;
+                if (await _groupRepository.ArchiveAsync(group.Id, archivedAt, auditEvent, cancellationToken))
+                {
+                    group.ArchivedAt = archivedAt;
 
-                _logger.LogInformation("Group archived. GroupId: {GroupId}, TeacherId: {TeacherId}", group.Id, teacherId);
+                    _logger.LogInformation("Group archived. GroupId: {GroupId}, TeacherId: {TeacherId}", group.Id, teacherId);
+                }
+                else
+                {
+                    // A concurrent request archived it a moment earlier: show the time it kept.
+                    group = await _groupRepository.GetOwnedAsync(groupId, teacherId, cancellationToken);
+
+                    if (group is null)
+                    {
+                        return Result<GroupDetailResponse>.Failure(GroupErrors.NotFound());
+                    }
+                }
             }
 
             var students = await _groupRepository.GetStudentsAsync(group.Id, cancellationToken);

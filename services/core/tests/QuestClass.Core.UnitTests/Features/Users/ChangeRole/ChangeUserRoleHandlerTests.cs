@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using QuestClass.Core.Common.Results;
 using QuestClass.Core.Entities;
@@ -13,11 +14,16 @@ namespace QuestClass.Core.UnitTests.Features.Users.ChangeRole
         private readonly IUserRepository _users = Substitute.For<IUserRepository>();
         private readonly IGroupRepository _groups = Substitute.For<IGroupRepository>();
         private readonly ChangeUserRoleHandler _handler;
+        private readonly FakeTimeProvider _timeProvider = new(new DateTimeOffset(2026, 12, 21, 10, 0, 0, TimeSpan.Zero));
         private readonly Guid _adminId = Guid.CreateVersion7();
 
         public ChangeUserRoleHandlerTests()
         {
-            _handler = new ChangeUserRoleHandler(_users, _groups, NullLogger<ChangeUserRoleHandler>.Instance);
+            _handler = new ChangeUserRoleHandler(
+                _users,
+                _groups,
+                _timeProvider,
+                NullLogger<ChangeUserRoleHandler>.Instance);
         }
 
         [Fact]
@@ -28,7 +34,34 @@ namespace QuestClass.Core.UnitTests.Features.Users.ChangeRole
             var result = await ChangeAsync("kwojcik", "teacher");
 
             result.Value.ShouldBe(new UserAccountResponse(student.Id, "kwojcik", "Imported Name", "teacher"));
-            await _users.Received(1).SetRoleAsync(student.Id, Role.Teacher, Arg.Any<CancellationToken>());
+            await _users.Received(1).SetRoleAsync(
+                student.Id,
+                Role.Teacher,
+                Arg.Any<AuditEvent>(),
+                Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
+        public async Task HandleAsync_WhenTheRoleChanges_ShouldRecordWhoChangedWhatAndWhen()
+        {
+            var student = AddAccount("kwojcik", Role.Student);
+            AuditEvent? recorded = null;
+            await _users.SetRoleAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<Role>(),
+                Arg.Do<AuditEvent>(auditEvent => recorded = auditEvent),
+                Arg.Any<CancellationToken>());
+
+            await ChangeAsync("kwojcik", "teacher");
+
+            recorded.ShouldNotBeNull();
+            recorded.Type.ShouldBe(AuditEventTypes.RoleChanged);
+            recorded.At.ShouldBe(_timeProvider.GetUtcNow());
+            recorded.ActorId.ShouldBe(_adminId);
+            recorded.TargetType.ShouldBe(AuditTargetTypes.User);
+            recorded.TargetId.ShouldBe(student.Id.ToString());
+            recorded.TargetLabel.ShouldBe("Imported Name (kwojcik)");
+            recorded.Details.ShouldBe("""{"from":"student","to":"teacher"}""");
         }
 
         [Fact]
@@ -39,7 +72,11 @@ namespace QuestClass.Core.UnitTests.Features.Users.ChangeRole
             var result = await ChangeAsync("jkowalski", "Student");
 
             result.Value.Role.ShouldBe("student");
-            await _users.Received(1).SetRoleAsync(teacher.Id, Role.Student, Arg.Any<CancellationToken>());
+            await _users.Received(1).SetRoleAsync(
+                teacher.Id,
+                Role.Student,
+                Arg.Any<AuditEvent>(),
+                Arg.Any<CancellationToken>());
         }
 
         [Fact]
@@ -54,7 +91,7 @@ namespace QuestClass.Core.UnitTests.Features.Users.ChangeRole
             result.Error.Type.ShouldBe(ErrorType.Conflict);
             result.Error.Message.ShouldBe(
                 "The teacher still has 2 active group(s). Archive them before taking the teacher role away.");
-            await _users.DidNotReceiveWithAnyArgs().SetRoleAsync(default, default);
+            await _users.DidNotReceiveWithAnyArgs().SetRoleAsync(default, default, default!);
         }
 
         [Fact]
@@ -67,7 +104,7 @@ namespace QuestClass.Core.UnitTests.Features.Users.ChangeRole
 
             result.Error.Code.ShouldBe("Users.StudentInActiveGroups");
             result.Error.Message.ShouldStartWith("The student is still a member of 1 active group(s).");
-            await _users.DidNotReceiveWithAnyArgs().SetRoleAsync(default, default);
+            await _users.DidNotReceiveWithAnyArgs().SetRoleAsync(default, default, default!);
         }
 
         [Theory]
@@ -80,7 +117,7 @@ namespace QuestClass.Core.UnitTests.Features.Users.ChangeRole
             var result = await ChangeAsync("admin", role);
 
             result.Error.Code.ShouldBe("Users.AdminRoleLocked");
-            await _users.DidNotReceiveWithAnyArgs().SetRoleAsync(default, default);
+            await _users.DidNotReceiveWithAnyArgs().SetRoleAsync(default, default, default!);
         }
 
         [Fact]
@@ -92,7 +129,7 @@ namespace QuestClass.Core.UnitTests.Features.Users.ChangeRole
             var result = await ChangeAsync("jkowalski", "teacher");
 
             result.Value.Role.ShouldBe("teacher");
-            await _users.DidNotReceiveWithAnyArgs().SetRoleAsync(default, default);
+            await _users.DidNotReceiveWithAnyArgs().SetRoleAsync(default, default, default!);
         }
 
         [Fact]

@@ -52,6 +52,8 @@ namespace QuestClass.Core.Common.Persistence
             services.AddScoped<ICourseRepository, CourseRepository>();
             services.AddScoped<IAssignmentRepository, AssignmentRepository>();
             services.AddScoped<IQuizRepository, QuizRepository>();
+            services.AddScoped<IAuditEventRepository, AuditEventRepository>();
+            services.AddScoped<ISystemMessageRepository, SystemMessageRepository>();
 
             // Readiness (/health/ready) fails while the database is unreachable.
             services

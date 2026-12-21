@@ -41,6 +41,10 @@ namespace QuestClass.Core.Common.Persistence
 
         public DbSet<QuizReward> QuizRewards => Set<QuizReward>();
 
+        public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+
+        public DbSet<SystemMessage> SystemMessages => Set<SystemMessage>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.HasDefaultSchema(Schema);

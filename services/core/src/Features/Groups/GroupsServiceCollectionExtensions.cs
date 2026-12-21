@@ -1,4 +1,5 @@
 using QuestClass.Core.Features.Groups.AddStudent;
+using QuestClass.Core.Features.Groups.AdminLookup;
 using QuestClass.Core.Features.Groups.Archive;
 using QuestClass.Core.Features.Groups.Create;
 using QuestClass.Core.Features.Groups.GetById;
@@ -19,6 +20,7 @@ namespace QuestClass.Core.Features.Groups
         public static IServiceCollection AddGroupsFeature(this IServiceCollection services)
         {
             services.AddScoped<CreateGroupHandler>();
+            services.AddScoped<LookupAdminGroupsHandler>();
             services.AddScoped<ListGroupsHandler>();
             services.AddScoped<GetGroupHandler>();
             services.AddScoped<RenameGroupHandler>();

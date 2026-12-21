@@ -111,6 +111,68 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QuestClass.Core.Entities.AuditEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("Details")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("details");
+
+                    b.Property<string>("TargetId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("target_id");
+
+                    b.Property<string>("TargetLabel")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("target_label");
+
+                    b.Property<string>("TargetType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("target_type");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_audit_events");
+
+                    b.HasIndex("ActorId", "At")
+                        .HasDatabaseName("ix_audit_events_actor_id_at");
+
+                    b.HasIndex("At", "Id")
+                        .HasDatabaseName("ix_audit_events_at_id");
+
+                    b.HasIndex("Type", "At")
+                        .HasDatabaseName("ix_audit_events_type_at");
+
+                    b.ToTable("audit_events", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_audit_events_actor", "(actor_id IS NULL) = (type = 'login_failed')");
+
+                            t.HasCheckConstraint("ck_audit_events_details_object", "jsonb_typeof(details) = 'object'");
+
+                            t.HasCheckConstraint("ck_audit_events_type", "type IN ('login_failed', 'accounts_imported', 'role_changed', 'group_archived', 'group_restored', 'account_deleted', 'account_restored', 'system_message_changed')");
+                        });
+                });
+
             modelBuilder.Entity("QuestClass.Core.Entities.Course", b =>
                 {
                     b.Property<Guid>("GroupId")
@@ -755,6 +817,52 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                     b.ToTable("assignment_submission_files", "core");
                 });
 
+            modelBuilder.Entity("QuestClass.Core.Entities.SystemMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("level");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_system_messages");
+
+                    b.HasIndex("UpdatedById")
+                        .HasDatabaseName("ix_system_messages_updated_by_id");
+
+                    b.ToTable("system_messages", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_system_messages_level", "level IN ('info', 'warning')");
+
+                            t.HasCheckConstraint("ck_system_messages_single_row", "id = 1");
+
+                            t.HasCheckConstraint("ck_system_messages_text_not_blank", "btrim(text) <> ''");
+                        });
+                });
+
             modelBuilder.Entity("QuestClass.Core.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -865,6 +973,15 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_assignment_submissions_users_student_id");
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.AuditEvent", b =>
+                {
+                    b.HasOne("QuestClass.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_audit_events_users_actor_id");
                 });
 
             modelBuilder.Entity("QuestClass.Core.Entities.Course", b =>
@@ -1103,6 +1220,16 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_assignment_submission_files_assignment_submissions_activity");
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.SystemMessage", b =>
+                {
+                    b.HasOne("QuestClass.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_system_messages_users_updated_by_id");
                 });
 
             modelBuilder.Entity("QuestClass.Core.Entities.AssignmentSubmission", b =>

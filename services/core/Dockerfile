@@ -29,9 +29,10 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS final
 
 # The Alpine .NET images run without ICU (globalization invariant mode), where string.Normalize silently does
 # nothing: nicknames would not be composed to NFC, unlike in the tests. ICU makes the container behave like them.
+# tzdata: CSV exports show times in Europe/Warsaw (Common/Time/PolishTime), and Alpine has no time zone data.
 # Not pinned: Alpine drops old package versions, so pins break the build.
 # hadolint ignore=DL3018
-RUN apk add --no-cache icu-libs
+RUN apk add --no-cache icu-libs tzdata
 ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false
 
 WORKDIR /app

@@ -4,11 +4,14 @@ using QuestClass.Core.Common.Game;
 using QuestClass.Core.Common.Persistence;
 using QuestClass.Core.Common.Storage;
 using QuestClass.Core.Features.Assignments;
+using QuestClass.Core.Features.AuditLog;
 using QuestClass.Core.Features.Auth;
 using QuestClass.Core.Features.Courses;
 using QuestClass.Core.Features.Groups;
 using QuestClass.Core.Features.Quizzes;
+using QuestClass.Core.Features.Stats;
 using QuestClass.Core.Features.Students;
+using QuestClass.Core.Features.SystemMessages;
 using QuestClass.Core.Features.Users;
 using Serilog;
 
@@ -43,7 +46,10 @@ builder.Services
     .AddStudentsFeature()
     .AddCoursesFeature()
     .AddAssignmentsFeature()
-    .AddQuizzesFeature();
+    .AddQuizzesFeature()
+    .AddAuditLogFeature()
+    .AddSystemMessagesFeature()
+    .AddStatsFeature();
 
 var app = builder.Build();
 

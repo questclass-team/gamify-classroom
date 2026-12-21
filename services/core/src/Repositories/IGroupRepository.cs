@@ -36,16 +36,32 @@ namespace QuestClass.Core.Repositories
         Task<bool> TryRenameAsync(Guid groupId, string name, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Archives the group unless it already is: the first archive time is kept, also when two requests archive it
-        /// at once. Only the archive column is written.
+        /// Archives the group unless it already is and records <paramref name="auditEvent"/>, in one transaction: the
+        /// first archive time is kept, also when two requests archive it at once. Only the archive column is written.
+        /// True when this call archived it; false, with nothing recorded, when it already was archived.
         /// </summary>
-        Task ArchiveAsync(Guid groupId, DateTimeOffset archivedAt, CancellationToken cancellationToken = default);
+        Task<bool> ArchiveAsync(
+            Guid groupId,
+            DateTimeOffset archivedAt,
+            AuditEvent auditEvent,
+            CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Groups the student is a member of, with their teacher and when the student joined, by name in Polish
         /// alphabetical order like <see cref="GetByTeacherAsync"/>. Deleted groups are left out; archived groups stay, and
         /// so does a group whose teacher account was deleted, because the group itself still exists.
         /// </summary>
+        /// <summary>How many groups are active and how many archived (deleted groups are not counted).</summary>
+        Task<GroupCounts> CountGroupsAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// The groups with these ids for the administrator, any teacher's, with the teacher's name (also of a deleted
+        /// account) and the number of students whose accounts are not deleted. Unknown and deleted groups are left out.
+        /// </summary>
+        Task<IReadOnlyList<AdminGroup>> GetForAdminAsync(
+            IReadOnlyCollection<Guid> groupIds,
+            CancellationToken cancellationToken = default);
+
         Task<IReadOnlyList<StudentGroup>> GetByStudentAsync(Guid studentId, CancellationToken cancellationToken = default);
 
         /// <summary>
@@ -84,6 +100,10 @@ namespace QuestClass.Core.Repositories
     public sealed record GroupStudent(User Student, DateTimeOffset AddedAt);
 
     public sealed record StudentGroup(Group Group, User Teacher, DateTimeOffset JoinedAt);
+
+    public sealed record GroupCounts(int Active, int Archived);
+
+    public sealed record AdminGroup(Group Group, string TeacherName, int StudentCount);
 
     public sealed record RosterEntry(Guid StudentId, string? Nickname, string? Avatar);
 }
