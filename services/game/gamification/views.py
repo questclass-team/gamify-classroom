@@ -13,7 +13,6 @@ from rest_framework.exceptions import (
     NotFound,
     ValidationError,
 )
-from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.renderers import JSONRenderer
@@ -31,6 +30,7 @@ from common.core_client import (
 from common.permissions import IsStudent, IsTeacher, IsTeacherOrStudent
 
 from .exports import (
+    CSVDownloadNegotiation,
     build_grading_csv,
     build_history_csv,
     build_students_csv,
@@ -48,6 +48,7 @@ from .serializers import (
     BonusSerializer,
     CreateBadgeSerializer,
     CreateBonusSerializer,
+    CurrencyIconRequestSerializer,
     CurrencyIconResponseSerializer,
     GroupActivitySerializer,
     GroupGameConfigSerializer,
@@ -226,6 +227,7 @@ class GroupGameConfigView(APIView):
         serializer = UpdateGameConfigSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         configuration = update_group_game_config(
+            actor_login=request.auth.get("login"),
             group_id=group_id,
             **serializer.validated_data,
         )
@@ -238,6 +240,7 @@ class CurrencyIconView(APIView):
 
     @extend_schema(
         responses=CurrencyIconResponseSerializer,
+        request=CurrencyIconRequestSerializer,
         summary="Upload a group's currency icon",
     )
     def put(self, request: Request, group_id: UUID) -> Response:
@@ -247,6 +250,7 @@ class CurrencyIconView(APIView):
             raise ValidationError({"file": "An icon file is required."})
         try:
             icon_url = upload_currency_icon(
+                actor_login=request.auth.get("login"),
                 group_id=group_id,
                 uploaded_file=uploaded_file,
             )
@@ -263,7 +267,7 @@ class CurrencyIconView(APIView):
     )
     def delete(self, request: Request, group_id: UUID) -> Response:
         ensure_group_access(request, group_id)
-        delete_currency_icon(group_id=group_id)
+        delete_currency_icon(group_id=group_id, actor_login=request.auth.get("login"))
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -337,6 +341,7 @@ class StudentRewardsView(APIView):
 
         try:
             reward = award_points(
+                actor_login=request.auth.get("login"),
                 group_id=group_id,
                 student_id=student_id,
                 points=serializer.validated_data["points"],
@@ -376,6 +381,7 @@ class RevokeRewardView(APIView):
         serializer.is_valid(raise_exception=True)
         try:
             reward = revoke_reward(
+                actor_login=request.auth.get("login"),
                 group_id=group_id,
                 student_id=student_id,
                 reward_id=reward_id,
@@ -476,6 +482,7 @@ class BadgeListCreateView(APIView):
         serializer.is_valid(raise_exception=True)
 
         badge = create_badge(
+            actor_login=request.auth.get("login"),
             group_id=group_id,
             **serializer.validated_data,
         )
@@ -502,7 +509,10 @@ class BadgeDetailView(APIView):
 
         try:
             badge = update_badge(
-                group_id=group_id, badge_id=badge_id, **serializer.validated_data
+                actor_login=request.auth.get("login"),
+                group_id=group_id,
+                badge_id=badge_id,
+                **serializer.validated_data,
             )
         except BadgeNotFoundError as exc:
             raise NotFound("Badge not found.") from exc
@@ -544,6 +554,7 @@ class StudentBadgeAwardView(APIView):
 
         try:
             award = award_badge(
+                actor_login=request.auth.get("login"),
                 group_id=group_id,
                 badge_id=serializer.validated_data["badgeId"],
                 student_id=student_id,
@@ -572,7 +583,12 @@ class StudentBadgeAwardDetailView(APIView):
     ) -> Response:
         ensure_student_in_group(request, group_id, student_id)
         try:
-            revoke_badge(group_id=group_id, student_id=student_id, award_id=award_id)
+            revoke_badge(
+                group_id=group_id,
+                student_id=student_id,
+                award_id=award_id,
+                actor_login=request.auth.get("login"),
+            )
         except BadgeAwardNotFoundError as exc:
             raise NotFound("Badge award not found.") from exc
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -671,7 +687,11 @@ class ActivityListCreateView(APIView):
         serializer.is_valid(raise_exception=True)
 
         try:
-            activity = create_activity(group_id=group_id, **serializer.validated_data)
+            activity = create_activity(
+                group_id=group_id,
+                actor_login=request.auth.get("login"),
+                **serializer.validated_data,
+            )
         except ActivityNameExistsError as exc:
             raise ValidationError(
                 {"name": "This activity name is already in use."}
@@ -700,7 +720,10 @@ class ActivityDetailView(APIView):
         serializer.is_valid(raise_exception=True)
         try:
             activity = update_activity(
-                group_id=group_id, activity_id=activity_id, **serializer.validated_data
+                actor_login=request.auth.get("login"),
+                group_id=group_id,
+                activity_id=activity_id,
+                **serializer.validated_data,
             )
         except ActivityNotFoundError as exc:
             raise NotFound("Activity not found.") from exc
@@ -714,7 +737,11 @@ class ActivityDetailView(APIView):
     def delete(self, request: Request, group_id: UUID, activity_id: int) -> Response:
         ensure_group_access(request, group_id)
         try:
-            delete_activity(group_id=group_id, activity_id=activity_id)
+            delete_activity(
+                group_id=group_id,
+                activity_id=activity_id,
+                actor_login=request.auth.get("login"),
+            )
         except ActivityNotFoundError as exc:
             raise NotFound("Activity not found.") from exc
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -740,6 +767,7 @@ class ActivityAwardView(APIView):
 
         try:
             rewards = award_activity(
+                actor_login=request.auth.get("login"),
                 group_id=group_id,
                 activity_id=activity_id,
                 student_ids=student_ids,
@@ -797,6 +825,7 @@ class BonusListCreateView(APIView):
         serializer.is_valid(raise_exception=True)
 
         bonus = create_bonus(
+            actor_login=request.auth.get("login"),
             group_id=group_id,
             **serializer.validated_data,
         )
@@ -823,6 +852,7 @@ class BonusDetailView(APIView):
 
         try:
             bonus = update_bonus(
+                actor_login=request.auth.get("login"),
                 group_id=group_id,
                 bonus_id=bonus_id,
                 **serializer.validated_data,
@@ -838,7 +868,11 @@ class BonusDetailView(APIView):
     def delete(self, request: Request, group_id: UUID, bonus_id: int) -> Response:
         ensure_group_access(request, group_id)
         try:
-            archive_bonus(group_id=group_id, bonus_id=bonus_id)
+            archive_bonus(
+                group_id=group_id,
+                bonus_id=bonus_id,
+                actor_login=request.auth.get("login"),
+            )
         except BonusNotFoundError as exc:
             raise NotFound("Bonus not found.") from exc
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -864,6 +898,7 @@ class BonusPurchaseView(APIView):
         student = calling_student_in_group(request, group_id)
         try:
             purchase = purchase_bonus(
+                actor_login=request.auth.get("login"),
                 group_id=group_id,
                 student_id=UUID(student.student_id),
                 bonus_id=bonus_id,
@@ -936,17 +971,11 @@ class PurchaseRedeemView(APIView):
                 group_id=group_id,
                 purchase_id=purchase_id,
                 redeemed_by=str(request.auth["sub"]),
+                actor_login=request.auth.get("login"),
             )
         except PurchaseNotFoundError as exc:
             raise NotFound("Purchase not found.") from exc
         return Response(GroupPurchaseSerializer(purchase).data)
-
-
-class CSVDownloadNegotiation(DefaultContentNegotiation):
-    def select_renderer(self, request, renderers, format_suffix=None):
-        # The view returns an HttpResponse for CSV; DRF renders errors as JSON.
-        renderer = renderers[0]
-        return renderer, renderer.media_type
 
 
 def csv_download(request: Request, content: bytes, filename: str) -> HttpResponse:

@@ -5,6 +5,7 @@ from django.urls import reverse
 from gamification.models import (
     MAX_ACTIVITIES,
     POINTS_MAX,
+    GameEvent,
     GroupActivity,
     GroupGameConfiguration,
     PointReward,
@@ -315,3 +316,4 @@ def test_batch_rolls_back_earlier_awards_if_a_balance_would_overflow(
     assert balance.student_id == ANNA_ID
     assert balance.balance == POINTS_MAX - 5
     assert not PointReward.objects.exists()
+    assert not GameEvent.objects.filter(type=GameEvent.Kind.REWARD_GRANTED).exists()

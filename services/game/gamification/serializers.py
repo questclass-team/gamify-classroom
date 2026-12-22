@@ -120,6 +120,10 @@ class UpdateGameConfigSerializer(serializers.Serializer):
         return ranks
 
 
+class CurrencyIconRequestSerializer(serializers.Serializer):
+    file = serializers.FileField()
+
+
 class CurrencyIconResponseSerializer(serializers.Serializer):
     currencyIconUrl = serializers.CharField()
 

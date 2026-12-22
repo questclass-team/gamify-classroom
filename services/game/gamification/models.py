@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
@@ -21,6 +23,31 @@ STORY_NAME_MAX_LENGTH = 60
 STORY_DESCRIPTION_MAX_LENGTH = 2000
 ACTIVITY_NAME_MAX_LENGTH = 60
 MAX_ACTIVITIES = 20
+
+
+class GameEvent(models.Model):
+    class Kind(models.TextChoices):
+        REWARD_GRANTED = "reward_granted", "Przyznanie punktów"
+        REWARD_REVOKED = "reward_revoked", "Cofnięcie punktów"
+        BADGE_AWARDED = "badge_awarded", "Przyznanie odznaki"
+        BADGE_REVOKED = "badge_revoked", "Cofnięcie odznaki"
+        BONUS_PURCHASED = "bonus_purchased", "Zakup bonusu"
+        BONUS_REDEEMED = "bonus_redeemed", "Realizacja bonusu"
+        CONFIG_CHANGED = "game_config_changed", "Zmiana konfiguracji"
+
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    at = models.DateTimeField(auto_now_add=True)
+    type = models.CharField(max_length=32, choices=Kind)
+    actor_login = models.CharField(max_length=64, null=True)
+    group_id = models.CharField(max_length=100)
+    details = models.JSONField(default=dict)
+
+    class Meta:
+        ordering = ("-at", "-id")
+        indexes = [  # noqa: RUF012
+            models.Index(fields=["-at", "-id"], name="game_event_time_idx"),
+            models.Index(fields=["type", "-at"], name="game_event_type_idx"),
+        ]
 
 
 class GroupGameConfiguration(models.Model):
