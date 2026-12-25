@@ -669,6 +669,47 @@ minute under the same key, so they cannot count twice. They go through the
 }
 ```
 
+### Course gradebook
+
+Computed on every read from the grades of assignments and the counted attempts of quizzes; nothing is stored for it. Works
+for an archived group too.
+
+| Request | Who | Response |
+|---|---|---|
+| `GET /api/core/groups/{groupId}/course/grades` | the group's teacher | `200 Gradebook` |
+| `GET /api/core/groups/{groupId}/course/grades/me` | a student of the group | `200 MyGrades`, only their own |
+| `GET /api/core/groups/{groupId}/course/grades/export.csv` | the group's teacher | `200 text/csv` |
+
+Errors: `401`; `403` for an admin and for the other role's endpoint; `404` for a group the caller neither leads nor attends.
+
+```json
+// Gradebook; MyGrades is { groupId, sections, entries } with the same sections and entries
+{
+  "groupId": "<uuid>", "groupName": "Algorytmy",
+  "sections": [{ "sectionId": "<uuid>", "title": "Tydzień 1", "items": [
+    { "activityId": "<uuid>", "kind": "assignment", "title": "Raport", "maxPoints": 10,
+      "dueAt": "2026-12-18T22:59:00+00:00", "hidden": false }] }],
+  "students": [{ "studentId": "<uuid>", "displayName": "Katarzyna Wójcik", "login": "kwojcik", "entries": [
+    { "activityId": "<uuid>", "status": "graded", "points": 7, "missing": false, "late": false,
+      "submittedAt": "2026-12-17T10:00:00+00:00", "gradedAt": "2026-12-19T09:00:00+00:00",
+      "gradedBy": "Jan Kowalski", "feedback": "Dobrze.", "attemptId": null }] }]
+}
+```
+
+- Items are assignments and quizzes with `maxPoints` above 0, in course order; sections without any are left out. A student
+  never gets a hidden activity; the teacher gets it with `hidden: true`, and it counts in no total.
+- `entries` has one entry per item, in the same order. Students are sorted by name, those who left the group are left out.
+- `status` is `none`, `submitted`, `late` or `graded`. `late` is also true for a late hand-in that is graded already.
+  `missing`: nothing handed in or graded and `dueAt` has passed (never for a hidden activity).
+- A quiz is `graded` once an attempt is submitted: `points`, `submittedAt`, `gradedAt` and `attemptId` are those of the
+  attempt that counts (the best, the earliest among equals, or the last); `gradedBy` is null.
+- Totals and percentages are left to the client.
+
+The file `<group>-oceny-<YYYY-MM-DD>.csv` (the group's name in ASCII) has the format of the other exports: UTF-8 with BOM,
+`;`, CRLF, decimal commas, formulas defused. Columns: `Student; Login`, every visible activity `<title> (max n)`, after each
+section `Suma: <section> (max n)`, then `Razem (max n)` and `Procent` (one decimal). A cell holds the points, `do oceny`
+(handed in, not graded), `brak` (missing) or nothing.
+
 ## Game service
 
 ### `GET /api/game/auth/me/`
@@ -1230,7 +1271,7 @@ http://localhost:8080/api/game/schema/
 
 Core issues the tokens (login, refresh, logout, `/me`), imports accounts and lets the admin grant or take away the
 teacher role, lists, deletes and restores accounts for the admin, keeps the admin's event log, system message and Kokpit counts, keeps the teachers' groups (renaming and archiving them too), each group's course (details, banner, sections,
-activities with uploaded files, announcements, assignments with hand-ins and grades, quizzes graded by the server) and the students' nicknames and avatars, and lists a student's groups and a group's roster;
+activities with uploaded files, announcements, assignments with hand-ins and grades, quizzes graded by the server, the gradebook) and the students' nicknames and avatars, and lists a student's groups and a group's roster;
 Game verifies the same tokens.
 Both use the same `JWT_SECRET` (Core: `Jwt__Secret`), issuer `questclass-core`, audience `questclass` and
 `HS256` — checked end to end: a token from Core is accepted by `GET /api/game/auth/me/` with the same user id
