@@ -12,7 +12,7 @@
 **Project description:** QuestClass replaces the spreadsheets that teachers use to run gamified classes. A teacher configures a story, currencies, ranks, badges and a bonus shop for each class group and awards students in a few clicks. Students log in with their faculty account, track their progress, see anonymous rankings by nickname and know exactly what every reward means for their final grade.
 
 > [!NOTE]
-> This is a team project for the *Software Engineering* course at Adam Mickiewicz University, Poznań. Goal for the current semester: **MVP**. The structure below shows the current layout; parts of milestone 2 (bonus shop, grading rules, export) are not built yet.
+> This is a team project for the *Software Engineering* course at Adam Mickiewicz University, Poznań. Goal for the current semester: **MVP**. The structure below shows the current layout.
 
 ### Built With
 
@@ -30,7 +30,7 @@
 - ![Jira](https://img.shields.io/badge/Jira-0052CC?style=for-the-badge&logo=jira&logoColor=white)
 
 **Technology stack:**
-- **Core service** (identity & groups): C#, .NET 10, ASP.NET Core, Entity Framework Core, LDAP authentication (faculty LABS domain), JWT.
+- **Core service** (identity, groups & courses): C#, .NET 10, ASP.NET Core, Entity Framework Core, LDAP authentication (faculty LABS domain), JWT.
 - **Game service** (gamification logic): Python, Django, Django REST Framework, Django ORM, uv.
 - **Frontend:** React 19 + TypeScript + Vite + Tailwind CSS 4 in the **Blask** design (light and dark theme): a landing page with the login, then separate views for students, teachers and administrators. In development it runs on MSW mocks, no backend needed.
 - **Database:** PostgreSQL, separate schema per service.
@@ -54,6 +54,9 @@
         🔑 <code>Features/Auth/</code> ── LDAP login, JWT and refresh tokens, roles<br>
         📥 <code>Features/Users/</code> ── CSV account import, student profile (nickname, avatar)<br>
         👥 <code>Features/Groups/</code> ── class groups, membership, a student's groups, group roster by nickname<br>
+        📚 <code>Features/Courses/</code>, <code>Assignments/</code>, <code>Quizzes/</code>, <code>Grades/</code> ── a group's course, hand-ins, quizzes and the gradebook<br>
+        📌 <code>Features/Kokpit/</code> ── a user's agenda, notes and folders<br>
+        🛡️ <code>Features/AuditLog/</code>, <code>SystemMessages/</code>, <code>Stats/</code> ── the administrator's event log, message and counts<br>
         🔎 <code>Features/Students/</code> ── student search for teachers<br>
         🧪 <code>tests/</code> ── xUnit tests<br>
         🐳 <code>Dockerfile</code> ── service container
@@ -93,6 +96,7 @@
       <summary>📚 <kbd>📁 docs</kbd> ── <i>Documentation 📖</i></summary>
       <blockquote>
         🧭 <code>vision/</code> ── project vision and requirements<br>
+        🏛️ <code>architektura.md</code> ── how the system is built, with diagrams (in Polish)<br>
         📡 <code>api.md</code> ── Core and Game API reference<br>
         🗺️ <code>diagram/</code> ── C4 context and container diagrams<br>
         🖼️ <code>assets/</code> ── README images
@@ -114,14 +118,20 @@
 
 # 🚀 Quick start
 
-You only need **Git** and **Docker** (Docker Desktop on macOS/Windows) to run the whole stack.
-It needs **Docker Engine 25+** with **Compose v2.20+** (Docker Desktop 4.27 or newer); check with `docker version` and `docker compose version`.
+Everything runs in Docker, so you need only two programs. Allow about 10 minutes: most of it is the first build, which needs
+an internet connection and about 5 GB of free disk space.
 
-> [!NOTE]
-> **Windows:** clone the repository inside WSL 2 or set `git config --global core.autocrlf input` before cloning. Shell scripts with Windows line endings (`CRLF`) break inside Linux containers.
-> **Ports:** the stack uses port `8080` (nginx), `5432` (PostgreSQL) and `389` (LDAP). If something on your machine already uses one of them, change `NGINX_PORT`, `POSTGRES_PORT` or `LDAP_PORT` in `.env`.
+| Program | Where from | Check that it works |
+|---|---|---|
+| **Git** | https://git-scm.com/downloads | `git --version` |
+| **Docker** | [Docker Desktop](https://docs.docker.com/get-started/get-docker/) on Windows and macOS, Docker Engine on Linux | `docker compose version` shows 2.20 or newer |
 
-## 1. Clone and configure
+On Windows and macOS **start Docker Desktop and wait until it says "Engine running"**. On Windows the installer may ask for WSL 2
+and a restart: accept both.
+
+Run the commands below in a terminal: PowerShell on Windows, any terminal on macOS and Linux.
+
+## 1. Download and configure
 
 ```sh
 git clone https://github.com/questclass-team/gamify-classroom.git
@@ -129,70 +139,73 @@ cd gamify-classroom
 cp .env.example .env
 ```
 
+`.env` holds the settings. The values from the example work as they are, you do not have to change anything.
+
 > [!CAUTION]
-> Never commit `.env`, passwords, keys or real student data. Use only the dummy values from `.env.example` for development.
+> They are dummies for your own computer. Never commit `.env`, passwords, keys or real student data.
 
-Core and Game share the `JWT_SECRET` environment variable. It is used by Core
-to issue HS256 access tokens and by Game to validate them.
-
-## 2. Run the stack
+## 2. Start
 
 ```sh
-docker compose up --build
+docker compose up --build --wait
 ```
 
-The first build takes a few minutes. When all containers are healthy, open:
+The first run downloads and builds everything, which takes a few minutes. It has finished when the command returns and lists the
+containers as `Healthy` (`core-migrate` and `game-migrate` only prepare the database, so they show `Exited`).
 
-| Service | URL |
-|---|---|
-| 🖥️ Frontend | http://localhost:8080 |
-| 🟦 Core API docs | http://localhost:8080/api/core/swagger |
-| 🟩 Game API docs | http://localhost:8080/api/game/docs |
-
-Core and Game database migrations are applied automatically on every start by the one-shot `core-migrate` and
-`game-migrate` containers.
-
-> [!NOTE]
-> Open the stack on `http://localhost`. The login session cookie is `Secure`, and browsers accept it over plain
-> HTTP only on `localhost`: from another device (`http://<your-ip>:8080`) you would be logged out after 15 minutes.
+Open **http://localhost:8080**. You should see the start page with a login form.
 
 ## 3. Log in
 
-The test LDAP server ships with ready accounts, the same ones the frontend mocks use. Every password is `haslo`.
+Every test account has the password `haslo`. On a fresh database only `admin` exists, so begin with it:
+
+1. Log in as `admin`.
+2. Open **Import kont**, choose the file `infra/ldap/sample-import.csv` from the downloaded folder and press **Importuj konta**.
+   The report lists 10 new accounts and skips `admin`, which already exists.
+3. Log out and log in as a teacher or a student:
 
 | Role | Login |
 |---|---|
 | 🛡️ Admin | `admin` |
 | 🧑‍🏫 Teacher | `nauczyciel`, `mwisniewski` |
 | 🎓 Student | `student`, `pzielinski`, `kwojcik` and others from [`infra/ldap/sample-import.csv`](infra/ldap/sample-import.csv) |
-| 🚫 Not imported | `nowy` (valid in LDAP, but login is rejected with 403) |
+| 🚫 Not imported | `nowy` (the password is right, but login is refused) |
 
-LDAP only checks the password; roles come from the CSV import. Import [`infra/ldap/sample-import.csv`](infra/ldap/sample-import.csv) as admin to get the roles above.
+There are no groups yet: a teacher creates the first one in **Moje grupy** and adds students to it.
 
 These accounts exist only in the local test directory. In production, users log in with their faculty **LABS** account.
 
-## 4. Everyday commands
+## 4. When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| `Cannot connect to the Docker daemon`, `docker_engine` … `cannot find the file` | Docker is not running: start Docker Desktop and wait for "Engine running" |
+| `port is already allocated`, `address already in use`, `bind: …` | another program uses the port: change `NGINX_PORT` (8080), `POSTGRES_PORT` (5432) or `LDAP_PORT` (389) in `.env`, then run step 2 again. With another `NGINX_PORT` the address changes too |
+| a container is `unhealthy` or `Exited (1)` | `docker compose ps -a` shows which one, `docker compose logs <service>` shows why |
+| you changed a password in `.env` and the database refuses it | passwords are set when the database is created: reset it (below) |
+| you are logged out after 15 minutes | use `http://localhost`, not the computer's IP address: browsers accept the session cookie over plain HTTP only there |
+
+## 5. Everyday commands
 
 | Task | Command |
 |---|---|
-| Stop the stack | `docker compose down` |
-| Reset the database and LDAP | `docker compose down -v` |
+| Stop (data stays) | `docker compose down` |
+| Start again | `docker compose up --wait` |
+| Update to the latest version | `git pull`, then `docker compose up --build --wait` |
+| Delete all data and start from scratch | `docker compose down -v` |
 | View logs of one service | `docker compose logs -f game` |
-| Check game migrations | `./services/game/scripts/manage.sh migrate --check` |
-| Run core tests | `dotnet test services/core/QuestClass.Core.slnx` |
-| Run game checks | `./services/game/scripts/manage.sh check` |
-| Run game tests | `cd services/game && uv run pytest` |
-| Run frontend tests | `cd frontend && npm test` (the frontend is built into the nginx image) |
+| Check a running stack (Git Bash, macOS, Linux) | `./infra/smoke-test.sh` |
 
-## 5. Update to the latest version
+Database migrations run by themselves on every start.
 
-```sh
-git checkout main
-git pull
-docker compose up --build
-```
+API documentation of the running stack: [Core](http://localhost:8080/api/core/swagger), [Game](http://localhost:8080/api/game/docs).
+How the system is built: [`docs/architektura.md`](docs/architektura.md).
 
-Run the migration command from step 4 if the game service models changed.
+| Tests | Command |
+|---|---|
+| Core (needs Docker running) | `dotnet test services/core/QuestClass.Core.slnx` |
+| Game | `cd services/game && uv run pytest` |
+| Frontend | `cd frontend && npm test` |
 
 ---
 
@@ -255,12 +268,12 @@ It opens on http://localhost:5173 with MSW mocks, so no backend is needed; the d
   - [x] Badges: create, award, revoke · `SCRUM-33`, `SCRUM-34`
 - [ ] **Milestone 2 — MVP** *(end of semester)*
   - [x] Student profile: nickname · `SCRUM-36`
-  - [ ] Student avatar from a ready-made set · `SCRUM-36` (API ready, picker in the UI next)
+  - [x] Student avatar from a ready-made set · `SCRUM-36`
   - [x] Student state in a group and rankings by nickname · `SCRUM-37`, `SCRUM-38`
   - [x] Blask design across the whole app · `SCRUM-39`
-  - [ ] Bonus shop · `SCRUM-12`
-  - [ ] Link between rewards and grading rules · `SCRUM-13`
-  - [ ] CSV export of results · `SCRUM-14`
+  - [x] Bonus shop · `SCRUM-12`
+  - [x] Link between rewards and grading rules · `SCRUM-13`
+  - [x] CSV export of results · `SCRUM-14`
   - [ ] Demo for the client and basic documentation
 
 ---
