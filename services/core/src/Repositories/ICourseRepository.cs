@@ -33,6 +33,18 @@ namespace QuestClass.Core.Repositories
             Guid groupId,
             CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// The meetings, assignments and quizzes of the given groups that touch the time range [rangeStart, rangeEnd): a meeting that
+        /// starts before its end and has not ended before its start, a deadline or closing time within it. Soonest
+        /// first; activities without a date are left out.
+        /// </summary>
+        Task<IReadOnlyList<DatedActivity>> GetDatedActivitiesAsync(
+            IReadOnlyCollection<Guid> groupIds,
+            DateTimeOffset rangeStart,
+            DateTimeOffset rangeEnd,
+            bool withHidden,
+            CancellationToken cancellationToken = default);
+
         /// <summary>The activities of one section in the teacher's order.</summary>
         Task<IReadOnlyList<CourseActivity>> GetSectionActivitiesAsync(
             Guid sectionId,
@@ -97,6 +109,8 @@ namespace QuestClass.Core.Repositories
         /// <summary>Saves the changes made to tracked sections, activities and announcements (changed columns only).</summary>
         Task SaveChangesAsync(CancellationToken cancellationToken = default);
     }
+
+    public sealed record DatedActivity(Guid GroupId, CourseActivity Activity);
 
     public sealed record AnnouncementWithAuthor(CourseAnnouncement Announcement, string AuthorName);
 }

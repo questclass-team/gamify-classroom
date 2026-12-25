@@ -438,6 +438,36 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QuestClass.Core.Entities.FolderGroup", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid>("FolderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("folder_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.HasKey("OwnerId", "GroupId")
+                        .HasName("pk_folder_groups");
+
+                    b.HasIndex("FolderId")
+                        .HasDatabaseName("ix_folder_groups_folder_id");
+
+                    b.HasIndex("GroupId")
+                        .HasDatabaseName("ix_folder_groups_group_id");
+
+                    b.ToTable("folder_groups", "core");
+                });
+
             modelBuilder.Entity("QuestClass.Core.Entities.Group", b =>
                 {
                     b.Property<Guid>("Id")
@@ -484,6 +514,44 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("QuestClass.Core.Entities.GroupFolder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("color");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_group_folders");
+
+                    b.HasIndex("OwnerId", "CreatedAt")
+                        .HasDatabaseName("ix_group_folders_owner_id_created_at");
+
+                    b.ToTable("group_folders", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_group_folders_name_not_blank", "btrim(name) <> ''");
+                        });
+                });
+
             modelBuilder.Entity("QuestClass.Core.Entities.GroupMember", b =>
                 {
                     b.Property<Guid>("GroupId")
@@ -505,6 +573,78 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                         .HasDatabaseName("ix_group_members_student_id");
 
                     b.ToTable("group_members", "core");
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.Note", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ActivityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("activity_id");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("color");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly?>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<bool>("Done")
+                        .HasColumnType("boolean")
+                        .HasColumnName("done");
+
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(90)
+                        .HasColumnType("character varying(90)")
+                        .HasColumnName("text");
+
+                    b.Property<TimeOnly?>("Time")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("time");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_notes");
+
+                    b.HasIndex("ActivityId")
+                        .HasDatabaseName("ix_notes_activity_id");
+
+                    b.HasIndex("GroupId")
+                        .HasDatabaseName("ix_notes_group_id");
+
+                    b.HasIndex("OwnerId", "CreatedAt")
+                        .HasDatabaseName("ix_notes_owner_id_created_at");
+
+                    b.ToTable("notes", "core", t =>
+                        {
+                            t.HasCheckConstraint("ck_notes_activity_needs_group", "activity_id IS NULL OR group_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_notes_text_not_blank", "btrim(text) <> ''");
+
+                            t.HasCheckConstraint("ck_notes_time_needs_date", "time IS NULL OR date IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("QuestClass.Core.Entities.Quiz", b =>
@@ -1062,6 +1202,30 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                         .HasConstraintName("fk_course_sections_groups_group_id");
                 });
 
+            modelBuilder.Entity("QuestClass.Core.Entities.FolderGroup", b =>
+                {
+                    b.HasOne("QuestClass.Core.Entities.GroupFolder", null)
+                        .WithMany()
+                        .HasForeignKey("FolderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_folder_groups_group_folders_folder_id");
+
+                    b.HasOne("QuestClass.Core.Entities.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_folder_groups_groups_group_id");
+
+                    b.HasOne("QuestClass.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_folder_groups_users_owner_id");
+                });
+
             modelBuilder.Entity("QuestClass.Core.Entities.Group", b =>
                 {
                     b.HasOne("QuestClass.Core.Entities.User", null)
@@ -1070,6 +1234,16 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_groups_users_teacher_id");
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.GroupFolder", b =>
+                {
+                    b.HasOne("QuestClass.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_folders_users_owner_id");
                 });
 
             modelBuilder.Entity("QuestClass.Core.Entities.GroupMember", b =>
@@ -1087,6 +1261,28 @@ namespace QuestClass.Core.Common.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_group_members_users_student_id");
+                });
+
+            modelBuilder.Entity("QuestClass.Core.Entities.Note", b =>
+                {
+                    b.HasOne("QuestClass.Core.Entities.CourseActivity", null)
+                        .WithMany()
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_notes_course_activities_activity_id");
+
+                    b.HasOne("QuestClass.Core.Entities.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_notes_groups_group_id");
+
+                    b.HasOne("QuestClass.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_notes_users_owner_id");
                 });
 
             modelBuilder.Entity("QuestClass.Core.Entities.Quiz", b =>
