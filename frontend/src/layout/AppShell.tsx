@@ -27,12 +27,13 @@ import { StudentProfileContext, type StudentProfileValue } from './studentProfil
 
 /**
  * The app links of each role; a link stays lit on the pages below it, and when two links match
- * (Moje grupy is `/teacher`, Kokpit `/teacher/kokpit`; Import kont `/admin`, Role `/admin/role`)
- * the longer one wins.
+ * (Moje grupy is `/teacher`, Kokpit `/teacher/kokpit`; Import kont `/admin`, Konta `/admin/konta`
+ * and Role `/admin/role`) the longer one wins.
  */
 const NAV: Record<Role, { to: string; label: string }[]> = {
   admin: [
     { to: '/admin', label: 'Import kont' },
+    { to: '/admin/konta', label: 'Konta' },
     { to: '/admin/role', label: 'Role' },
   ],
   teacher: [

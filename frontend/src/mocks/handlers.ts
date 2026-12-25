@@ -85,6 +85,13 @@ import {
   type MockPurchase,
 } from './data'
 import { GROUP_ARCHIVED_CODE, type UpdateGroupRequest } from '../api/groups'
+import {
+  accountHandlers,
+  activeMockUsers,
+  isDeletedMockUser,
+  noteMockSignIn,
+  recordImportEvent,
+} from './accounts'
 import { changeMockUserRole } from './adminRoles'
 import { createMockToken, readMockBearer } from './jwt'
 import { courseHandlers, mockCourseBanner } from './course'
@@ -112,7 +119,10 @@ function problem(status: number, title: string, detail: string) {
 function authorize(request: Request, role?: Role): CurrentUser | Response {
   const userId = readMockBearer(request.headers.get('Authorization'))
   const user = mockUsers.find((candidate) => candidate.id === userId)
-  if (user === undefined) return problem(401, 'Unauthorized', 'Missing or expired token.')
+  // A deleted account's sessions end with the delete.
+  if (user === undefined || isDeletedMockUser(user.id)) {
+    return problem(401, 'Unauthorized', 'Missing or expired token.')
+  }
   if (role !== undefined && user.role !== role) {
     return problem(403, 'Forbidden', `Requires role ${role}.`)
   }
@@ -142,6 +152,10 @@ export const handlers = [
     if (user === undefined) {
       return problem(403, 'Forbidden', 'Account has not been imported.')
     }
+    if (isDeletedMockUser(user.id)) {
+      return problem(403, 'Forbidden', 'The account has been deleted.')
+    }
+    noteMockSignIn(user.id)
     sessionStorage.setItem(MOCK_SESSION_KEY, user.id)
     return HttpResponse.json({
       accessToken: createMockToken(user.id, TOKEN_TTL_SECONDS),
@@ -153,7 +167,7 @@ export const handlers = [
     await delay(150)
     const userId = sessionStorage.getItem(MOCK_SESSION_KEY)
     const user = mockUsers.find((candidate) => candidate.id === userId)
-    if (user === undefined) {
+    if (user === undefined || isDeletedMockUser(user.id)) {
       return problem(401, 'Auth.InvalidRefreshToken', 'The session has ended. Please log in again.')
     }
     return HttpResponse.json({
@@ -183,6 +197,7 @@ export const handlers = [
     if (report === null) {
       return problem(400, 'Bad Request', `Expected header: ${USER_IMPORT_CSV_HEADER.join(',')}.`)
     }
+    recordImportEvent(admin, file.name, report)
     return HttpResponse.json(report satisfies UserImportReport)
   }),
 
@@ -191,7 +206,13 @@ export const handlers = [
     const admin = authorize(request, 'admin')
     if (admin instanceof Response) return admin
     const body = (await request.json().catch(() => null)) as { role?: unknown } | null
-    const result = changeMockUserRole(mockUsers, mockGroups, String(params.login), body?.role)
+    // A deleted account is 404 here, like for every other account operation but the card.
+    const result = changeMockUserRole(
+      activeMockUsers(),
+      mockGroups,
+      String(params.login),
+      body?.role,
+    )
     if (result.ok) return HttpResponse.json(result.account)
     if (result.status === 400) {
       return HttpResponse.json<ProblemDetails>(
@@ -278,7 +299,7 @@ export const handlers = [
     if (teacher instanceof Response) return teacher
     const query = foldText(new URL(request.url).searchParams.get('query') ?? '')
     if (query.length < STUDENT_SEARCH_MIN_LENGTH) return HttpResponse.json([])
-    const matches = mockUsers
+    const matches = activeMockUsers()
       .filter(
         (user) =>
           user.role === 'student' &&
@@ -1061,6 +1082,7 @@ export const handlers = [
   ...quizHandlers,
   ...gradeHandlers,
   ...kokpitHandlers,
+  ...accountHandlers,
 ]
 
 /** The shop's student checks: a student token (401/403 otherwise) and membership (404). */

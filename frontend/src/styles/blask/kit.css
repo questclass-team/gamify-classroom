@@ -926,6 +926,24 @@
     width: min(44rem, calc(100% - 2rem));
   }
 
+  /* A side sheet: full height at the right edge, the whole screen on phones. */
+  .blask-dialog--side {
+    margin: 0 0 0 auto;
+    width: min(32rem, 100%);
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-width: 0 0 0 1px;
+    border-radius: 20px 0 0 20px;
+  }
+
+  @media (width < 40rem) {
+    .blask-dialog--side {
+      border-width: 0;
+      border-radius: 0;
+    }
+  }
+
   /* Head and foot stay, the body scrolls (in a form dialog the form is display: contents). */
   .blask-dialog[open]:has(> .blask-dialog__body, > form > .blask-dialog__body) {
     display: flex;
@@ -955,12 +973,23 @@
     .blask-dialog[open]::backdrop {
       animation: blask-dialog-fade 360ms ease-out both;
     }
+
+    .blask-dialog--side[open] {
+      animation-name: blask-sheet-in;
+    }
   }
 
   @keyframes blask-dialog-in {
     from {
       opacity: 0;
       transform: translateY(18px) scale(0.985);
+    }
+  }
+
+  @keyframes blask-sheet-in {
+    from {
+      opacity: 0;
+      transform: translateX(32px);
     }
   }
 

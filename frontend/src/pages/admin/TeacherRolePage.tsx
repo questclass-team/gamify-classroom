@@ -11,32 +11,13 @@ import { Table } from '../../components/blask/Table'
 import {
   loginError,
   normalizeLogin,
+  ROLE_CONFIRM,
   roleChangedMessage,
   roleChangeErrorMessage,
 } from './teacherRole'
 
 type Outcome =
   { tone: 'success'; title: string; already: boolean } | { tone: 'error'; text: string }
-
-const CONFIRM: Record<
-  GrantableRole,
-  { title: string; confirmLabel: string; busyLabel: string; body: (login: string) => string }
-> = {
-  teacher: {
-    title: 'Nadać rolę prowadzącego?',
-    confirmLabel: 'Nadaj rolę',
-    busyLabel: 'Nadawanie…',
-    body: (login) =>
-      `Konto „${login}” będzie mogło tworzyć własne grupy i nimi zarządzać. Student, który należy do aktywnej grupy, nie dostanie tej roli.`,
-  },
-  student: {
-    title: 'Odebrać rolę prowadzącego?',
-    confirmLabel: 'Odbierz rolę',
-    busyLabel: 'Odbieranie…',
-    body: (login) =>
-      `Konto „${login}” stanie się kontem studenta i straci dostęp do panelu prowadzącego. Prowadzący z aktywnymi grupami zachowa rolę, dopóki ich nie zarchiwizuje.`,
-  },
-}
 
 /**
  * Admin: grant or take away the teacher role (FR-05). Core has no account list for the admin, so
@@ -90,7 +71,7 @@ export function TeacherRolePage() {
     }
   }
 
-  const dialog = pending === null ? null : CONFIRM[pending.role]
+  const dialog = pending === null ? null : ROLE_CONFIRM[pending.role]
 
   return (
     <div className="flex flex-col gap-6">

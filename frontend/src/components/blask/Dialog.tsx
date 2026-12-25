@@ -20,6 +20,7 @@ export function Dialog({
   footer,
   busy = false,
   wide = false,
+  side = false,
   onSubmit,
   children,
 }: {
@@ -33,6 +34,8 @@ export function Dialog({
   busy?: boolean
   /** 44rem instead of 28rem, for forms with more fields. */
   wide?: boolean
+  /** A sheet along the right edge at full height (the full width on phones), for a record's card. */
+  side?: boolean
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void
   children: ReactNode
 }) {
@@ -62,13 +65,17 @@ export function Dialog({
       ref={ref}
       aria-labelledby={titleId}
       aria-describedby={description != null ? descriptionId : undefined}
-      onClose={onClose}
+      // React passes a nested dialog's close and cancel up the tree (a confirmation inside a
+      // side sheet); only this dialog's own count.
+      onClose={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
       onCancel={(event) => {
-        if (busy) event.preventDefault()
+        if (busy && event.target === event.currentTarget) event.preventDefault()
       }}
       // Light dismiss where supported; Esc and the back gesture close it everywhere.
       {...({ closedby: busy ? 'none' : 'any' } as Record<string, string>)}
-      className={`blask-dialog ${wide ? 'blask-dialog--wide' : ''}`}
+      className={`blask-dialog ${wide ? 'blask-dialog--wide' : ''} ${side ? 'blask-dialog--side' : ''}`}
     >
       <header className="blask-dialog__head">
         <div className="min-w-0">

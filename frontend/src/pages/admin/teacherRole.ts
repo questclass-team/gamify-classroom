@@ -29,6 +29,27 @@ export const ROLE_GENITIVE: Record<Role, string> = {
   student: 'studenta',
 }
 
+/** The confirmation of a role change for one account; the Role and Konta pages share it. */
+export const ROLE_CONFIRM: Record<
+  GrantableRole,
+  { title: string; confirmLabel: string; busyLabel: string; body: (login: string) => string }
+> = {
+  teacher: {
+    title: 'Nadać rolę prowadzącego?',
+    confirmLabel: 'Nadaj rolę',
+    busyLabel: 'Nadawanie…',
+    body: (login) =>
+      `Konto „${login}” będzie mogło tworzyć własne grupy i nimi zarządzać. Student, który należy do aktywnej grupy, nie dostanie tej roli.`,
+  },
+  student: {
+    title: 'Odebrać rolę prowadzącego?',
+    confirmLabel: 'Odbierz rolę',
+    busyLabel: 'Odbieranie…',
+    body: (login) =>
+      `Konto „${login}” stanie się kontem studenta i straci dostęp do panelu prowadzącego. Prowadzący z aktywnymi grupami zachowa rolę, dopóki ich nie zarchiwizuje.`,
+  },
+}
+
 /** The number of active groups Core gives in `detail` of the two 409s, or null when there is none. */
 export function activeGroupCount(detail: string | undefined): number | null {
   const match = detail?.match(/\d+/)
