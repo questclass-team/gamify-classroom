@@ -51,6 +51,141 @@ namespace QuestClass.Core.Repositories
                 .ToListAsync(cancellationToken);
         }
 
+        public async Task<UserPage> SearchForAdminAsync(
+            AdminUserFilter filter,
+            int page,
+            int pageSize,
+            CancellationToken cancellationToken = default)
+        {
+            // The soft delete filter is switched off: the list shows active or deleted accounts, never both.
+            var users = _dbContext.Users
+                .IgnoreQueryFilters([QueryFilters.SoftDelete])
+                .AsNoTracking()
+                .Where(user => user.IsDeleted == filter.Deleted);
+
+            if (!string.IsNullOrWhiteSpace(filter.Query))
+            {
+                // % and _ typed by the administrator are matched literally, not as wildcards.
+                var pattern = $"%{EscapeLikePattern(SearchText.Fold(filter.Query.Trim()))}%";
+                users = users.Where(user =>
+                    EF.Functions.Like(EF.Property<string>(user, SearchText.PropertyName), pattern, LikeEscape));
+            }
+
+            if (filter.Role is { } role)
+            {
+                users = users.Where(user => user.Role == role);
+            }
+
+            if (filter.LastLoginBefore is { } before)
+            {
+                users = users.Where(user => user.LastLoginAt != null && user.LastLoginAt < before);
+            }
+
+            if (filter.NeverLoggedIn)
+            {
+                users = users.Where(user => user.LastLoginAt == null);
+            }
+
+            var total = await users.CountAsync(cancellationToken);
+            var skip = (long)(page - 1) * pageSize;
+
+            if (skip >= total)
+            {
+                return new UserPage([], total);
+            }
+
+            var items = await users
+                .OrderBy(user => EF.Functions.Collate(user.LastName, Collations.Polish))
+                .ThenBy(user => EF.Functions.Collate(user.FirstName, Collations.Polish))
+                .ThenBy(user => user.Login)
+                .Skip((int)skip)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return new UserPage(items, total);
+        }
+
+        public Task<User?> GetByLoginIncludingDeletedAsync(string login, CancellationToken cancellationToken = default)
+        {
+            var normalizedLogin = User.NormalizeLogin(login);
+
+            return _dbContext.Users
+                .IgnoreQueryFilters([QueryFilters.SoftDelete])
+                .AsNoTracking()
+                .SingleOrDefaultAsync(user => user.Login == normalizedLogin, cancellationToken);
+        }
+
+        public Task<bool> TrySoftDeleteAsync(
+            Guid userId,
+            DateTimeOffset deletedAt,
+            AuditEvent auditEvent,
+            CancellationToken cancellationToken = default)
+        {
+            return _dbContext.InTransactionAsync(
+                async token =>
+                {
+                    // The same two columns SoftDeleteInterceptor writes, but only on an account that is not deleted
+                    // yet (the soft delete filter): two administrators deleting it at once log it once.
+                    var deleted = await _dbContext.Users
+                        .Where(user => user.Id == userId)
+                        .ExecuteUpdateAsync(
+                            setters => setters
+                                .SetProperty(user => user.IsDeleted, true)
+                                .SetProperty(user => user.DeletedAt, deletedAt),
+                            token);
+
+                    if (deleted == 0)
+                    {
+                        return false;
+                    }
+
+                    // Its sessions end: no refresh token of the account works any more.
+                    await _dbContext.RefreshTokens
+                        .Where(refreshToken => refreshToken.UserId == userId && refreshToken.RevokedAt == null)
+                        .ExecuteUpdateAsync(
+                            setters => setters
+                                .SetProperty(refreshToken => refreshToken.RevokedAt, deletedAt)
+                                .SetProperty(refreshToken => refreshToken.RevokedReason, RefreshTokenRevocation.UserUnavailable),
+                            token);
+
+                    _dbContext.AuditEvents.Add(auditEvent);
+                    await _dbContext.SaveChangesAsync(token);
+
+                    return true;
+                },
+                cancellationToken);
+        }
+
+        public Task<bool> TryRestoreAsync(
+            Guid userId,
+            AuditEvent auditEvent,
+            CancellationToken cancellationToken = default)
+        {
+            return _dbContext.InTransactionAsync(
+                async token =>
+                {
+                    var restored = await _dbContext.Users
+                        .IgnoreQueryFilters([QueryFilters.SoftDelete])
+                        .Where(user => user.Id == userId && user.IsDeleted)
+                        .ExecuteUpdateAsync(
+                            setters => setters
+                                .SetProperty(user => user.IsDeleted, false)
+                                .SetProperty(user => user.DeletedAt, (DateTimeOffset?)null),
+                            token);
+
+                    if (restored == 0)
+                    {
+                        return false;
+                    }
+
+                    _dbContext.AuditEvents.Add(auditEvent);
+                    await _dbContext.SaveChangesAsync(token);
+
+                    return true;
+                },
+                cancellationToken);
+        }
+
         public Task<bool> ExistsIncludingDeletedAsync(string login, CancellationToken cancellationToken = default)
         {
             var normalizedLogin = User.NormalizeLogin(login);

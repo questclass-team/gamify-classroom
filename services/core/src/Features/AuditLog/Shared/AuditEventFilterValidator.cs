@@ -1,4 +1,5 @@
 using FluentValidation;
+using QuestClass.Core.Common.Api;
 using QuestClass.Core.Entities;
 
 namespace QuestClass.Core.Features.AuditLog.Shared
@@ -16,11 +17,11 @@ namespace QuestClass.Core.Features.AuditLog.Shared
                 .WithMessage($"Actor must be a login of at most {User.LoginMaxLength} characters.");
 
             RuleFor(request => request.From)
-                .Must(from => AuditEventFilterRules.TryParseTime(from, out _))
+                .Must(from => QueryValues.TryParseTime(from, out _))
                 .WithMessage("From must be an ISO 8601 date and time.");
 
             RuleFor(request => request.To)
-                .Must(to => AuditEventFilterRules.TryParseTime(to, out _))
+                .Must(to => QueryValues.TryParseTime(to, out _))
                 .WithMessage("To must be an ISO 8601 date and time.")
                 .DependentRules(() =>
                 {

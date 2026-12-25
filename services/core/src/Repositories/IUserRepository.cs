@@ -16,6 +16,35 @@ namespace QuestClass.Core.Repositories
         /// </summary>
         Task<IReadOnlyList<User>> SearchStudentsAsync(string query, int limit, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// The accounts the administrator's list shows: <paramref name="filter"/> picks them, they come in Polish
+        /// alphabetical order of last name, first name and login, one page at a time, with the number of all that match.
+        /// </summary>
+        Task<UserPage> SearchForAdminAsync(
+            AdminUserFilter filter,
+            int page,
+            int pageSize,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>Returns the account by login in any letter case, a soft-deleted one too; not tracked.</summary>
+        Task<User?> GetByLoginIncludingDeletedAsync(string login, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Soft-deletes the account, ends its sessions (its refresh tokens are revoked) and records
+        /// <paramref name="auditEvent"/>, in one transaction. False, with nothing changed, when it already was deleted.
+        /// </summary>
+        Task<bool> TrySoftDeleteAsync(
+            Guid userId,
+            DateTimeOffset deletedAt,
+            AuditEvent auditEvent,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Brings a soft-deleted account back and records <paramref name="auditEvent"/>, in one transaction. False,
+        /// with nothing changed, when it was not deleted.
+        /// </summary>
+        Task<bool> TryRestoreAsync(Guid userId, AuditEvent auditEvent, CancellationToken cancellationToken = default);
+
         /// <summary>True when the login was ever used, including soft-deleted accounts.</summary>
         Task<bool> ExistsIncludingDeletedAsync(string login, CancellationToken cancellationToken = default);
 
@@ -71,6 +100,20 @@ namespace QuestClass.Core.Repositories
         /// <summary>Soft-deletes the account: the row stays, it only disappears from queries.</summary>
         Task DeleteAsync(User user, CancellationToken cancellationToken = default);
     }
+
+    /// <summary>
+    /// Which accounts the administrator's list shows; null means any. <paramref name="Query"/> is part of the login or
+    /// of "First Last"; <paramref name="LastLoginBefore"/> keeps accounts that last signed in before it (never signed
+    /// in ones left out); <paramref name="Deleted"/> lists deleted accounts instead of active ones.
+    /// </summary>
+    public sealed record AdminUserFilter(
+        string? Query = null,
+        Role? Role = null,
+        DateTimeOffset? LastLoginBefore = null,
+        bool NeverLoggedIn = false,
+        bool Deleted = false);
+
+    public sealed record UserPage(IReadOnlyList<User> Items, int Total);
 
     /// <summary>Accounts by role (not deleted), deleted ones, and sign-ins of those not deleted.</summary>
     public sealed record AccountCounts(

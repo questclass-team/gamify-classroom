@@ -112,6 +112,56 @@ reads the role from the database and answers `403 Groups.TeacherOnly`, so a form
 { "title": "Users.TeacherHasActiveGroups", "status": 409, "detail": "The teacher still has 2 active group(s). Archive them before taking the teacher role away." }
 ```
 
+### Accounts
+
+Admin only (FR-04); `{login}` is the LABS login in any letter case.
+
+`GET /api/core/admin/users?query=&role=&lastLoginBefore=&neverLoggedIn=&status=active&page=1&pageSize=25` — every filter
+may be left out. `query` (at most 100 characters) is part of the login or of "First Last", letter case and Polish letters
+ignored; `role` is `admin`, `teacher` or `student`; `lastLoginBefore` (ISO 8601) keeps accounts that last signed in before
+it, so never signed in ones are left out, and it cannot go with `neverLoggedIn=true`; `status` is `active` (default) or
+`deleted`; `pageSize` is 1–100. Order: last name, first name, login, the Polish way.
+
+```json
+{
+  "items": [
+    {
+      "id": "<uuid>", "login": "kwojcik", "displayName": "Katarzyna Wójcik", "firstName": "Katarzyna",
+      "lastName": "Wójcik", "role": "student", "createdAt": "2026-10-01T08:00:00+00:00",
+      "lastLoginAt": "2026-12-20T09:12:00+00:00", "deletedAt": null
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "pageSize": 25
+}
+```
+
+`createdAt` is when the account was imported (or created as the first admin). Errors: `400` with `errors.Query` / `Role` /
+`LastLoginBefore` (also `LastLoginBefore cannot be combined with NeverLoggedIn.`) / `NeverLoggedIn` / `Status` / `Page` /
+`PageSize`, `401`, `403` not an admin.
+
+| Request | Response |
+|---|---|
+| `GET /api/core/admin/users/{login}` | `200 AdminUserDetail`, also of a deleted account; `404 Users.NotFound` |
+| `DELETE /api/core/admin/users/{login}` | `204`, also when it already was deleted; `404 Users.NotFound`; `409 Users.AdminRoleLocked` (admin accounts, one's own too, are never deleted); `409 Users.TeacherHasActiveGroups` (`detail` gives their number) |
+| `POST /api/core/admin/users/{login}/restore` | `200 AdminUserDetail` (an active account comes back unchanged); `404 Users.NotFound` |
+
+```json
+// AdminUserDetail: the list item and the groups it leads (teacher) or attends (student), active ones first
+{ "id": "<uuid>", "login": "kwojcik", "...": "...", "deletedAt": null,
+  "groups": [{ "id": "<uuid>", "name": "Algorytmy", "relation": "student", "archivedAt": null }] }
+```
+
+Deleting is a soft delete: the account can no longer sign in (`403 Auth.AccountNotImported`, logged as `login_failed` with
+reason `account_deleted`), its refresh tokens are revoked so its sessions end, and it leaves the active list and the student
+search. Its group memberships and game history stay. An access token already issued works until it expires (at most 15
+minutes), as after a role change. Restoring does not bring the ended sessions back; the account signs in again with its
+role, groups and nickname. Both write `account_deleted` / `account_restored` to the event log.
+
+Changing the role of many accounts at once uses `PUT …/users/{login}/role` for each of them. The CSV import history is
+`GET /api/core/admin/events?type=accounts_imported`.
+
 ### Event log
 
 What admins can look back at (NFR-02): every entry says what happened, when, who did it and to what. Entries are only
@@ -120,12 +170,12 @@ that did not happen, nor misses one that did.
 
 | `type` | Written by | `actorLogin` | `target` | `details` |
 |---|---|---|---|---|
-| `login_failed` | `POST /auth/login` refused (`401` / `403`) | `null` | none | `{ login, reason }`, reason `invalid_credentials` / `account_not_imported` |
+| `login_failed` | `POST /auth/login` refused (`401` / `403`) | `null` | none | `{ login, reason }`, reason `invalid_credentials` / `account_not_imported` / `account_deleted` |
 | `accounts_imported` | the CSV import, also one that added nobody | admin | `import`, label = file name | `{ fileName, added, skipped }` |
 | `role_changed` | the teacher role endpoint, only when the role really changes | admin | `user` | `{ from, to }` |
 | `group_archived` | archiving a group, only the first time | teacher | `group`, label = group name | `{}` |
 | `system_message_changed` | publishing or removing the system message | admin | `system_message` | `{ action: "published", text, level, expiresAt }` or `{ action: "removed" }` |
-| `account_deleted`, `account_restored` | account deletion (SCRUM-85) | admin | `user` | `{}` |
+| `account_deleted`, `account_restored` | deleting and restoring an account, only when it changes | admin | `user` | `{}` |
 | `group_restored` | reserved: no endpoint restores a group yet | | | |
 
 `GET /api/core/admin/events?type=&actor=&from=&to=&page=1&pageSize=50` — admin only. Newest first. Every filter may be
@@ -1179,7 +1229,7 @@ http://localhost:8080/api/game/schema/
 ## Current scope
 
 Core issues the tokens (login, refresh, logout, `/me`), imports accounts and lets the admin grant or take away the
-teacher role, keeps the admin's event log, system message and Kokpit counts, keeps the teachers' groups (renaming and archiving them too), each group's course (details, banner, sections,
+teacher role, lists, deletes and restores accounts for the admin, keeps the admin's event log, system message and Kokpit counts, keeps the teachers' groups (renaming and archiving them too), each group's course (details, banner, sections,
 activities with uploaded files, announcements, assignments with hand-ins and grades, quizzes graded by the server) and the students' nicknames and avatars, and lists a student's groups and a group's roster;
 Game verifies the same tokens.
 Both use the same `JWT_SECRET` (Core: `Jwt__Secret`), issuer `questclass-core`, audience `questclass` and

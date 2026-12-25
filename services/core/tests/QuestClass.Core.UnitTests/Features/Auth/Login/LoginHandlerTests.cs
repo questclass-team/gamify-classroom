@@ -179,6 +179,22 @@ namespace QuestClass.Core.UnitTests.Features.Auth.Login
         }
 
         [Fact]
+        public async Task HandleAsync_WhenTheAccountWasDeleted_ShouldAnswerAsForAnUnknownAccountButLogWhy()
+        {
+            DirectoryAccepts("kwojcik", new LdapUser("Katarzyna", "Wójcik"));
+            _users.ExistsIncludingDeletedAsync("kwojcik", Arg.Any<CancellationToken>()).Returns(true);
+
+            var result = await CreateHandler().HandleAsync(new LoginRequest("kwojcik", Password));
+
+            result.Error.Code.ShouldBe("Auth.AccountNotImported");
+            _tokens.DidNotReceiveWithAnyArgs().Issue(default!);
+            await _auditEvents.Received(1).AddAsync(
+                Arg.Is<AuditEvent>(auditEvent =>
+                    auditEvent.Details == """{"login":"kwojcik","reason":"account_deleted"}"""),
+                Arg.Any<CancellationToken>());
+        }
+
+        [Fact]
         public async Task HandleAsync_WhenBootstrapAdminAlreadyExists_ShouldKeepItsRole()
         {
             // The database is the source of truth: an imported "admin" login that is a student stays a student.

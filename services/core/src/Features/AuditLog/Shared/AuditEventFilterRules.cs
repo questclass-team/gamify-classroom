@@ -1,4 +1,4 @@
-using System.Globalization;
+using QuestClass.Core.Common.Api;
 using QuestClass.Core.Entities;
 using QuestClass.Core.Repositories;
 
@@ -10,8 +10,8 @@ namespace QuestClass.Core.Features.AuditLog.Shared
         public static AuditEventFilter ToFilter(IAuditEventFilterRequest request)
         {
             if (!TryParseTypes(request.Type, out var types)
-                || !TryParseTime(request.From, out var from)
-                || !TryParseTime(request.To, out var to))
+                || !QueryValues.TryParseTime(request.From, out var from)
+                || !QueryValues.TryParseTime(request.To, out var to))
             {
                 throw new InvalidOperationException("The request must be validated before it is handled.");
             }
@@ -45,36 +45,11 @@ namespace QuestClass.Core.Features.AuditLog.Shared
             return true;
         }
 
-        /// <summary>
-        /// No value means no limit. A time without an offset is read as UTC, so "2026-12-01" is midnight UTC.
-        /// </summary>
-        public static bool TryParseTime(string? value, out DateTimeOffset? time)
-        {
-            time = null;
-
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return true;
-            }
-
-            if (!DateTimeOffset.TryParse(
-                    value.Trim(),
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.AssumeUniversal,
-                    out var parsed))
-            {
-                return false;
-            }
-
-            time = parsed.ToUniversalTime();
-            return true;
-        }
-
         /// <summary>[From, To) must not be empty; true when either end is missing or cannot be read.</summary>
         public static bool IsAfterFrom(string? from, string? to)
         {
-            return !TryParseTime(from, out var start)
-                || !TryParseTime(to, out var end)
+            return !QueryValues.TryParseTime(from, out var start)
+                || !QueryValues.TryParseTime(to, out var end)
                 || start is null
                 || end is null
                 || end > start;

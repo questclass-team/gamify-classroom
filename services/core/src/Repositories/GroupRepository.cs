@@ -151,6 +151,33 @@ namespace QuestClass.Core.Repositories
                 .ToList();
         }
 
+        public async Task<IReadOnlyList<AccountGroup>> GetAccountGroupsAsync(
+            Guid userId,
+            CancellationToken cancellationToken = default)
+        {
+            // Groups keep the soft delete filter; the account itself may be deleted, so it is matched by id only.
+            var led = await _dbContext.Groups
+                .AsNoTracking()
+                .Where(group => group.TeacherId == userId)
+                .Select(group => new AccountGroup(group, true))
+                .ToListAsync(cancellationToken);
+
+            var attended = await (
+                    from member in _dbContext.GroupMembers
+                    join memberGroup in _dbContext.Groups on member.GroupId equals memberGroup.Id
+                    where member.StudentId == userId
+                    select new AccountGroup(memberGroup, false))
+                .AsNoTracking()
+                .ToListAsync(cancellationToken);
+
+            return led
+                .Concat(attended)
+                .OrderBy(row => row.Group.ArchivedAt is not null)
+                .ThenBy(row => row.Group.Name, Collations.PolishComparer)
+                .ThenBy(row => row.Group.CreatedAt)
+                .ToList();
+        }
+
         public async Task<IReadOnlyList<StudentGroup>> GetByStudentAsync(
             Guid studentId,
             CancellationToken cancellationToken = default)
