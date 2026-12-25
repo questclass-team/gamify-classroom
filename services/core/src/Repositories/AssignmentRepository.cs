@@ -52,6 +52,30 @@ namespace QuestClass.Core.Repositories
                 .ToDictionaryAsync(submission => submission.ActivityId, cancellationToken);
         }
 
+        public async Task<IReadOnlyList<GradedWork>> GetGradedWorkAsync(
+            IReadOnlyCollection<Guid> activityIds,
+            Guid? studentId,
+            CancellationToken cancellationToken = default)
+        {
+            if (activityIds.Count == 0)
+            {
+                return [];
+            }
+
+            return await _dbContext.AssignmentSubmissions
+                .Where(submission => activityIds.Contains(submission.ActivityId))
+                .Where(submission => studentId == null || submission.StudentId == studentId)
+                .Select(submission => new GradedWork(
+                    submission.ActivityId,
+                    submission.StudentId,
+                    submission.SubmittedAt,
+                    submission.Points,
+                    submission.Feedback,
+                    submission.GradedAt,
+                    submission.GradedById))
+                .ToListAsync(cancellationToken);
+        }
+
         public async Task<SubmissionTallies> GetTalliesAsync(
             Guid groupId,
             IReadOnlyCollection<Guid> activityIds,

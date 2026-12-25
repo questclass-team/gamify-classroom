@@ -7,6 +7,7 @@ using QuestClass.Core.Features.Assignments;
 using QuestClass.Core.Features.AuditLog;
 using QuestClass.Core.Features.Auth;
 using QuestClass.Core.Features.Courses;
+using QuestClass.Core.Features.Grades;
 using QuestClass.Core.Features.Groups;
 using QuestClass.Core.Features.Quizzes;
 using QuestClass.Core.Features.Stats;
@@ -47,6 +48,7 @@ builder.Services
     .AddCoursesFeature()
     .AddAssignmentsFeature()
     .AddQuizzesFeature()
+    .AddGradesFeature()
     .AddAuditLogFeature()
     .AddSystemMessagesFeature()
     .AddStatsFeature();

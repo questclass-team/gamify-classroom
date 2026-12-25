@@ -41,6 +41,17 @@ namespace QuestClass.Core.Repositories
         /// <summary>The attempts at the quiz, each student's by number.</summary>
         Task<IReadOnlyList<QuizAttempt>> GetAttemptsAsync(Guid activityId, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// The submitted attempts at the given quizzes, for the gradebook: not tracked and without their answers.
+        /// </summary>
+        /// <param name="activityIds">The quizzes.</param>
+        /// <param name="studentId">Only this student's attempts, or null for everyone's.</param>
+        /// <param name="cancellationToken">Cancels the query.</param>
+        Task<IReadOnlyList<QuizAttempt>> GetSubmittedAttemptsAsync(
+            IReadOnlyCollection<Guid> activityIds,
+            Guid? studentId,
+            CancellationToken cancellationToken = default);
+
         /// <summary>A student's attempts at the given quizzes, by number.</summary>
         Task<IReadOnlyList<QuizAttempt>> GetAttemptsOfStudentAsync(
             Guid studentId,
