@@ -171,7 +171,8 @@ Every test account has the password `haslo`. On a fresh database only `admin` ex
 | 🎓 Student | `student`, `pzielinski`, `kwojcik` and others from [`infra/ldap/sample-import.csv`](infra/ldap/sample-import.csv) |
 | 🚫 Not imported | `nowy` (the password is right, but login is refused) |
 
-There are no groups yet: a teacher creates the first one in **Moje grupy** and adds students to it.
+There are no groups yet. As a teacher, press **Nowa grupa** in **Moje grupy**, then open the group and add students in the tab
+**Studenci** with **Dodaj studenta**. The interface is in Polish.
 
 These accounts exist only in the local test directory. In production, users log in with their faculty **LABS** account.
 
@@ -180,10 +181,11 @@ These accounts exist only in the local test directory. In production, users log 
 | What you see | What to do |
 |---|---|
 | `Cannot connect to the Docker daemon`, `docker_engine` … `cannot find the file` | Docker is not running: start Docker Desktop and wait for "Engine running" |
-| `port is already allocated`, `address already in use`, `bind: …` | another program uses the port: change `NGINX_PORT` (8080), `POSTGRES_PORT` (5432) or `LDAP_PORT` (389) in `.env`, then run step 2 again. With another `NGINX_PORT` the address changes too |
+| `port is already allocated`, `address already in use`, `bind: …` | another program uses the port the message names. Open `.env` in a text editor, change `NGINX_PORT` (8080), `POSTGRES_PORT` (5432) or `LDAP_PORT` (389) to a free number, for example 18080, and run step 2 again; it may then name the next one. With another `NGINX_PORT`, use that number instead of 8080 in every address here |
+| `failed to solve` during the build | usually an interrupted download: check the internet connection and run step 2 again. If it repeats, run `docker compose build --no-cache` first |
 | a container is `unhealthy` or `Exited (1)` | `docker compose ps -a` shows which one, `docker compose logs <service>` shows why |
 | you changed a password in `.env` and the database refuses it | passwords are set when the database is created: reset it (below) |
-| you are logged out after 15 minutes | use `http://localhost`, not the computer's IP address: browsers accept the session cookie over plain HTTP only there |
+| points, ranks or the shop do not load, or you are logged out after 15 minutes | open the page at `http://localhost`, not at the computer's IP address: this development setup works only there |
 
 ## 5. Everyday commands
 

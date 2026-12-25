@@ -29,7 +29,11 @@ Podział jest prosty: **Core wie, kim jesteś i w jakiej jesteś grupie, a Game 
 i żaden nie zagląda do bazy drugiego.
 
 Diagramy C4: [kontekst](diagram/C4%20-%20diagram%20kontekstu%20-%20QuestClass.png),
-[kontenery](diagram/C4%20-%20diagram%20kontenerow%20-%20QuestClass.png).
+[kontenery](diagram/C4%20-%20diagram%20kontenerow%20-%20QuestClass.png). Powstały na początku projektu i pokazują docelowy system
+z HTTPS. Od tego czasu doszło wywołanie z Core do Game, a tokeny Game sprawdza sam. Stan obecny pokazują diagramy poniżej.
+
+**Kokpit** to strona startowa użytkownika: agenda, notatki i foldery grup, a u administratora statystyki. Oznaczenia `FR`, `NFR` i `KW`
+to numery wymagań z dokumentu [Wymagania projektowe](vision/Wymagania%20projektowe%20-%20QuestClass.docx).
 
 ## 2. Wdrożenie
 
@@ -258,8 +262,8 @@ classDiagram
     CourseSection "1" *-- "*" CourseActivity
     CourseActivity "1" *-- "*" AssignmentSubmission : zadanie
     CourseActivity "1" *-- "0..1" Quiz : test
-    CourseActivity "1" *-- "*" QuizQuestion
-    CourseActivity "1" *-- "*" QuizAttempt
+    Quiz "1" *-- "*" QuizQuestion
+    Quiz "1" *-- "*" QuizAttempt
     User "1" --> "*" Note : własne
     User "1" --> "*" GroupFolder : własne
     User "0..1" --> "*" AuditEvent : wykonał
@@ -269,7 +273,8 @@ Diagram pomija tabele pomocnicze: ogłoszenia, pliki oddanych prac, nagrody za t
 
 - **Dziennik ocen i agenda nie mają tabel.** Core liczy je przy każdym odczycie z ocen, podejść i aktywności, więc nie mogą się
   rozjechać ze źródłem.
-- **Konta i grupy są usuwane miękko**: wiersz zostaje, a filtr ukrywa go w zapytaniach. Dzięki temu konto można przywrócić.
+- **Konta są usuwane miękko**: wiersz zostaje, a filtr ukrywa go w zapytaniach. Dzięki temu konto można przywrócić.
+  **Grup się nie usuwa, tylko archiwizuje**: zarchiwizowaną można czytać, ale nie można jej zmieniać.
 - **Dziennik zdarzeń** jest tylko do dopisywania, a wpis o zmianie zapisuje się w tej samej transakcji co zmiana.
 
 ### Game
@@ -404,10 +409,10 @@ bez backendu, na atrapach z `src/mocks`.
 | Zasada | Jak jest zrobiona |
 |---|---|
 | Brak haseł w systemie (NFR-01) | hasło trafia tylko do LDAP; Core nie zapisuje go ani nie loguje |
-| Dostęp według roli i grupy (NFR-02) | każdy endpoint sprawdza rolę i przynależność; cudza grupa daje `404`, żeby nie zdradzać, że istnieje |
+| Dostęp według roli i grupy (NFR-02) | każdy endpoint sprawdza rolę i przynależność; zła rola daje `403`, a cudza grupa `404`, żeby nie zdradzać, że istnieje |
 | Anonimowe rankingi (NFR-03) | studenci widzą siebie nawzajem tylko pod nickiem i awatarem |
 | Odgadywanie haseł | limit prób logowania; nieudane próby są w dzienniku zdarzeń |
-| Wgrywane pliki | Core rozpoznaje typ po zawartości, nie po nazwie, i zapisuje plik pod własną, losową nazwą |
+| Wgrywane pliki | Core przyjmuje tylko wybrane typy, sprawdza, czy zawartość zgadza się z rozszerzeniem, i zapisuje plik pod własną, losową nazwą |
 | Eksport CSV | komórka zaczynająca się od `=`, `+`, `-` lub `@` dostaje apostrof, żeby arkusz nie wykonał jej jako formuły |
 | Rozdzielenie danych | osobne role bazy; nadużycie jednego serwisu nie daje dostępu do danych drugiego |
 
@@ -423,7 +428,8 @@ Dokumentacja OpenAPI działającego systemu: `/api/core/swagger` i `/api/game/do
 
 - Repozytorium zawiera **środowisko deweloperskie**. Game działa na serwerze deweloperskim Django z `DEBUG = True` i stałym
   `SECRET_KEY`; przed wdrożeniem trzeba to zmienić.
-- Nie ma HTTPS. Ciasteczko sesji jest `Secure`, więc poza `localhost` sesja kończy się po 15 minutach. W produkcji certyfikat
-  powinien obsłużyć nginx lub serwer przed nim.
+- System działa tylko pod adresem `localhost`. Nie ma HTTPS, a ciasteczko sesji jest `Secure`, więc pod innym adresem sesja kończy
+  się po 15 minutach; Game odrzuca też żądania z nazwą hosta spoza `ALLOWED_HOSTS`. W produkcji certyfikat powinien obsłużyć nginx
+  lub serwer przed nim.
 - Połączenie z prawdziwym LDAP wymaga LDAPS (`Ldap__UseSsl`) i zgody wydziału; dotąd używany był tylko katalog testowy.
 - Każdy serwis działa w jednej kopii.
