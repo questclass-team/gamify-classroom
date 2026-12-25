@@ -2,7 +2,9 @@
 FROM node:24-alpine AS frontend
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci
+# The TypeScript compiler is an optional package per platform, and npm skips an optional package without an error when its
+# download fails. Check it here and try again, so that an incomplete install is never kept in the build cache.
+RUN for _ in 1 2 3; do npm ci && npx --no-install tsc --version && exit 0; done; exit 1
 COPY frontend/ ./
 RUN npm run build
 
