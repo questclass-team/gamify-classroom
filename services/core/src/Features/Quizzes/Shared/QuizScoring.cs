@@ -35,15 +35,24 @@ namespace QuestClass.Core.Features.Quizzes.Shared
         }
 
         /// <summary>
+        /// The submitted attempt that counts: the last one, or the best one (the earliest among equals); null before the
+        /// first one.
+        /// </summary>
+        public static QuizAttempt? CountedAttempt(string grading, IEnumerable<QuizAttempt> attempts)
+        {
+            var submitted = attempts.Where(attempt => !attempt.IsRunning).OrderBy(attempt => attempt.Number);
+
+            return grading == QuizGradings.Last
+                ? submitted.LastOrDefault()
+                : submitted.MaxBy(attempt => attempt.Points);
+        }
+
+        /// <summary>
         /// A student's score: the points of their best or last submitted attempt; null before the first one.
         /// </summary>
         public static decimal? Score(string grading, IEnumerable<QuizAttempt> attempts)
         {
-            var submitted = attempts.Where(attempt => !attempt.IsRunning);
-
-            return grading == QuizGradings.Last
-                ? submitted.MaxBy(attempt => attempt.Number)?.Points
-                : submitted.Max(attempt => attempt.Points);
+            return CountedAttempt(grading, attempts)?.Points;
         }
 
         /// <summary>The score in Game's whole points; a half rounds up.</summary>

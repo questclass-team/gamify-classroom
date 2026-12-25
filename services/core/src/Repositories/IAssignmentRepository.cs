@@ -22,6 +22,18 @@ namespace QuestClass.Core.Repositories
             IReadOnlyCollection<Guid> activityIds,
             CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// The state and grade of all work on the given assignments, for the gradebook: without the answers' text and
+        /// files, which may be long.
+        /// </summary>
+        /// <param name="activityIds">The assignments.</param>
+        /// <param name="studentId">Only this student's work, or null for everyone's.</param>
+        /// <param name="cancellationToken">Cancels the query.</param>
+        Task<IReadOnlyList<GradedWork>> GetGradedWorkAsync(
+            IReadOnlyCollection<Guid> activityIds,
+            Guid? studentId,
+            CancellationToken cancellationToken = default);
+
         /// <summary>How many students the group has and, per assignment, how many of them handed in and were graded.</summary>
         Task<SubmissionTallies> GetTalliesAsync(
             Guid groupId,
@@ -53,6 +65,16 @@ namespace QuestClass.Core.Repositories
         /// </summary>
         Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken = default);
     }
+
+    /// <summary>A student's work on an assignment without its content; see <see cref="AssignmentSubmission"/>.</summary>
+    public sealed record GradedWork(
+        Guid ActivityId,
+        Guid StudentId,
+        DateTimeOffset? SubmittedAt,
+        int? Points,
+        string? Feedback,
+        DateTimeOffset? GradedAt,
+        Guid? GradedById);
 
     /// <param name="Students">The group's students now.</param>
     /// <param name="ByActivity">Per assignment id, counted over the current students; missing means none.</param>

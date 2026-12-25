@@ -91,6 +91,33 @@ namespace QuestClass.Core.Repositories
                 .ToListAsync(cancellationToken);
         }
 
+        public async Task<IReadOnlyList<QuizAttempt>> GetSubmittedAttemptsAsync(
+            IReadOnlyCollection<Guid> activityIds,
+            Guid? studentId,
+            CancellationToken cancellationToken = default)
+        {
+            if (activityIds.Count == 0)
+            {
+                return [];
+            }
+
+            return await _dbContext.QuizAttempts
+                .AsNoTracking()
+                .Where(attempt => activityIds.Contains(attempt.ActivityId) && attempt.SubmittedAt != null)
+                .Where(attempt => studentId == null || attempt.StudentId == studentId)
+                .Select(attempt => new QuizAttempt
+                {
+                    Id = attempt.Id,
+                    ActivityId = attempt.ActivityId,
+                    StudentId = attempt.StudentId,
+                    Number = attempt.Number,
+                    StartedAt = attempt.StartedAt,
+                    SubmittedAt = attempt.SubmittedAt,
+                    Points = attempt.Points
+                })
+                .ToListAsync(cancellationToken);
+        }
+
         public async Task<IReadOnlyList<QuizAttempt>> GetAttemptsOfStudentAsync(
             Guid studentId,
             IReadOnlyCollection<Guid> activityIds,
