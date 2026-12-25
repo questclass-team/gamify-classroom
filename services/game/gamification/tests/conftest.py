@@ -22,6 +22,7 @@ def token_factory() -> Callable[..., str]:
         expires_in: int = 300,
         subject: str = "123",
         name: str | None = None,
+        login: str | None = None,
     ) -> str:
         now = datetime.now(UTC)
         now_timestamp = int(now.timestamp())
@@ -37,6 +38,8 @@ def token_factory() -> Callable[..., str]:
         }
         if name is not None:
             payload["name"] = name
+        if login is not None:
+            payload["login"] = login
         return jwt.encode(
             payload,
             str(settings.SIMPLE_JWT["SIGNING_KEY"]),

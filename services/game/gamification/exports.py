@@ -7,10 +7,12 @@ from uuid import UUID
 
 from django.utils import timezone
 from django.utils.text import slugify
+from rest_framework.negotiation import DefaultContentNegotiation
 
 from common.core_client import GroupDetails, RosterMember
 
-from .models import BadgeAward, PointReward, Rank, StudentProgress
+from .admin_stats import WARSAW
+from .models import BadgeAward, GameEvent, PointReward, Rank, StudentProgress
 from .services import (
     RANKING_BY_POINTS,
     build_ranking_entries,
@@ -47,6 +49,13 @@ HISTORY_CSV_HEADER = (
 )
 
 
+class CSVDownloadNegotiation(DefaultContentNegotiation):
+    def select_renderer(self, request, renderers, format_suffix=None):
+        # The view returns an HttpResponse for CSV; DRF renders errors as JSON.
+        renderer = renderers[0]
+        return renderer, renderer.media_type
+
+
 def csv_text(value: str | None) -> str:
     if value is None:
         return ""
@@ -66,6 +75,50 @@ def encode_csv(
     writer.writerow(header)
     writer.writerows(rows)
     return output.getvalue().encode("utf-8-sig")
+
+
+CONFIG_ACTIONS = {
+    "rules_updated": "Zmieniono zasady grywalizacji",
+    "icon_uploaded": "Zapisano ikonę waluty",
+    "icon_removed": "Usunięto ikonę waluty",
+    "activity_created": "Dodano aktywność",
+    "activity_updated": "Zmieniono aktywność",
+    "activity_deleted": "Usunięto aktywność",
+    "badge_created": "Dodano odznakę",
+    "badge_updated": "Zmieniono odznakę",
+    "bonus_created": "Dodano bonus",
+    "bonus_updated": "Zmieniono bonus",
+    "bonus_archived": "Zarchiwizowano bonus",
+}
+
+
+def _event_summary(details: dict) -> str:
+    if "action" in details:
+        return CONFIG_ACTIONS.get(details["action"], "")
+    if "points" in details:
+        return f"Punkty: {details['points']}"
+    if "badgeId" in details:
+        return f"Odznaka: {details['badgeId']}"
+    if "bonusId" in details:
+        price = f", cena: {details['price']}" if "price" in details else ""
+        return f"Bonus: {details['bonusId']}{price}"
+    return ""
+
+
+def build_events_csv(events: Iterable[GameEvent]) -> bytes:
+    return encode_csv(
+        ("Data", "Rodzaj", "Kto", "Czego dotyczy", "Szczegóły"),
+        (
+            (
+                event.at.astimezone(WARSAW).strftime("%Y-%m-%d %H:%M:%S"),
+                event.get_type_display(),
+                csv_text(event.actor_login or event.details.get("source")),
+                csv_text(event.group_id),
+                _event_summary(event.details),
+            )
+            for event in events
+        ),
+    )
 
 
 def export_filename(group_name: str, report: str) -> str:

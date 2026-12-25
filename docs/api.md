@@ -712,6 +712,72 @@ section `Suma: <section> (max n)`, then `Razem (max n)` and `Procent` (one decim
 
 ## Game service
 
+### Admin activity statistics and game events (SCRUM-90)
+
+All three endpoints require an admin JWT (`401` missing/invalid token, `403` another role).
+Game reads its own data. Resolve group names through `GET /api/core/admin/groups?ids=…`.
+
+#### `GET /api/game/admin/stats?days=30`
+
+`days` is an integer from 7 to 90 (default 30; `400` with `errors.days` otherwise).
+`200` returns the following fields for the SCRUM-91 dashboard:
+
+| Field | Meaning |
+|---|---|
+| `from`, `to` | Inclusive `YYYY-MM-DD` dates in Europe/Warsaw; `to` is today |
+| `days` | One `{ date, rewards, points, revoked, purchases, badges }` per day, oldest first, including days with zeros |
+| `totals` | Sums of the five counters over the window |
+| `topGroups` | Up to five `{ groupId, rewards, points, purchases }`, sorted by points descending, then rewards + purchases descending, then group ID ascending |
+
+`rewards` counts positive awards on their original day, even if later revoked. `points` sums only
+unrevoked awards; it is not a balance. `revoked` counts point revocations on the day of revocation,
+including awards from before the window. `purchases` counts purchases, even free ones, and `badges`
+counts unrevoked badge awards. A group with a purchase but no awards is eligible for `topGroups`.
+The statistics include records created before the event log was introduced.
+
+#### `GET /api/game/admin/events?type=&actor=&from=&to=&page=1&pageSize=50`
+
+`200` returns `{ items, total, page, pageSize }`, newest first. Like Core, `type` accepts one or more
+comma-separated types, `actor` is an exact case-insensitive login, and the date range is `[from, to)`
+in ISO 8601 (no offset means UTC). All filters are optional. `page` starts at 1, `pageSize` is 1–200.
+An out-of-range page returns an empty list with the same total. Invalid filters return `400` with
+`errors.Type`, `Actor`, `From`, `To`, `Page` or `PageSize`.
+
+Example item:
+
+```json
+{
+  "id": "d2111111-1111-4111-8111-111111111111",
+  "at": "2026-12-22T10:35:00Z",
+  "type": "reward_granted",
+  "actorLogin": "nauczyciel",
+  "actorName": null,
+  "targetType": "group",
+  "targetId": "11111111-1111-4111-8111-111111111111",
+  "targetLabel": null,
+  "details": { "points": 20 }
+}
+```
+
+| Type | Details |
+|---|---|
+| `reward_granted` | `{ points }` per recipient; internal awards add `source: "core"` and have `actorLogin: null` |
+| `reward_revoked` | `{ points }` (the original positive amount) |
+| `badge_awarded`, `badge_revoked` | `{ badgeId }` |
+| `bonus_purchased` | `{ bonusId, price }` |
+| `bonus_redeemed` | `{ bonusId }` |
+| `game_config_changed` | `{ action }`: `rules_updated`, `icon_uploaded`, `icon_removed`, `activity_created`, `activity_updated`, `activity_deleted`, `badge_created`, `badge_updated`, `bonus_created`, `bonus_updated`, `bonus_archived` |
+
+The log starts at deployment. Game records events in the same transaction as the change and does not
+repeat them on internal reward retries. The only personal field is the actor's JWT login when available.
+Names, recipient IDs, reward reasons, configuration text and source keys are omitted.
+
+#### `GET /api/game/admin/events/export.csv`
+
+Same filters and ordering as the event list, without pagination. Returns `zdarzenia-YYYY-MM-DD.csv`
+(`text/csv`, UTF-8 BOM, semicolon, CRLF) with `Data;Rodzaj;Kto;Czego dotyczy;Szczegóły`.
+Dates use Europe/Warsaw, the target is the group ID and `Kto` is the login or `core` for internal awards.
+
 ### `GET /api/game/auth/me/`
 
 Returns the authenticated user claims used by Game.

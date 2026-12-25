@@ -1,5 +1,6 @@
 from django.urls import path
 
+from gamification.admin_api import AdminEventsCSVView, AdminEventsView, AdminStatsView
 from gamification.views import (
     ActivityAwardView,
     ActivityDetailView,
@@ -33,6 +34,11 @@ from .views import MeView, TeacherOnlyView
 app_name = "game"
 
 urlpatterns = [
+    path("admin/stats", AdminStatsView.as_view(), name="admin-stats"),
+    path("admin/events", AdminEventsView.as_view(), name="admin-events"),
+    path(
+        "admin/events/export.csv", AdminEventsCSVView.as_view(), name="admin-events-csv"
+    ),
     path("auth/me/", MeView.as_view(), name="auth-me"),
     path("teacher-only/", TeacherOnlyView.as_view(), name="teacher-only"),
     path(

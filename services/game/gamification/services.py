@@ -17,12 +17,26 @@ from .models import (
     BadgeAward,
     Bonus,
     BonusPurchase,
+    GameEvent,
     GroupActivity,
     GroupGameConfiguration,
     PointReward,
     Rank,
     StudentProgress,
 )
+
+
+def _record(
+    kind: GameEvent.Kind, group_id: UUID, actor_login: str | None, **details: int | str
+) -> None:
+    # Called inside the business transaction. Never copy free text or student IDs.
+    GameEvent.objects.create(
+        type=kind, group_id=str(group_id), actor_login=actor_login, details=details
+    )
+
+
+def _config_changed(group_id: UUID, actor_login: str | None, action: str) -> None:
+    _record(GameEvent.Kind.CONFIG_CHANGED, group_id, actor_login, action=action)
 
 
 class CurrencyIconError(ValueError):
@@ -124,8 +138,15 @@ def update_group_game_config(
     currency_purpose: str | None = None,
     currency_consequence: str | None = None,
     story: StoryInput | None = None,
+    actor_login: str | None = None,
 ) -> GroupGameConfiguration:
     configuration = _lock_group_game_config(group_id)
+    before = (
+        configuration.currency_name,
+        configuration.currency_purpose,
+        configuration.currency_consequence,
+        configuration.story,
+    )
     configuration.currency_name = currency_name
     fields = ["currency_name", "updated_at"]
     if currency_purpose is not None:
@@ -149,9 +170,11 @@ def update_group_game_config(
         if rank is None:
             new_ranks.append(Rank(configuration=configuration, **data))
         elif "purpose" in data or "consequence" in data:
-            rank.purpose = data.get("purpose", rank.purpose)
-            rank.consequence = data.get("consequence", rank.consequence)
-            updated_ranks.append(rank)
+            purpose = data.get("purpose", rank.purpose)
+            consequence = data.get("consequence", rank.consequence)
+            if (rank.purpose, rank.consequence) != (purpose, consequence):
+                rank.purpose, rank.consequence = purpose, consequence
+                updated_ranks.append(rank)
 
     if existing:
         configuration.ranks.filter(
@@ -161,11 +184,21 @@ def update_group_game_config(
         Rank.objects.bulk_update(updated_ranks, fields=("purpose", "consequence"))
     if new_ranks:
         Rank.objects.bulk_create(new_ranks)
+    after = (
+        configuration.currency_name,
+        configuration.currency_purpose,
+        configuration.currency_consequence,
+        configuration.story,
+    )
+    if before != after or existing or new_ranks or updated_ranks:
+        _config_changed(group_id, actor_login, "rules_updated")
     return configuration
 
 
 @transaction.atomic
-def upload_currency_icon(*, group_id: UUID, uploaded_file: UploadedFile) -> str:
+def upload_currency_icon(
+    *, group_id: UUID, uploaded_file: UploadedFile, actor_login: str | None = None
+) -> str:
     if uploaded_file.content_type not in CURRENCY_ICON_CONTENT_TYPES:
         raise CurrencyIconError("Icon must be PNG, GIF or WebP.")
     if uploaded_file.size > CURRENCY_ICON_MAX_BYTES:
@@ -177,16 +210,20 @@ def upload_currency_icon(*, group_id: UUID, uploaded_file: UploadedFile) -> str:
     configuration.currency_icon.save(uploaded_file.name, uploaded_file, save=True)
     if not configuration.currency_icon:
         raise CurrencyIconError("Icon could not be stored.")
+    _config_changed(group_id, actor_login, "icon_uploaded")
     return configuration.currency_icon.url
 
 
 @transaction.atomic
-def delete_currency_icon(*, group_id: UUID) -> None:
-    configuration = GroupGameConfiguration.objects.filter(
-        group_id=str(group_id)
-    ).first()
+def delete_currency_icon(*, group_id: UUID, actor_login: str | None = None) -> None:
+    configuration = (
+        GroupGameConfiguration.objects.select_for_update()
+        .filter(group_id=str(group_id))
+        .first()
+    )
     if configuration is not None and configuration.currency_icon:
         configuration.currency_icon.delete(save=True)
+        _config_changed(group_id, actor_login, "icon_removed")
 
 
 def calculate_rank(group_id: UUID, balance: int) -> Rank | None:
@@ -252,7 +289,12 @@ def _add_to_balance(progress: StudentProgress, points: int) -> None:
 
 @transaction.atomic
 def revoke_reward(
-    *, group_id: UUID, student_id: UUID, reward_id: int, reason: str
+    *,
+    group_id: UUID,
+    student_id: UUID,
+    reward_id: int,
+    reason: str,
+    actor_login: str | None = None,
 ) -> PointReward:
     # Lock the same balance as purchases and awards before checking the reward.
     try:
@@ -272,6 +314,7 @@ def revoke_reward(
     reward.revoked_at = timezone.now()
     reward.revoke_reason = reason
     reward.save(update_fields=("revoked_at", "revoke_reason"))
+    _record(GameEvent.Kind.REWARD_REVOKED, group_id, actor_login, points=reward.points)
     return reward
 
 
@@ -283,15 +326,18 @@ def award_points(
     points: int,
     reason: str,
     awarded_by: str,
+    actor_login: str | None = None,
 ) -> PointReward:
     progress = _lock_student_progress(group_id, student_id)
     _add_to_balance(progress, points)
-    return PointReward.objects.create(
+    reward = PointReward.objects.create(
         progress=progress,
         points=points,
         reason=reason,
         awarded_by=awarded_by,
     )
+    _record(GameEvent.Kind.REWARD_GRANTED, group_id, actor_login, points=points)
+    return reward
 
 
 @transaction.atomic
@@ -317,6 +363,9 @@ def award_course_points(
     )
     if created:
         _add_to_balance(progress, points)
+        _record(
+            GameEvent.Kind.REWARD_GRANTED, group_id, None, points=points, source="core"
+        )
     elif (reward.progress_id, reward.points, reward.reason, reward.awarded_by) != (
         progress.pk,
         points,
@@ -352,33 +401,48 @@ def _ensure_activity_name_available(
 
 
 @transaction.atomic
-def create_activity(*, group_id: UUID, name: str, points: int) -> GroupActivity:
+def create_activity(
+    *, group_id: UUID, name: str, points: int, actor_login: str | None = None
+) -> GroupActivity:
     configuration = _lock_group_game_config(group_id)
     activities = configuration.activities.all()
     if activities.count() >= MAX_ACTIVITIES:
         raise ActivityLimitReachedError
     _ensure_activity_name_available(activities, name)
-    return configuration.activities.create(name=name, points=points)
-
-
-@transaction.atomic
-def update_activity(
-    *, group_id: UUID, activity_id: int, name: str, points: int
-) -> GroupActivity:
-    configuration = _lock_group_game_config(group_id)
-    activities = configuration.activities.all()
-    activity = _get_activity(activities, activity_id)
-    _ensure_activity_name_available(activities.exclude(pk=activity.pk), name)
-    activity.name = name
-    activity.points = points
-    activity.save(update_fields=("name", "points"))
+    activity = configuration.activities.create(name=name, points=points)
+    _config_changed(group_id, actor_login, "activity_created")
     return activity
 
 
 @transaction.atomic
-def delete_activity(*, group_id: UUID, activity_id: int) -> None:
+def update_activity(
+    *,
+    group_id: UUID,
+    activity_id: int,
+    name: str,
+    points: int,
+    actor_login: str | None = None,
+) -> GroupActivity:
+    configuration = _lock_group_game_config(group_id)
+    activities = configuration.activities.all()
+    activity = _get_activity(activities, activity_id)
+    if (activity.name, activity.points) == (name, points):
+        return activity
+    _ensure_activity_name_available(activities.exclude(pk=activity.pk), name)
+    activity.name = name
+    activity.points = points
+    activity.save(update_fields=("name", "points"))
+    _config_changed(group_id, actor_login, "activity_updated")
+    return activity
+
+
+@transaction.atomic
+def delete_activity(
+    *, group_id: UUID, activity_id: int, actor_login: str | None = None
+) -> None:
     configuration = _lock_group_game_config(group_id)
     _get_activity(configuration.activities.all(), activity_id).delete()
+    _config_changed(group_id, actor_login, "activity_deleted")
 
 
 @transaction.atomic
@@ -388,6 +452,7 @@ def award_activity(
     activity_id: int,
     student_ids: list[UUID],
     awarded_by: str,
+    actor_login: str | None = None,
 ) -> list[PointReward]:
     activity = _get_activity(list_group_activities(group_id=group_id), activity_id)
     # Lock balances in the same order even when two batches list students differently.
@@ -398,6 +463,7 @@ def award_activity(
             points=activity.points,
             reason=activity.name,
             awarded_by=awarded_by,
+            actor_login=actor_login,
         )
         for student_id in sorted(student_ids)
     }
@@ -413,8 +479,9 @@ def create_badge(
     icon: str,
     purpose: str = "",
     consequence: str = "",
+    actor_login: str | None = None,
 ) -> Badge:
-    return Badge.objects.create(
+    badge = Badge.objects.create(
         group_id=str(group_id),
         name=name,
         description=description,
@@ -422,6 +489,8 @@ def create_badge(
         purpose=purpose,
         consequence=consequence,
     )
+    _config_changed(group_id, actor_login, "badge_created")
+    return badge
 
 
 def list_group_badges(*, group_id: UUID) -> QuerySet[Badge]:
@@ -435,6 +504,7 @@ def get_badge(*, group_id: UUID, badge_id: int) -> Badge:
         raise BadgeNotFoundError from exc
 
 
+@transaction.atomic
 def update_badge(
     *,
     group_id: UUID,
@@ -444,6 +514,7 @@ def update_badge(
     icon: str | None = None,
     purpose: str | None = None,
     consequence: str | None = None,
+    actor_login: str | None = None,
 ) -> Badge:
     badge = get_badge(group_id=group_id, badge_id=badge_id)
     changes = {
@@ -455,21 +526,24 @@ def update_badge(
             ("purpose", purpose),
             ("consequence", consequence),
         )
-        if value is not None
+        if value is not None and value != getattr(badge, field)
     }
     if changes:
         for field, value in changes.items():
             setattr(badge, field, value)
         badge.save(update_fields=changes.keys())
+        _config_changed(group_id, actor_login, "badge_updated")
     return badge
 
 
+@transaction.atomic
 def award_badge(
     *,
     group_id: UUID,
     badge_id: int,
     student_id: UUID,
     awarded_by: str,
+    actor_login: str | None = None,
 ) -> BadgeAward:
     badge = get_badge(group_id=group_id, badge_id=badge_id)
     award, created = BadgeAward.objects.get_or_create(
@@ -484,6 +558,7 @@ def award_badge(
     if not created:
         raise BadgeAlreadyAwardedError
 
+    _record(GameEvent.Kind.BADGE_AWARDED, group_id, actor_login, badgeId=badge_id)
     return award
 
 
@@ -503,7 +578,10 @@ def list_student_badges(
     )
 
 
-def revoke_badge(*, group_id: UUID, student_id: UUID, award_id: int) -> None:
+@transaction.atomic
+def revoke_badge(
+    *, group_id: UUID, student_id: UUID, award_id: int, actor_login: str | None = None
+) -> None:
     awards = BadgeAward.objects.filter(
         pk=award_id,
         badge__group_id=str(group_id),
@@ -514,6 +592,13 @@ def revoke_badge(*, group_id: UUID, student_id: UUID, award_id: int) -> None:
     ).update(revoked_at=timezone.now())
     if not updated and not awards.exists():
         raise BadgeAwardNotFoundError
+    if updated:
+        _record(
+            GameEvent.Kind.BADGE_REVOKED,
+            group_id,
+            actor_login,
+            badgeId=awards.values_list("badge_id", flat=True).get(),
+        )
 
 
 RANKING_BY_POINTS = "points"
@@ -709,6 +794,7 @@ class BonusChanges(TypedDict, total=False):
     consequence: str
 
 
+@transaction.atomic
 def create_bonus(
     *,
     group_id: UUID,
@@ -718,8 +804,9 @@ def create_bonus(
     limit: int | None,
     purpose: str = "",
     consequence: str = "",
+    actor_login: str | None = None,
 ) -> Bonus:
-    return Bonus.objects.create(
+    bonus = Bonus.objects.create(
         group_id=str(group_id),
         name=name,
         description=description,
@@ -728,6 +815,8 @@ def create_bonus(
         purpose=purpose,
         consequence=consequence,
     )
+    _config_changed(group_id, actor_login, "bonus_created")
+    return bonus
 
 
 def list_group_bonuses(*, group_id: UUID) -> QuerySet[Bonus]:
@@ -745,34 +834,49 @@ def get_bonus(*, group_id: UUID, bonus_id: int) -> Bonus:
         raise BonusNotFoundError from exc
 
 
+@transaction.atomic
 def update_bonus(
     *,
     group_id: UUID,
     bonus_id: int,
+    actor_login: str | None = None,
     **changes: Unpack[BonusChanges],
 ) -> Bonus:
     bonus = get_bonus(group_id=group_id, bonus_id=bonus_id)
+    changes = {
+        field: value
+        for field, value in changes.items()
+        if value != getattr(bonus, field)
+    }
     if changes:
         for field, value in changes.items():
             setattr(bonus, field, value)
         bonus.save(update_fields=changes.keys())
+        _config_changed(group_id, actor_login, "bonus_updated")
     return bonus
 
 
-def archive_bonus(*, group_id: UUID, bonus_id: int) -> None:
+@transaction.atomic
+def archive_bonus(
+    *, group_id: UUID, bonus_id: int, actor_login: str | None = None
+) -> None:
     bonuses = Bonus.objects.filter(pk=bonus_id, group_id=str(group_id))
     archived = bonuses.filter(archived_at__isnull=True).update(
         archived_at=timezone.now()
     )
     if not archived and not bonuses.exists():
         raise BonusNotFoundError
+    if archived:
+        _config_changed(group_id, actor_login, "bonus_archived")
 
 
 PURCHASE_REASON_PREFIX = "Zakup: "
 
 
 @transaction.atomic
-def purchase_bonus(*, group_id: UUID, student_id: UUID, bonus_id: int) -> BonusPurchase:
+def purchase_bonus(
+    *, group_id: UUID, student_id: UUID, bonus_id: int, actor_login: str | None = None
+) -> BonusPurchase:
     """Buy a bonus for a student (FR-25) in one transaction.
 
     The student's progress row is locked first, so two purchases of the same student run one
@@ -810,7 +914,7 @@ def purchase_bonus(*, group_id: UUID, student_id: UUID, bonus_id: int) -> BonusP
     progress.balance -= bonus.price
     progress.save(update_fields=("balance", "updated_at"))
 
-    return BonusPurchase.objects.create(
+    purchase = BonusPurchase.objects.create(
         bonus=bonus,
         group_id=str(group_id),
         student_id=str(student_id),
@@ -818,6 +922,14 @@ def purchase_bonus(*, group_id: UUID, student_id: UUID, bonus_id: int) -> BonusP
         price=bonus.price,
         reward=reward,
     )
+    _record(
+        GameEvent.Kind.BONUS_PURCHASED,
+        group_id,
+        actor_login,
+        bonusId=bonus_id,
+        price=bonus.price,
+    )
+    return purchase
 
 
 def list_student_purchases(
@@ -836,7 +948,11 @@ def list_group_purchases(*, group_id: UUID) -> QuerySet[BonusPurchase]:
 
 @transaction.atomic
 def redeem_purchase(
-    *, group_id: UUID, purchase_id: int, redeemed_by: str
+    *,
+    group_id: UUID,
+    purchase_id: int,
+    redeemed_by: str,
+    actor_login: str | None = None,
 ) -> BonusPurchase:
     """Mark a purchase as done in class (FR-26); redeeming again keeps the first time."""
     try:
@@ -850,4 +966,10 @@ def redeem_purchase(
         purchase.redeemed_at = timezone.now()
         purchase.redeemed_by = redeemed_by
         purchase.save(update_fields=("redeemed_at", "redeemed_by"))
+        _record(
+            GameEvent.Kind.BONUS_REDEEMED,
+            group_id,
+            actor_login,
+            bonusId=purchase.bonus_id,
+        )
     return purchase
