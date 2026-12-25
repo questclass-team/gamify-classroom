@@ -127,6 +127,31 @@ namespace QuestClass.Core.Repositories
                 .ToListAsync(cancellationToken);
         }
 
+        public async Task<IReadOnlyList<DatedActivity>> GetDatedActivitiesAsync(
+            IReadOnlyCollection<Guid> groupIds,
+            DateTimeOffset rangeStart,
+            DateTimeOffset rangeEnd,
+            bool withHidden,
+            CancellationToken cancellationToken = default)
+        {
+            if (groupIds.Count == 0)
+            {
+                return [];
+            }
+
+            // Only meetings have a start; only assignments and quizzes a due time.
+            return await (
+                    from activity in _dbContext.CourseActivities
+                    join section in _dbContext.CourseSections on activity.SectionId equals section.Id
+                    where groupIds.Contains(section.GroupId) && (withHidden || !activity.Hidden)
+                    where (activity.StartsAt < rangeEnd && (activity.EndsAt ?? activity.StartsAt) >= rangeStart) ||
+                        (activity.DueAt < rangeEnd && activity.DueAt >= rangeStart)
+                    orderby activity.StartsAt ?? activity.DueAt, activity.Title, activity.Id
+                    select new DatedActivity(section.GroupId, activity))
+                .AsNoTracking()
+                .ToListAsync(cancellationToken);
+        }
+
         public async Task<IReadOnlyList<CourseActivity>> GetSectionActivitiesAsync(
             Guid sectionId,
             CancellationToken cancellationToken = default)

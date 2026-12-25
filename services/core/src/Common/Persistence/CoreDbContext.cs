@@ -45,6 +45,12 @@ namespace QuestClass.Core.Common.Persistence
 
         public DbSet<SystemMessage> SystemMessages => Set<SystemMessage>();
 
+        public DbSet<Note> Notes => Set<Note>();
+
+        public DbSet<GroupFolder> GroupFolders => Set<GroupFolder>();
+
+        public DbSet<FolderGroup> FolderGroups => Set<FolderGroup>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.HasDefaultSchema(Schema);

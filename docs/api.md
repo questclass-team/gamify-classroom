@@ -710,6 +710,58 @@ The file `<group>-oceny-<YYYY-MM-DD>.csv` (the group's name in ASCII) has the fo
 section `Suma: <section> (max n)`, then `Razem (max n)` and `Procent` (one decimal). A cell holds the points, `do oceny`
 (handed in, not graded), `brak` (missing) or nothing.
 
+### Kokpit
+
+The caller's own data, for teachers and students (`403` for an admin, `401` without a token). "The caller's groups" are those
+a teacher leads or a student is in, archived ones too. Nobody sees or changes someone else's notes and folders: they are `404`.
+
+`GET /api/core/me/agenda?from=&to=` — meetings, assignment deadlines and quiz closing times of all the caller's groups that
+touch [from, to), soonest first. Both are required ISO 8601 times at most 100 days apart (`400 errors.From` / `errors.To`).
+
+```json
+[{ "id": "meeting:<uuid>", "kind": "meeting", "groupId": "<uuid>", "groupName": "Algorytmy", "activityId": "<uuid>",
+   "title": "Wykład", "at": "2026-12-28T09:00:00+00:00", "endsAt": "2026-12-28T10:30:00+00:00", "place": "A1-33",
+   "url": null, "hidden": false, "myStatus": null }]
+```
+
+`at` is a meeting's start, or the `dueAt` of an assignment or a quiz (then `endsAt`, `place` and `url` are null). Activities
+without a date are left out. Hidden ones go only to the teacher, with `hidden: true`. `myStatus` is the student's own status
+of an assignment or a quiz, as in the gradebook; null for meetings and for the teacher.
+
+| Request | Response |
+|---|---|
+| `GET /api/core/me/notes` | `200 Note[]` in creation order |
+| `POST /api/core/me/notes` `{ text, groupId, activityId, date, time, color }` | `201 Note`; `409 Notes.LimitReached` past 100 notes |
+| `PATCH /api/core/me/notes/{noteId}` any of these and `done` | `200 Note`; null clears the group, activity, date or time |
+| `DELETE /api/core/me/notes/{noteId}` | `204` |
+
+```json
+{ "id": "<uuid>", "text": "Przygotować demo", "groupId": "<uuid>", "groupName": "Algorytmy", "activityId": null,
+  "date": "2026-12-28", "time": "08:30", "color": "azure", "done": false,
+  "createdAt": "2026-12-25T10:00:00+00:00", "updatedAt": "2026-12-25T10:00:00+00:00" }
+```
+
+`text` 1–90 characters; `date` `YYYY-MM-DD` and `time` `HH:MM` in the user's own calendar, a time needs a date; `color` `peri`,
+`lavender`, `mist`, `rose` or `azure`. `groupId` must be the caller's group and `activityId` an activity of its course they can
+see (`400` with `errors.<Field>`); both are checked only when they change, so a note of a group the caller has left can still
+be ticked off (its `groupName` is null). Deleting an activity clears `activityId`.
+
+| Request | Response |
+|---|---|
+| `GET /api/core/me/folders` | `200 Folder[]` in creation order |
+| `POST /api/core/me/folders` `{ name, color, groupIds? }` | `201 Folder`; `404` for a group that is not the caller's; `409 Folders.LimitReached` past 20 folders |
+| `PATCH /api/core/me/folders/{folderId}` `{ name?, color? }` | `200 Folder` |
+| `DELETE /api/core/me/folders/{folderId}` | `204`, its groups go back outside every folder |
+| `PUT /api/core/me/folders/{folderId}/groups/{groupId}` | `204`, the group leaves the folder it was in |
+| `DELETE /api/core/me/folders/{folderId}/groups/{groupId}` | `204`; `404` when the group is not in this folder |
+
+```json
+{ "id": "<uuid>", "name": "Semestr zimowy", "color": "cobalt", "groupIds": ["<uuid>"], "createdAt": "2026-12-25T10:00:00+00:00" }
+```
+
+`name` 1–40 characters, unique among the caller's folders in any letter case (`400 errors.Name`); `color` `cobalt`, `iris`,
+`azure`, `lavender`, `rose` or `graphite`. A group is in at most one folder; `groupIds` holds only groups the caller still has.
+
 ## Game service
 
 ### `GET /api/game/auth/me/`
@@ -1271,7 +1323,7 @@ http://localhost:8080/api/game/schema/
 
 Core issues the tokens (login, refresh, logout, `/me`), imports accounts and lets the admin grant or take away the
 teacher role, lists, deletes and restores accounts for the admin, keeps the admin's event log, system message and Kokpit counts, keeps the teachers' groups (renaming and archiving them too), each group's course (details, banner, sections,
-activities with uploaded files, announcements, assignments with hand-ins and grades, quizzes graded by the server, the gradebook) and the students' nicknames and avatars, and lists a student's groups and a group's roster;
+activities with uploaded files, announcements, assignments with hand-ins and grades, quizzes graded by the server, the gradebook) and the students' nicknames and avatars, lists a student's groups and a group's roster, and keeps each user's Kokpit (agenda, notes, folders of groups);
 Game verifies the same tokens.
 Both use the same `JWT_SECRET` (Core: `Jwt__Secret`), issuer `questclass-core`, audience `questclass` and
 `HS256` — checked end to end: a token from Core is accepted by `GET /api/game/auth/me/` with the same user id

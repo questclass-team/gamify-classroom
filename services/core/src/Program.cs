@@ -9,6 +9,7 @@ using QuestClass.Core.Features.Auth;
 using QuestClass.Core.Features.Courses;
 using QuestClass.Core.Features.Grades;
 using QuestClass.Core.Features.Groups;
+using QuestClass.Core.Features.Kokpit;
 using QuestClass.Core.Features.Quizzes;
 using QuestClass.Core.Features.Stats;
 using QuestClass.Core.Features.Students;
@@ -49,6 +50,7 @@ builder.Services
     .AddAssignmentsFeature()
     .AddQuizzesFeature()
     .AddGradesFeature()
+    .AddKokpitFeature()
     .AddAuditLogFeature()
     .AddSystemMessagesFeature()
     .AddStatsFeature();

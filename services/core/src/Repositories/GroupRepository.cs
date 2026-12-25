@@ -109,6 +109,26 @@ namespace QuestClass.Core.Repositories
                 cancellationToken);
         }
 
+        public async Task<IReadOnlyDictionary<Guid, string>> GetNamesOfCallerAsync(
+            Guid callerId,
+            Role callerRole,
+            CancellationToken cancellationToken = default)
+        {
+            var groups = callerRole switch
+            {
+                Role.Teacher => _dbContext.Groups.Where(group => group.TeacherId == callerId),
+                Role.Student => _dbContext.Groups.Where(group => _dbContext.GroupMembers.Any(member =>
+                    member.GroupId == group.Id && member.StudentId == callerId)),
+                _ => null
+            };
+
+            return groups is null
+                ? new Dictionary<Guid, string>()
+                : await groups
+                    .AsNoTracking()
+                    .ToDictionaryAsync(group => group.Id, group => group.Name, cancellationToken);
+        }
+
         public async Task<GroupCounts> CountGroupsAsync(CancellationToken cancellationToken = default)
         {
             var counts = await _dbContext.Groups

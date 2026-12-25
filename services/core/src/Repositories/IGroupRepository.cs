@@ -51,6 +51,15 @@ namespace QuestClass.Core.Repositories
         /// alphabetical order like <see cref="GetByTeacherAsync"/>. Deleted groups are left out; archived groups stay, and
         /// so does a group whose teacher account was deleted, because the group itself still exists.
         /// </summary>
+        /// <summary>
+        /// The names of the caller's groups by id, archived ones too: those a teacher leads or a student is in. Empty
+        /// for any other role.
+        /// </summary>
+        Task<IReadOnlyDictionary<Guid, string>> GetNamesOfCallerAsync(
+            Guid callerId,
+            Role callerRole,
+            CancellationToken cancellationToken = default);
+
         /// <summary>How many groups are active and how many archived (deleted groups are not counted).</summary>
         Task<GroupCounts> CountGroupsAsync(CancellationToken cancellationToken = default);
 
